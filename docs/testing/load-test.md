@@ -22,6 +22,25 @@ Số đo (p50, p95, p99, lớn nhất, đơn vị ms):
 | Gửi đáp án      | Thời gian của `PUT …/participants/me/answers/{index}`                                               |
 | Host thấy đủ    | Từ lúc mở câu đến lúc `answeredCount` trên màn host bằng số đáp án đã nhận (gồm thời gian suy nghĩ) |
 
+Từ 25/12/2026 (ADR-0016) kịch bản có thêm hai chế độ mô phỏng web và bốn số đo:
+
+| Chế độ        | Làm như                                                                                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MODE=web`    | Web trước ADR-0016: nhận tín hiệu thì rải 100–300 ms rồi gọi REST; sau `PUT` đáp án gọi thêm `GET …/participants/me`; phiên kết thúc thì `GET` trạng thái rồi mới tải bảng xếp hạng và kết quả của mình                           |
+| `MODE=push`   | Web từ ADR-0016: tín hiệu kèm `state` thì đổi câu ngay, đối chiếu REST ở nền sau 1–3 giây và huỷ lượt đó nếu đã gửi đáp án; số đã trả lời của host lấy từ tín hiệu; phiên kết thúc thì tải bảng xếp hạng và kết quả của mình ngay |
+| `MODE=socket` | Cách cũ của kịch bản: gộp tín hiệu cố định 200 ms rồi gọi REST (không rải như web). Giữ để so với các bảng đo trước 25/12/2026                                                                                                    |
+
+| Số đo                    | Ý nghĩa                                                                                                                                                               |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `answerBusy`             | Thời gian nút gửi còn bị khoá sau khi bấm: `PUT`, cộng `GET …/participants/me` khi response không có `state`. Dòng "đã ghi nhận" hiện ngay khi `PUT` về (số `answer`) |
+| `hostLagAfterLastSendMs` | Từ lúc người cuối cùng gửi `PUT` tới lúc màn host hiện đủ số (gồm thời gian máy chủ ghi đáp án đó), không lẫn thời gian suy nghĩ                                      |
+| `endToBoard`             | Chỉ `MODE=web` và `MODE=push`: từ lúc chủ phiên bấm Kết thúc tới lúc từng người chơi có bảng xếp hạng và kết quả của mình, theo đúng chuỗi của chế độ đang đo         |
+| `pushedSeen`             | Số lần người chơi lần đầu thấy một câu nhờ trạng thái kèm tín hiệu, không chờ REST                                                                                    |
+
+`leaderboardBurst` (cả phòng gọi `GET …/leaderboard` cùng một lúc) chỉ còn ở `MODE=socket` và chế độ hỏi lại định kỳ.
+
+`live-load-rooms.mjs` in `valid` và `failedRooms`, và thoát mã 1 khi có phòng không dùng để so sánh được: tạo phiên lỗi, tiến trình thoát lỗi, thiếu người, thiếu vòng câu hỏi, có người không nối được socket hay không trả lời được. Trước đó phòng hỏng bị bỏ qua và p95 tính trên số phòng còn lại. Chạy lặp nhiều lượt bằng cùng một tài khoản chủ phiên thì xoá bộ đếm `rl:createLive:*` ở Redis của máy đo giữa các lượt, nếu không sẽ chạm giới hạn tạo phòng (RB-70).
+
 Chạy:
 
 ```bash
@@ -101,6 +120,30 @@ Kết quả trên MacBook M4 10 nhân, API `node dist/main.js` một instance, P
 | Web trước F34: hỏi lại mỗi 2 giây, không Redis | 809                       | 27              | 1957                  | 7          | 0   |
 
 Phân tích ở ADR-0008. Lần đo nghiệm thu (F7) chạy lại kịch bản này trên staging có Render Key Value, sau khi web dùng Socket.IO (F34).
+
+## 4c. Trước và sau ADR-0016 (25/12/2026)
+
+Máy Linux 4 vCPU; API `node dist/main.js` một instance, Postgres 16, Redis 7.0 và máy tạo tải cùng một máy, không có độ trễ mạng. Trước: `main` tại `2b8fbbf`, `MODE=web`. Sau: nhánh ADR-0016, `MODE=push`. Phiên giáo viên chuyển câu, mỗi bên ba lượt chạy xen kẽ, số là khoảng giữa các lượt (ms).
+
+```bash
+MODE=web node apps/api-e2e/load/live-load.mjs 120 http://localhost:3333
+MODE=push node apps/api-e2e/load/live-load.mjs 120 http://localhost:3333
+MODE=push node apps/api-e2e/load/live-load-rooms.mjs 9 112 http://localhost:3333
+```
+
+| Số đo (p95)                                      | 120 người, trước | 120 người, sau | 1008 người, trước | 1008 người, sau |
+| ------------------------------------------------ | ---------------- | -------------- | ----------------- | --------------- |
+| Thấy câu mới                                     | 295–321          | 10–18          | 2643–3343         | 54–76           |
+| `PUT` đáp án (`answer`)                          | 14–28            | 11–16          | 766–826           | 87–294          |
+| Nút gửi còn bị khoá (`answerBusy`)               | 17–46            | 11–16          | 1105–1169         | 87–294          |
+| `GET …/participants/me`                          | 15–28            | 4–5            | 2178–2989         | 26–106          |
+| Kết thúc tới lúc có bảng xếp hạng (`endToBoard`) | 685–997          | 211–321        | 4212–5085         | 1820–2193       |
+| Số `GET` của màn host trong hai câu              | 29               | 3–4            |                   |                 |
+| Người cuối gửi tới lúc host hiện đủ số           | 67–213           | 7–14           |                   |                 |
+
+Cột 1008 người là p95 lớn nhất giữa 9 phòng. Máy đo yếu hơn máy của mục 4b nên không so số tuyệt đối với bảng đó. Phân tích ở ADR-0016; số đo staging vẫn còn thiếu (mục 5).
+
+Kịch bản Node không có preflight CORS và không vẽ giao diện. Đo thêm trên Chromium thật (Playwright), qua một proxy thêm 40 ms mỗi chiều cho cả HTTP lẫn WebSocket (RTT 80 ms), một chủ phiên và bốn người chơi: từ lúc chủ phiên bấm tới lúc người chơi thấy câu mới là 528–646 ms trước, và 93–101 ms sau khi preflight đã được nhớ (182–215 ms ở lần đầu dùng mỗi URL). Bảng ở ADR-0016.
 
 ## 5. Lần đo tiếp theo
 

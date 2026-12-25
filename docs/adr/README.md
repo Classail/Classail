@@ -21,6 +21,7 @@ Mỗi quyết định kỹ thuật có đánh đổi quan trọng được ghi m
 | [0013](0013-tich-hop-lms-lti.md)                  | Tích hợp LMS qua LTI 1.3, cấu hình và bật tắt trong trang quản trị               | Đề xuất    |
 | [0014](0014-cloudflare-truoc-classail.md)         | Cloudflare trước Classail: DNS cho cả tên miền, proxy chỉ cho API                | Đề xuất    |
 | [0015](0015-quyen-theo-goi-va-lms-tu-khai-bao.md) | Quyền theo gói cá nhân, LMS do người dùng tự khai báo                            | Đề xuất    |
+| [0016](0016-tin-hieu-kem-trang-thai.md)           | Tín hiệu live kèm trạng thái công khai, REST vẫn là nguồn sự thật                | Đề xuất    |
 
 ## Mẫu
 
