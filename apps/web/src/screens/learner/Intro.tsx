@@ -24,15 +24,24 @@ import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
-import { findMyAssignment } from './data';
+import { fetchMyAssignment, isAssignmentNotFound } from './data';
 
 /**
  * S-03 Trước khi làm: Bắt đầu / Tiếp tục; không có quyền khi không thuộc danh sách được giao (RB-19, RB-22).
- * Thông tin bài lấy từ GET /me/assignments (GET /assignments/{id} chỉ dành cho người giao bài). Bài giao bằng link
- * chưa bắt đầu chưa có trong danh sách: chỉ biết được bài khi bấm Bắt đầu (POST /assignments/{id}/attempts).
+ * Thông tin bài lấy từ GET /me/assignments/{id} (GET /assignments/{id} chỉ dành cho người giao bài), có cả bài giao
+ * bằng link chưa bắt đầu: phải báo giới hạn giờ trước khi đồng hồ chạy (RB-109, SCRUM-415).
  */
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Block = 'not-recipient' | 'not-found';
+
+const blockOf = (e: unknown): Block | null =>
+  isApiError(e, 'NOT_A_RECIPIENT')
+    ? 'not-recipient'
+    : isAssignmentNotFound(e)
+      ? 'not-found'
+      : null;
 
 export function Intro() {
   const { aid = '' } = useParams();
@@ -44,14 +53,13 @@ export function Intro() {
   const t = useT(cLearner);
   const q = useApiQuery(
     ['my-assignment', aid, me?.id],
-    () => findMyAssignment(aid),
+    () => fetchMyAssignment(aid),
     { enabled: !!me && !!aid },
   );
   const [starting, setStarting] = useState(false);
-  /** Kết quả bấm Bắt đầu khi bài không có trong danh sách của tôi. */
-  const [blocked, setBlocked] = useState<null | 'not-recipient' | 'not-found'>(
-    null,
-  );
+  /** Bị từ chối lúc bấm Bắt đầu (bài vừa bị xoá, vừa bị rút khỏi danh sách). */
+  const [startBlock, setStartBlock] = useState<Block | null>(null);
+  const blocked = startBlock ?? blockOf(q.error);
   const asg = q.data;
 
   const home = (
@@ -95,16 +103,18 @@ export function Intro() {
         ))}
       </>,
     );
-  // GET /me/assignments trả 403 khi tài khoản không phải Người học trong tổ chức nào (RB-46).
-  // Tổ chức bị tạm khoá (RB-116): hiện câu của máy chủ, không sang trang Không có quyền.
-  const suspended = isApiError(q.error, 'ORG_SUSPENDED');
-  if (q.state === 'error' && q.error?.status === 403 && !suspended)
+  // Máy chủ trả 403 khi tài khoản không dùng được phần người học (RB-46).
+  // Tổ chức bị tạm khoá (RB-116), không có tên trong vòng giải đấu: hiện câu của máy chủ, không sang trang Không có quyền.
+  const explained =
+    isApiError(q.error, 'ORG_SUSPENDED') ||
+    isApiError(q.error, 'NOT_A_TOURNAMENT_PLAYER');
+  if (q.state === 'error' && !blocked && q.error?.status === 403 && !explained)
     return <Navigate to={P.forbiddenNeed('learner')} replace />;
-  if (q.state === 'error')
+  if (q.state === 'error' && !blocked)
     return shell(
       <ErrorState
         title={t('intro.errorTitle')}
-        text={suspended ? errorMessage(q.error) : t('intro.errorText')}
+        text={explained ? errorMessage(q.error) : t('intro.errorText')}
         onRetry={q.retry}
       />,
       home,
@@ -120,8 +130,9 @@ export function Intro() {
       home,
     );
 
-  const n = asg?.questionCount;
-  const head = (
+  const n = asg?.questionCount ?? 0;
+  // Không có thông tin bài (giao cho lớp khác) thì không đoán tên bài hay giới hạn giờ.
+  const head = asg && (
     <div
       className="card"
       style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}
@@ -134,26 +145,22 @@ export function Intro() {
           alignItems: 'flex-start',
         }}
       >
-        <h1 className="h3">{asg?.title ?? t('intro.fallbackTitle')}</h1>
-        {asg && (
-          <StatusBadge
-            kind={asg.status === 'OPEN' ? 'assign-open' : 'assign-closed'}
-          />
-        )}
+        <h1 className="h3">{asg.title}</h1>
+        <StatusBadge
+          kind={asg.status === 'OPEN' ? 'assign-open' : 'assign-closed'}
+        />
       </div>
-      <p className="sm muted">{asg?.className ?? t('card.viaLink')}</p>
+      <p className="sm muted">{asg.className ?? t('card.viaLink')}</p>
       <div
         className="sm"
         style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}
       >
-        {n !== undefined && (
-          <span>
-            <span className="md num">{n}</span>{' '}
-            {t('intro.questions', { count: n })}
-          </span>
-        )}
         <span>
-          {asg?.timeLimitMinutes
+          <span className="md num">{n}</span>{' '}
+          {t('intro.questions', { count: n })}
+        </span>
+        <span>
+          {asg.timeLimitMinutes
             ? t('intro.timeLimit', { minutes: asg.timeLimitMinutes })
             : t('intro.noTimeLimit')}
         </span>
@@ -187,6 +194,7 @@ export function Intro() {
   )
     return <Navigate to={P.attemptResult(aid, tournamentId)} replace />;
 
+  const limit = asg?.timeLimitMinutes;
   const doing = asg?.attemptStatus === 'IN_PROGRESS';
   const go = async () => {
     if (doing) {
@@ -202,13 +210,8 @@ export function Intro() {
       });
       nav(P.attemptDo(aid, tournamentId));
     } catch (e) {
-      if (isApiError(e, 'NOT_A_RECIPIENT')) setBlocked('not-recipient');
-      // Id trên URL sai định dạng (400) cũng là không tìm thấy bài.
-      else if (
-        isApiError(e) &&
-        (e.code === 'ASSIGNMENT_NOT_FOUND' || e.status === 400)
-      )
-        setBlocked('not-found');
+      const block = blockOf(e);
+      if (block) setStartBlock(block);
       else if (isApiError(e, 'ORG_ROLE_REQUIRED'))
         nav(P.forbiddenNeed('learner'), { replace: true });
       else toast(errorMessage(e, t('intro.startFailed')), 'danger');
@@ -247,14 +250,22 @@ export function Intro() {
             <span className="md num">
               {asg?.answeredCount ?? 0} / {n}
             </span>{' '}
-            {t('intro.answeredAfter', { count: n ?? 0 })}
+            {t('intro.answeredAfter', { count: n })}
           </span>
         ) : (
-          <span className="sm muted">{t('intro.startHint')}</span>
+          <span className="sm muted">
+            {limit
+              ? t('intro.startHintTimed', { minutes: limit })
+              : t('intro.startHint')}
+          </span>
         )}
       </div>
       <Notice tone="info" title={t('intro.oneAttemptTitle')}>
-        {doing ? t('intro.resumeText') : t('intro.startText')}
+        {doing
+          ? t('intro.resumeText')
+          : limit
+            ? t('intro.startTextTimed')
+            : t('intro.startText')}
       </Notice>
     </>,
     <Button full onClick={() => void go()} disabled={starting}>

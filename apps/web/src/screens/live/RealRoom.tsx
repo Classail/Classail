@@ -790,7 +790,7 @@ export default function RealRoom() {
           <>
             <IllSchoolBag size={120} />
             <h1 className={styles.statusTitle}>{t('room.kickedTitle')}</h1>
-            <p>{t('room.kickedText')}</p>
+            <p className={styles.statusNoticeText}>{t('room.kickedText')}</p>
             <Button
               onClick={() => {
                 clearParticipantToken(sid);
@@ -809,10 +809,11 @@ export default function RealRoom() {
           <>
             <Avatar {...avatar} size={150} bounce />
             <h1 className={styles.statusTitle}>{t('room.joinedTitle')}</h1>
-            <p>{t('room.waitText')}</p>
-            <p>
-              {t('room.inRoom')} <AvatarFace avatar={avatar} size={28} />{' '}
-              {state.participant.name}
+            <p className={styles.statusNoticeText}>{t('room.waitText')}</p>
+            <p className={styles.inRoom}>
+              <span>{t('room.inRoom')}</span>
+              <AvatarFace avatar={avatar} size={28} />
+              <strong>{state.participant.name}</strong>
             </p>
           </>
         ) : state.status === 'RUNNING' ? (
@@ -823,13 +824,17 @@ export default function RealRoom() {
                 <h1 className={styles.statusTitle}>
                   {t('room.finishedTitle', { count: state.questionCount })}
                 </h1>
-                <p role="status">{t('room.finishedWait')}</p>
-                <p>{t('room.resultsHidden')}</p>
+                <p className={styles.statusNoticeText} role="status">
+                  {t('room.finishedWait')}
+                </p>
+                <p className={styles.statusNoticeText}>
+                  {t('room.resultsHidden')}
+                </p>
               </>
             ) : (
               <>
                 {/* Câu đang mở dùng khung G-03 ở trên; tới đây là lúc chờ câu tiếp theo. */}
-                <h1>
+                <h1 className={styles.statusTitle}>
                   {t('room.questionOf', {
                     n: state.participant.currentIndex + 1,
                     total: state.questionCount,
@@ -846,7 +851,9 @@ export default function RealRoom() {
             <h1 ref={endedRef} tabIndex={-1} className={styles.statusTitle}>
               {t('room.endedTitle')}
             </h1>
-            <p>{t('room.thanks', { name: state.participant.name })}</p>
+            <p className={styles.statusNoticeText}>
+              {t('room.thanks', { name: state.participant.name })}
+            </p>
             {board ? (
               <FinalResult
                 board={board}

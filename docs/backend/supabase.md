@@ -27,8 +27,13 @@ Dự án dev hiện tại do chủ dự án tạo ở vùng Singapore như bư�
    - Redirect URLs: thêm `http://localhost:3000/**`, `https://<staging-domain>/auth/callback` và `https://<production-domain>/auth/callback`. Web gửi người dùng về `/auth/callback` sau khi nhà cung cấp xác thực; chỉ thêm domain staging/production thật vào danh sách cho phép.
 4. **Authentication → Sign In / Providers → Email:** bật Email và **Confirm email** (BRD BR-TEA-01: xác minh email). Cùng trang: **Email OTP Length** `6`, **Email OTP Expiration** theo mục 10.
 5. **Bật Google:** tạo OAuth client dạng Web application trong Google Cloud Console; thêm origin của localhost, staging và production. Ở **Authorized redirect URIs**, thêm callback của Supabase `https://<project-ref>.supabase.co/auth/v1/callback` (hoặc callback hiện trong trang provider). Bật Google trong Supabase **Authentication → Sign In / Providers → Google**, nhập Client ID và Client Secret.
-6. **Bật Microsoft:** tạo app registration trên Microsoft Entra ID dạng Web; đặt redirect URI là callback Supabase `https://<project-ref>.supabase.co/auth/v1/callback`. Bật phát hành optional ID token claims `email` và `xms_edov` để chỉ dùng địa chỉ email đã xác minh; không cho phép account type hoặc authentication behavior phát địa chỉ email chưa xác minh. Bật Azure trong Supabase, nhập Application (client) ID và Client Secret Value, tenant URL nếu app giới hạn tenant. Yêu cầu scope `email` đã được cấu hình trong web.
-7. Dùng Client ID/secret riêng cho từng dự án Supabase (dev, staging, production). Secret chỉ nhập ở Dashboard Supabase, không đưa vào repo, biến `NEXT_PUBLIC_*` hay frontend. Kiểm tra cả hai provider trên từng môi trường; email đã xác minh phải nối vào tài khoản có cùng email, tài khoản chờ kích hoạt phải vào đúng tài khoản cũ, lời mời tổ chức vẫn ở trạng thái chờ chấp nhận, còn ORG_ADMIN vẫn chỉ dùng email/mật khẩu (RB-133). Dự án chưa bật nhà cung cấp nào thì nút đó trên web chỉ báo "Tính năng đang được phát triển": web hỏi `GET /auth/v1/settings` mỗi lần bấm, nên bật xong là nút chạy, không cần đổi biến hay deploy lại.
+6. **Bật Microsoft** (đăng ký ứng dụng ở [Microsoft Entra](https://entra.microsoft.com), rồi nhập vào Supabase; Supabase gọi nhà cung cấp này là Azure):
+   - **Entra ID → App registrations → New registration.** Name là tên người dùng thấy ở màn đồng ý, ghi `Classail`. Supported account types chọn **Any Entra ID Tenant + Personal Microsoft accounts**: tài khoản trường của HCMUS nằm ở nhiều tenant khác nhau (`hcmus.edu.vn`, `student.hcmus.edu.vn`, `clc.fitus.edu.vn`), chọn một tenant thì các tenant còn lại không vào được. Redirect URI loại **Web**: `https://<project-ref>.supabase.co/auth/v1/callback`.
+   - **Certificates & secrets → New client secret:** chép cột **Value** (không phải Secret ID), chỉ hiện một lần. Secret có hạn; hết hạn thì mọi người không đăng nhập được bằng Microsoft, nên đặt lịch nhắc thay trước hạn.
+   - **Token configuration → Add optional claim → ID:** thêm `email` và `xms_edov`. Không thấy `xms_edov` trong danh sách thì thêm vào `optionalClaims.idToken` ở mục **Manifest**, theo [hướng dẫn của Supabase](https://supabase.com/docs/guides/auth/social-login/auth-azure). Có `xms_edov` thì Supabase mới biết chắc email đã được xác minh trước khi nối vào tài khoản có cùng email (RB-133).
+   - **Supabase → Authentication → Sign In / Providers → Azure:** bật, nhập Application (client) ID và secret; **Azure Tenant URL để trống** (Supabase dùng `common`, nhận mọi tenant và tài khoản cá nhân).
+   - Web xin quyền `email profile`: thiếu `profile` thì Microsoft không gửi họ tên. Tenant của trường có thể bắt quản trị viên duyệt ứng dụng trước; khi đó người dùng thấy "Need admin approval" và đây không phải lỗi của Classail.
+7. Dev và staging dùng chung một client (thêm callback của cả hai dự án Supabase); production dùng client và secret riêng. Secret chỉ nhập ở Dashboard Supabase, không đưa vào repo, biến `NEXT_PUBLIC_*` hay frontend. Kiểm tra cả hai provider trên từng môi trường; email đã xác minh phải nối vào tài khoản có cùng email, tài khoản chờ kích hoạt phải vào đúng tài khoản cũ, lời mời tổ chức vẫn ở trạng thái chờ chấp nhận, còn ORG_ADMIN vẫn chỉ dùng email/mật khẩu (RB-133). Dự án chưa bật nhà cung cấp nào thì nút đó trên web chỉ báo "Tính năng đang được phát triển": web hỏi `GET /auth/v1/settings` mỗi lần bấm, nên bật xong là nút chạy, không cần đổi biến hay deploy lại.
 8. **Authentication → Emails:** sửa mẫu email xác minh và đặt lại mật khẩu sang tiếng Việt theo nội dung ở `apps/web/src/screens/common/EmailPreview.tsx`. Liên kết xác minh trỏ về `/verify-email`, liên kết đặt lại mật khẩu trỏ về `/reset-password`. Mẫu có đầu email (logo buồm bốn ô) ở `docs/operations/email.md` mục 2; ảnh lấy theo `{{ .SiteURL }}/email/header.png`. Supabase chỉ cho sửa mẫu sau khi bật SMTP riêng.
 9. **Settings → Data API** (bản mới: **Integrations → Data API → Settings**): bỏ schema `public` khỏi **Exposed schemas**, vì frontend không đọc bảng qua Data API. Dashboard có thể không cho tắt hẳn Data API; khi đó vẫn an toàn nhờ RLS: migration bật RLS cho mọi bảng trong `public` (kể cả `_prisma_migrations` do Prisma tự tạo, migration `20261128100000_rls_prisma_migrations`) và không tạo policy nào, nên khoá công khai không đọc ghi được bảng nào. Bảng mới phải bật RLS ngay trong migration tạo bảng; e2e `access/row-level-security.spec.ts` báo lỗi nếu còn bảng tắt RLS. Kiểm tra nhanh: `curl -s "https://<ref>.supabase.co/rest/v1/_prisma_migrations?select=id&limit=1" -H "apikey: <khoá publishable>"` phải trả `[]` hoặc lỗi, không trả dòng nào.
 
@@ -129,7 +134,7 @@ pnpm nx run api:db-seed
 - Đăng nhập nhanh: đặt `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` trong `apps/web/.env.local` bằng mật khẩu seed thì trang đăng nhập hiện các tài khoản trên, bấm một lần là vào. Không đặt biến này ở staging hay production: khung tự ẩn và mật khẩu không nằm trong bundle. Database production cũng không chạy seed nên không có các tài khoản này.
 - Chạy trong Docker thì thêm tiền tố `docker compose run --rm workspace`, ví dụ `docker compose run --rm workspace pnpm nx run api:db-migrate`.
 
-Trigger tạo trong migration đầu tiên, bản hiện tại ở `20261208090000_account_locale_from_signup` (để hiểu, không cần chạy tay):
+Trigger tạo trong migration đầu tiên, bản hiện tại ở `20261225090000_account_name_from_oauth` (để hiểu, không cần chạy tay):
 
 ```sql
 create function public.handle_new_auth_user() returns trigger
@@ -139,7 +144,11 @@ begin
   values (
     new.id,
     new.email,
-    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
+    coalesce(
+      nullif(btrim(new.raw_user_meta_data->>'name'), ''),
+      nullif(btrim(new.raw_user_meta_data->>'full_name'), ''),
+      split_part(new.email, '@', 1)
+    ),
     case when new.raw_user_meta_data->>'locale' = 'EN' then 'EN'::"Locale" else 'VI'::"Locale" end
   );
   return new;
@@ -151,7 +160,7 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_auth_user();
 ```
 
-Frontend gửi tên hiển thị và ngôn ngữ đang hiển thị khi đăng ký qua `options.data.name`, `options.data.locale` của `supabase.auth.signUp`, trigger đọc lại từ `raw_user_meta_data`.
+Frontend gửi tên hiển thị và ngôn ngữ đang hiển thị khi đăng ký qua `options.data.name`, `options.data.locale` của `supabase.auth.signUp`, trigger đọc lại từ `raw_user_meta_data`. Google gửi họ tên ở cả `name` và `full_name`, Microsoft chỉ có `full_name`; không có tên thì lấy phần đầu email.
 
 ## 6. Kiểm tra đã nối được
 

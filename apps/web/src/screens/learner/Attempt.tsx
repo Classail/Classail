@@ -16,7 +16,7 @@ import {
   useParams,
   useSearchParams,
 } from '@classail/web-core/router';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, RefreshCw } from 'lucide-react';
 import {
   Button,
   Choice,
@@ -991,13 +991,17 @@ export function Attempt() {
               ? 'assertive'
               : 'off'
           }
-          className={remainingSeconds <= 300 ? 'card' : 'sm muted'}
-          style={
-            remainingSeconds <= 300
-              ? { margin: 0, color: 'var(--danger)' }
-              : { margin: 0 }
-          }
+          className={`badge num ${remainingSeconds <= 300 ? 'tone-danger' : 'tone-info'}`}
+          style={{
+            flex: 'none',
+            minHeight: 36,
+            padding: '6px 14px',
+            fontSize: 16,
+            lineHeight: '24px',
+            fontWeight: 600,
+          }}
         >
+          <Clock aria-hidden="true" />
           {t(
             remainingSeconds <= 300
               ? 'attempt.timeWarning'
@@ -1028,6 +1032,9 @@ export function Attempt() {
       <div style={{ position: 'relative' }}>
         <div
           style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
             filter: blurred ? 'blur(8px)' : undefined,
             transition: 'filter 120ms ease',
           }}

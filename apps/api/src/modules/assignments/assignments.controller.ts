@@ -134,6 +134,18 @@ export class AssignmentsController {
     return this.assignments.listMine(user);
   }
 
+  @Get('me/assignments/:assignmentId')
+  @ApiOperation({
+    summary:
+      'Thông tin một bài của tôi trước khi bắt đầu, gồm bài giao bằng link (S-03, RB-22, RB-109)',
+  })
+  getMine(
+    @CurrentUser() user: AuthUser,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+  ): Promise<MyAssignmentView> {
+    return this.assignments.getMine(user, assignmentId);
+  }
+
   @Post('assignments/:assignmentId/attempts')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

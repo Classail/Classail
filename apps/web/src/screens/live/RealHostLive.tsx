@@ -1059,13 +1059,13 @@ export default function RealHostLive() {
           }}
         >
           <section className="card-host" style={{ padding: 28 }}>
-            <p className="sm" style={{ marginBottom: 16 }}>
-              {sessionInfo}
-            </p>
-            <IllBoatAshore size={150} />
-            <h2>{t('ended.title')}</h2>
-            <p>{t('ended.joined', { count: people.length })}</p>
-            {boardToggle}
+            <div className={styles.endedHead}>
+              <p className="sm">{sessionInfo}</p>
+              <IllBoatAshore size={150} />
+              <h2 className={styles.statusTitle}>{t('ended.title')}</h2>
+              <p>{t('ended.joined', { count: people.length })}</p>
+              {boardToggle}
+            </div>
             {boardHidden ? (
               <p style={{ marginTop: 16 }}>{t('board.hidden')}</p>
             ) : board ? (
@@ -1085,7 +1085,10 @@ export default function RealHostLive() {
                 {t('board.loading')}
               </p>
             )}
-            <div className={styles.actions} style={{ marginTop: 24 }}>
+            <div
+              className={styles.actions}
+              style={{ marginTop: 24, justifyContent: 'center' }}
+            >
               {tournamentId ? (
                 <>
                   <Button to={P.tournament(tournamentId)}>
@@ -1110,7 +1113,7 @@ export default function RealHostLive() {
           </section>
           <section className="card-host" style={{ padding: 24 }}>
             {session.advanceMode === 'AUTO' && autoStats}
-            <h2>{t('people.title')}</h2>
+            <h2 className="h3">{t('people.title')}</h2>
             {rosterError && <p role="alert">{rosterError}</p>}
             {people.length === 0 && <p>{t('people.empty')}</p>}
             <ul style={{ listStyle: 'none', padding: 0 }}>{personRows}</ul>
@@ -1245,7 +1248,9 @@ function HostLeaderboard({ board }: { board: LeaderboardView }) {
   const t = useT(bLiveHost);
   return (
     <section aria-labelledby="host-board-title" style={{ marginTop: 16 }}>
-      <h3 id="host-board-title">{t('board.title')}</h3>
+      <h3 id="host-board-title" className="h3">
+        {t('board.title')}
+      </h3>
       {/* Màn hẹp thì bảng cuộn ngang trong khung này; tabIndex để cuộn được bằng bàn phím. */}
       <div
         style={{ overflowX: 'auto' }}

@@ -52,6 +52,7 @@ import type {
 import { AssignmentsPolicy } from './assignments.policy';
 import {
   readSnapshot,
+  toAnswerArray,
   toAssignmentDetail,
   toAssignmentSummary,
   toAttemptResult,
@@ -61,6 +62,8 @@ import {
 } from './assignments.mapper';
 import {
   ASSIGNMENTS_REPOSITORY,
+  type AssignmentRecipientProgress,
+  type AssignmentRecord,
   type AssignmentsRepository,
   type AssignmentWithProgress,
 } from './assignments.repository';
@@ -497,6 +500,61 @@ export class AssignmentsService {
   }
 
   /**
+   * GET /me/assignments/{id} — thông tin một bài của tôi trước khi bắt đầu (S-03, SCRUM-415).
+   * Quy tắc:
+   * - Có cả bài giao bằng link chưa bắt đầu (GET /me/assignments chưa có bài này), để người học biết giới hạn giờ
+   *   trước khi đồng hồ chạy (RB-109). Chỉ đọc: không tạo lượt, không thêm vào danh sách được giao.
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND. Người trong danh sách được giao xem được như ở listMine; người ngoài danh
+   *   sách theo đúng quyền bắt đầu (policy.assertCanStart, NOT_A_RECIPIENT; vòng giải đấu: NOT_A_TOURNAMENT_PLAYER).
+   * - Không có câu hỏi; correctCount chỉ có khi bài đã CLOSED (RB-16).
+   */
+  async getMine(
+    user: AuthUser,
+    assignmentId: string,
+  ): Promise<MyAssignmentView> {
+    this.policy.assertLearner(user);
+    const assignment = await this.repo.findById(assignmentId);
+    if (!assignment)
+      throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
+    const recipient = await this.repo.findRecipient(assignmentId, user.id);
+    if (!recipient) {
+      this.assertTournamentPlayer(assignment, recipient);
+      this.policy.assertCanStart(user, assignment, recipient);
+    }
+    const attempt = await this.repo.findAttemptOf(assignmentId, user.id);
+    const questionCount = readSnapshot(assignment.questions).length;
+    return toMyAssignmentView({
+      ...assignment,
+      questionCount,
+      attempts: attempt
+        ? [
+            {
+              id: attempt.id,
+              status: attempt.status,
+              answeredCount: toAnswerArray(
+                questionCount,
+                attempt.answers,
+              ).filter((answer) => answer !== null).length,
+              answers: attempt.answers,
+            },
+          ]
+        : [],
+    });
+  }
+
+  /** Bài của vòng giải đấu chỉ dành cho người chơi có trong danh sách của vòng (RB-112). */
+  private assertTournamentPlayer(
+    assignment: AssignmentRecord,
+    recipient: AssignmentRecipientProgress | null,
+  ): void {
+    if (assignment.tournamentRound && !recipient)
+      throw new AppError(
+        'NOT_A_TOURNAMENT_PLAYER',
+        'Bạn không có trong danh sách người chơi của vòng giải đấu này.',
+      );
+  }
+
+  /**
    * POST /assignments/{id}/attempts — bắt đầu lượt làm, đã có thì trả lượt cũ (S-03, RB-11).
    * Quy tắc:
    * - Không có bài thì ASSIGNMENT_NOT_FOUND.
@@ -516,12 +574,7 @@ export class AssignmentsService {
     if (!assignment)
       throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
     const recipient = await this.repo.findRecipient(assignmentId, user.id);
-    if (assignment.tournamentRound && !recipient) {
-      throw new AppError(
-        'NOT_A_TOURNAMENT_PLAYER',
-        'Bạn không có trong danh sách người chơi của vòng giải đấu này.',
-      );
-    }
+    this.assertTournamentPlayer(assignment, recipient);
     this.policy.assertCanStart(user, assignment, recipient);
 
     const now = this.clock.now();

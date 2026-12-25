@@ -353,6 +353,7 @@ describeDb('Bài tự làm: luồng thành công (SCRUM-53)', () => {
       const res = await as('ha').post('/assignments', {
         quizId: QUIZZES.cppPrivate,
         classId: null,
+        timeLimitMinutes: 15,
       });
       if (!expectStatus(res, [201], 'Hà giao quiz C++ bằng link')) return;
       assignmentId = res.data.id;
@@ -362,6 +363,16 @@ describeDb('Bài tự làm: luồng thành công (SCRUM-53)', () => {
         recipientCount: 0,
         recipients: [],
       });
+
+      // Trước khi bắt đầu đã biết giới hạn giờ, và chỉ xem thì chưa có lượt (S-03, RB-109, SCRUM-415).
+      const before = await as('dat').get(`/me/assignments/${assignmentId}`);
+      if (expectStatus(before, [200], 'Đạt xem bài trước khi bắt đầu'))
+        expect(before.data).toMatchObject({
+          id: assignmentId,
+          title: res.data.title,
+          timeLimitMinutes: 15,
+          attemptId: null,
+        });
 
       // Đạt là người học HCMUS không ở lớp A: có link là làm được.
       const start = await as('dat').post(

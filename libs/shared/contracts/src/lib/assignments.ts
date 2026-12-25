@@ -199,7 +199,7 @@ export interface AssignmentDetail extends AssignmentSummary {
   recipients: RecipientProgress[];
 }
 
-/** GET /me/assignments (S-01) */
+/** GET /me/assignments (S-01), GET /me/assignments/{id} (S-03) */
 export interface MyAssignmentView {
   id: Id;
   title: string;
