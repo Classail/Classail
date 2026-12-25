@@ -140,9 +140,11 @@ export default function RealHostLive() {
       try {
         await liveApi.updateSettings(sid, patch);
         await refresh();
+        return true;
       } catch (e) {
         handleError(e);
         toast(liveErrorText(e, tr(bLiveHost, 'error.actionFailed')), 'danger');
+        return false;
       }
     },
     [sid, refresh, handleError],
@@ -208,7 +210,8 @@ export default function RealHostLive() {
       busyRef.current = true;
       setBusy(true);
       try {
-        await settingsSettled();
+        // Lưu cài đặt lỗi thì đã có thông báo; dừng để chủ phòng xem lại, không bắt đầu với cài đặt cũ.
+        if (!(await settingsSettled())) return;
         await operation();
         await refresh();
       } catch (e) {

@@ -5,15 +5,15 @@ import { useSettingsQueue, withSettingsDraft } from './useSettingsQueue';
 /** Máy chủ giả: mỗi lần lưu chờ tới khi test gọi `finish`. */
 function setup() {
   const sent: UpdateLiveRequest[] = [];
-  const pending: (() => void)[] = [];
+  const pending: ((saved: boolean) => void)[] = [];
   const send = (patch: UpdateLiveRequest) => {
     sent.push(patch);
-    return new Promise<void>((resolve) => pending.push(resolve));
+    return new Promise<boolean>((resolve) => pending.push(resolve));
   };
   const { result } = renderHook(() => useSettingsQueue(send));
-  const finish = () =>
+  const finish = (saved = true) =>
     act(async () => {
-      pending.shift()?.();
+      pending.shift()?.(saved);
       await new Promise((resolve) => setTimeout(resolve));
     });
   return { result, sent, finish };
@@ -48,7 +48,29 @@ it('settled chờ hết các lần lưu đang chạy', async () => {
   });
   expect(done).not.toHaveBeenCalled();
   await finish();
-  expect(done).toHaveBeenCalled();
+  expect(done).toHaveBeenCalledWith(true);
+});
+
+it('có lần lưu lỗi thì settled báo false để không bắt đầu phiên với cài đặt cũ; lượt sau tính lại từ đầu', async () => {
+  const { result, finish } = setup();
+  const done = jest.fn();
+  await act(async () => {
+    result.current.save({ questionDuration: 60 });
+    result.current.save({ speedScoring: true });
+    void result.current.settled().then(done);
+  });
+  await finish(false);
+  await finish();
+  expect(done).toHaveBeenCalledWith(false);
+  expect(result.current.draft).toEqual({});
+  expect(await result.current.settled()).toBe(true);
+
+  await act(async () => {
+    result.current.save({ questionDuration: 60 });
+    void result.current.settled().then(done);
+  });
+  await finish();
+  expect(done).toHaveBeenLastCalledWith(true);
 });
 
 it('chọn chủ đề cụ thể thì đổi màu ngay, chọn tự động thì chờ máy chủ', () => {
