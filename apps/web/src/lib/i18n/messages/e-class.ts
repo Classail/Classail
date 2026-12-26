@@ -5,16 +5,11 @@ export const eClass = defineMessages(
   {
     learnerOne: 'người học',
     learnerMany: 'người học',
-    /** Tên gọi của lớp (RB-127); `noun` là chữ thường, ghép vào câu. */
+    /** Loại nhóm (RB-127); `noun` là chữ thường, ghép vào câu. */
     kind: {
-      legend: 'Gọi là',
       CLASS: 'Lớp học',
-      CLASSHint: 'Môn học có giảng viên. Bạn là Giảng viên.',
-      GROUP: 'Nhóm học',
-      GROUPHint: 'Ôn tập, câu lạc bộ. Bạn là Trưởng nhóm.',
-      hint: 'Hai loại chỉ khác tên gọi, sau này đổi được.',
     },
-    noun: { CLASS: 'lớp', GROUP: 'nhóm' },
+    noun: { CLASS: 'lớp' },
     pro: {
       title: 'Mở thêm với Cá nhân Pro',
       GRADEBOOK: {
@@ -32,10 +27,8 @@ export const eClass = defineMessages(
     },
     list: {
       title: 'Lớp',
-      lead: 'Lớp và nhóm bạn quản lý, và lớp bạn đang học.',
+      lead: 'Lớp bạn quản lý và lớp bạn đang học.',
       create: 'Tạo lớp',
-      createGroup: 'Tạo nhóm',
-      createAny: 'Tạo lớp hoặc nhóm',
       join: 'Vào lớp bằng mã',
       tabsLabel: 'Lớp theo vai trò của bạn',
       tabManage: 'Tôi quản lý',
@@ -47,7 +40,6 @@ export const eClass = defineMessages(
       counts: '{learners} người học, {acts} bài đã giao',
       ownerLine: {
         CLASS: 'Giảng viên: {name}, {count} người học',
-        GROUP: 'Trưởng nhóm: {name}, {count} người học',
       },
       openCount: '{count} bài đang mở',
       openNone: 'Không có bài đang mở',
@@ -57,12 +49,11 @@ export const eClass = defineMessages(
         'Nhập mã lớp hoặc quét mã QR mà người quản lý lớp đưa cho bạn.',
       nameRequired: 'Nhập tên, ví dụ CSC10004 · Nhóm 2.',
       created: 'Đã tạo lớp',
-      createdGroup: 'Đã tạo nhóm',
       createFailed: 'Không tạo được lớp.',
       loadFailed: 'Không tải được danh sách lớp',
       emptyTitle: 'Chưa có lớp nào',
       emptyText:
-        'Tạo lớp hoặc nhóm để có mã tham gia, giao bài cho đúng người học và xem báo cáo.',
+        'Tạo lớp để có mã tham gia, giao bài cho đúng người học và xem báo cáo.',
       joinCode: 'Mã tham gia',
       nameLabel: 'Tên',
       namePlaceholder: 'Ví dụ: CSC10004 · Nhóm 2',
@@ -299,14 +290,9 @@ export const eClass = defineMessages(
     learnerOne: 'learner',
     learnerMany: 'learners',
     kind: {
-      legend: 'Call it a',
       CLASS: 'Class',
-      CLASSHint: 'A course with a teacher. You are the teacher.',
-      GROUP: 'Study group',
-      GROUPHint: 'For revision or clubs. You are the group leader.',
-      hint: 'Only the name differs; you can change it later.',
     },
-    noun: { CLASS: 'class', GROUP: 'group' },
+    noun: { CLASS: 'class' },
     pro: {
       title: 'More with Personal Pro',
       GRADEBOOK: {
@@ -324,10 +310,8 @@ export const eClass = defineMessages(
     },
     list: {
       title: 'Classes',
-      lead: 'Classes and groups you manage, and classes you attend.',
+      lead: 'Classes you manage and classes you attend.',
       create: 'Create class',
-      createGroup: 'Create group',
-      createAny: 'Create class or group',
       join: 'Join class with code',
       tabsLabel: 'Classes by your role',
       tabManage: 'I manage',
@@ -339,7 +323,6 @@ export const eClass = defineMessages(
       counts: 'Learners: {learners}, assignments: {acts}',
       ownerLine: {
         CLASS: 'Teacher: {name}, learners: {count}',
-        GROUP: 'Group leader: {name}, learners: {count}',
       },
       openCount: 'Open assignments: {count}',
       openNone: 'No open assignments',
@@ -349,12 +332,11 @@ export const eClass = defineMessages(
         'Enter a class code or scan the QR code the class owner gives you.',
       nameRequired: 'Enter a name, e.g. CSC10004 · Group 2.',
       created: 'Class created',
-      createdGroup: 'Group created',
       createFailed: "Couldn't create the class.",
       loadFailed: "Couldn't load classes",
       emptyTitle: 'No classes yet',
       emptyText:
-        'Create a class or group to get a join code, assign work to the right learners and see reports.',
+        'Create a class to get a join code, assign work to the right learners and see reports.',
       joinCode: 'Join code',
       nameLabel: 'Name',
       namePlaceholder: 'e.g. CSC10004 · Group 2',

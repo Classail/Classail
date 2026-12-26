@@ -52,7 +52,7 @@ jest.mock('../../shells', () => ({
 const cls = (id: string, over: Partial<ClassSummary> = {}) => ({
   id,
   name: `Nhóm ${id}`,
-  kind: 'GROUP' as const,
+  kind: 'CLASS' as const,
   code: `CODE${id}`,
   archived: false,
   memberCount: 5,
@@ -92,16 +92,13 @@ const openCreate = async (user: ReturnType<typeof userEvent.setup>) => {
   await screen.findByText('Nhóm 1');
   await user.click(
     within(screen.getByRole('banner')).getByRole('button', {
-      name: tr(
-        eClass,
-        me.plan.features.length ? 'list.create' : 'list.createAny',
-      ),
+      name: tr(eClass, 'list.create'),
     }),
   );
 };
 
-describe('Classes: tạo lớp hoặc nhóm theo gói (RB-125, RB-127)', () => {
-  it('gói Miễn phí mặc định tạo Nhóm học', async () => {
+describe('Classes: tạo lớp theo gói (RB-125, RB-127)', () => {
+  it('tạo loại Lớp học, không có chỗ chọn tên gọi', async () => {
     const user = userEvent.setup();
     render(<Classes />);
     await openCreate(user);
@@ -112,27 +109,14 @@ describe('Classes: tạo lớp hoặc nhóm theo gói (RB-125, RB-127)', () => {
     );
     await user.click(
       within(dialog).getByRole('button', {
-        name: tr(eClass, 'list.createGroup'),
+        name: tr(eClass, 'list.create'),
       }),
     );
     expect(apiMock).toHaveBeenCalledWith('/classes', {
       method: 'POST',
-      body: { name: 'Ôn giải tích', kind: 'GROUP' },
+      body: { name: 'Ôn giải tích', kind: 'CLASS' },
     });
     await waitFor(() => expect(nav).toHaveBeenCalledWith(P.classDetail('new')));
-  });
-
-  it('Cá nhân Pro mặc định là Lớp học', async () => {
-    me.plan = plan('PRO');
-    const user = userEvent.setup();
-    render(<Classes />);
-    await openCreate(user);
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByRole('radio', {
-        name: new RegExp(tr(eClass, 'kind.CLASS')),
-      }),
-    ).toBeChecked();
   });
 
   it('đủ 3 lớp thì nói cách gỡ thay vì mở hộp tạo; lớp lưu trữ và lớp tổ chức không tính', async () => {
@@ -175,7 +159,7 @@ describe('Classes: tạo lớp hoặc nhóm theo gói (RB-125, RB-127)', () => {
     );
     await user.click(
       within(dialog).getByRole('button', {
-        name: tr(eClass, 'list.createGroup'),
+        name: tr(eClass, 'list.create'),
       }),
     );
     expect(
@@ -186,12 +170,12 @@ describe('Classes: tạo lớp hoặc nhóm theo gói (RB-125, RB-127)', () => {
   });
 });
 
-it('tab Tôi học hiện lớp đang học, gọi chủ nhóm là Trưởng nhóm', async () => {
+it('tab Tôi học hiện lớp đang học và giảng viên', async () => {
   learning = [
     {
       id: 'c9',
       name: 'CLB Olympic Toán',
-      kind: 'GROUP',
+      kind: 'CLASS',
       teacherName: 'Trần Minh Khoa',
       memberCount: 30,
       archived: false,
@@ -207,7 +191,7 @@ it('tab Tôi học hiện lớp đang học, gọi chủ nhóm là Trưởng nh�
   expect(await screen.findByText('CLB Olympic Toán')).toBeInTheDocument();
   expect(
     screen.getByText(
-      tr(eClass, 'list.ownerLine.GROUP', { name: 'Trần Minh Khoa', count: 30 }),
+      tr(eClass, 'list.ownerLine.CLASS', { name: 'Trần Minh Khoa', count: 30 }),
     ),
   ).toBeInTheDocument();
 });

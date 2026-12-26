@@ -15,7 +15,7 @@ import {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type AuditActionEvent } from '../../common/events';
-import type { ClassroomKind, Plan } from '../../generated/prisma/client';
+import type { Plan } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { assertPlatformAdmin, graceEndsAt, planStateOf } from './plan-state';
 import type {
@@ -419,12 +419,6 @@ export class PlansService {
         if (state !== 'READ_ONLY' && plan.features.includes(feature)) return;
       }
     throw this.featureRequired(feature, true);
-  }
-
-  /** Tên gọi mặc định của lớp mới: Lớp học khi gói có tính năng Pro, không thì Nhóm học (RB-127). */
-  async defaultClassKind(orgId: string): Promise<ClassroomKind> {
-    const { plan } = await this.resolve(orgId, this.clock.now());
-    return plan.features.length ? 'CLASS' : 'GROUP';
   }
 
   /** AI gợi ý điểm cho lớp trong chỗ chứa này: NO_FEATURE khi gói không có, NO_QUOTA khi hết lượt của tháng. */

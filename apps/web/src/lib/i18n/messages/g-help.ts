@@ -22,7 +22,7 @@ export const gHelp = defineMessages(
     version: 'Phiên bản {version}',
     teacher: {
       noteTitle: 'Gói Miễn phí và Cá nhân Pro',
-      note: 'Gói nào cũng soạn quiz, tổ chức live bằng mã PIN, tạo lớp hoặc nhóm và giao bài. Bảng điểm, nhập danh sách, live lớp, môn học và chống gian lận có trong gói Cá nhân Pro. Xem gói của bạn ở Cài đặt, mục Gói.',
+      note: 'Gói nào cũng soạn quiz, tổ chức live bằng mã PIN, tạo lớp và giao bài. Bảng điểm, nhập danh sách, live lớp, môn học và chống gian lận có trong gói Cá nhân Pro. Xem gói của bạn ở Cài đặt, mục Gói.',
       quiz: {
         title: 'Soạn quiz',
         s1: 'Mở Quiz ở thanh bên, bấm Tạo quiz. Có sẵn câu hỏi trong file thì bấm Nhập từ file (JSON, CSV UTF-8 hoặc .xlsx).',
@@ -143,7 +143,7 @@ export const gHelp = defineMessages(
     version: 'Version {version}',
     teacher: {
       noteTitle: 'Free and Personal Pro plans',
-      note: 'Every plan lets you create quizzes, host live sessions with a PIN, create classes or groups and assign work. The gradebook, list import, class live, courses and anti-cheating are part of Personal Pro. See your plan under Settings, Plan.',
+      note: 'Every plan lets you create quizzes, host live sessions with a PIN, create classes and assign work. The gradebook, list import, class live, courses and anti-cheating are part of Personal Pro. See your plan under Settings, Plan.',
       quiz: {
         title: 'Create a quiz',
         s1: 'Open Quizzes in the sidebar and select Create quiz. If your questions are in a file, select Import from file (JSON, UTF-8 CSV or .xlsx).',

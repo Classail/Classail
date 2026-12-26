@@ -41,7 +41,7 @@ Content-Type: application/json
 GET {{baseUrl}}/classes?archived=false&sort=-createdAt&page=1&pageSize=20
 Authorization: Bearer {{teacherToken}}
 
-### Tạo lớp trong không gian cá nhân; mọi tài khoản thường (RB-46, RB-122). kind: CLASS hoặc GROUP, chỉ là nhãn (RB-127)
+### Tạo lớp trong không gian cá nhân; mọi tài khoản thường (RB-46, RB-122). kind là loại nhóm, bắt buộc, hiện chỉ nhận CLASS (RB-127)
 # @name createClass
 POST {{baseUrl}}/classes
 Authorization: Bearer {{teacherToken}}

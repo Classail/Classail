@@ -34,6 +34,7 @@ describeDb('Header Location cho route POST tạo tài nguyên mới (NFR-08)', (
 
     const classRes = await as('ha').post('/classes', {
       name: 'CSC10004 · Kiểm thử Location',
+      kind: 'CLASS',
     });
     if (!expectStatus(classRes, [201], 'tạo lớp kiểm tra header Location'))
       return;

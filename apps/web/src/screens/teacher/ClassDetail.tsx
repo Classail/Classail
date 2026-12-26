@@ -4,7 +4,6 @@ import { useState } from 'react';
 import type {
   AssignmentSummary,
   ClassDetail as ClassDetailView,
-  ClassKind,
   ClassMemberView,
   Paginated,
   QuizSummary,
@@ -55,7 +54,6 @@ import {
 import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { Forbidden } from './Gate';
 import { dayShort, dmy } from './format';
-import { KindField } from './Classes';
 import { ProChip } from '../../components/ProChip';
 import { refreshPlan, usePlan, usePlanDialog } from '../../lib/plan';
 import { useSettingsDialog } from '../../lib/settingsDialog';
@@ -119,7 +117,6 @@ export default function ClassDetail() {
   /** Tên và tên gọi đang sửa trong hộp Đổi tên; null là hộp đóng. */
   const [renaming, setRenaming] = useState<{
     name: string;
-    kind: ClassKind;
   } | null>(null);
   const [renameErr, setRenameErr] = useState('');
   const [picker, setPicker] = useState(false);
@@ -292,10 +289,10 @@ export default function ClassDetail() {
 
   const openRename = () => {
     setRenameErr('');
-    setRenaming({ name: cls.name, kind });
+    setRenaming({ name: cls.name });
   };
 
-  /** Đổi tên, tên gọi Lớp học hay Nhóm học (PATCH /classes/{id}); lỗi của ô tên hiện ngay dưới ô, lỗi khác hiện toast. */
+  /** Đổi tên lớp (PATCH /classes/{id}); lỗi của ô tên hiện ngay dưới ô, lỗi khác hiện toast. */
   const submitRename = async () => {
     if (busy || renaming === null) return;
     const name = renaming.name.trim();
@@ -303,7 +300,7 @@ export default function ClassDetail() {
       setRenameErr(t('list.nameRequired'));
       return;
     }
-    if (name === cls.name && renaming.kind === kind) {
+    if (name === cls.name) {
       setRenaming(null);
       return;
     }
@@ -311,7 +308,7 @@ export default function ClassDetail() {
     try {
       const next = await api<ClassDetailView>(`/classes/${cls.id}`, {
         method: 'PATCH',
-        body: { name, kind: renaming.kind },
+        body: { name },
       });
       setCls(next);
       setRenaming(null);
@@ -828,10 +825,6 @@ export default function ClassDetail() {
             </>
           }
         >
-          <KindField
-            value={renaming.kind}
-            onChange={(next) => setRenaming({ ...renaming, kind: next })}
-          />
           <TextField
             label={t('list.nameLabel')}
             value={renaming.name}

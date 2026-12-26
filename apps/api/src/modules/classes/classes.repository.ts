@@ -115,11 +115,7 @@ export interface ClassesRepository {
   /** Tạo lớp với mã đã sinh. */
   create(data: NewClassroom): Promise<ClassroomWithStats>;
 
-  /** Đổi tên lớp và tên gọi Lớp học, Nhóm học (bỏ trống thì giữ nguyên, RB-127). */
-  rename(
-    id: string,
-    patch: { name: string; kind?: ClassroomKind },
-  ): Promise<ClassroomWithStats>;
+  rename(id: string, name: string): Promise<ClassroomWithStats>;
   setLiveForm(id: string, form: LiveForm): Promise<ClassroomWithStats>;
 
   /** Ghi archivedAt; lớp và lịch sử hoạt động giữ nguyên. */

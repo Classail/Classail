@@ -177,7 +177,7 @@ export class ClassesService {
    * Quy tắc:
    * - mọi tài khoản thường, không cần tổ chức hay vai trò (RB-46; tài khoản quản trị không tạo lớp, RB-43);
    * - lớp luôn nằm trong không gian cá nhân của người gọi, tự tạo khi chưa có (RB-122); đang bị khoá thì ORG_SUSPENDED;
-   * - tên gọi `kind` mặc định GROUP với gói Miễn phí, CLASS với gói Cá nhân Pro (RB-127);
+   * - người tạo chọn loại nhóm `kind`, DTO chỉ nhận loại đang mở; tạo xong không đổi được (RB-127);
    * - chủ lớp là người gọi (RB-21); tên đã trim ở DTO;
    * - mã sinh bằng newClassCode(), trùng (repo.codeExists) thì sinh lại, tối đa 5 lần (RB-21).
    * - đủ số lớp chưa lưu trữ theo gói thì PLAN_LIMIT_REACHED (RB-125).
@@ -187,13 +187,12 @@ export class ClassesService {
     const orgId = await this.repo.ensurePersonalSpace(user);
     this.policy.assertRegular(user, orgId);
     await this.plans.assertCanCreate(orgId, 'class');
-    const kind = dto.kind ?? (await this.plans.defaultClassKind(orgId));
     const { result } = await this.withAvailableCode((code) =>
       this.repo.create({
         orgId,
         ownerId: user.id,
         name: dto.name,
-        kind,
+        kind: dto.kind,
         code,
       }),
     );
@@ -225,8 +224,8 @@ export class ClassesService {
   }
 
   /**
-   * PATCH /classes/{id} — đổi tên lớp, tên gọi Lớp học hay Nhóm học (T-12, RB-127).
-   * Quy tắc: chủ lớp (findOwned); lớp lưu trữ chỉ xem, sửa thì CLASS_ARCHIVED (T-12 ẩn nút sửa).
+   * PATCH /classes/{id} — đổi tên lớp (T-12).
+   * Quy tắc: chủ lớp (findOwned); loại nhóm không đổi được (RB-127); lớp lưu trữ chỉ xem, sửa thì CLASS_ARCHIVED (T-12 ẩn nút sửa).
    */
   async rename(
     user: AuthUser,
@@ -235,7 +234,7 @@ export class ClassesService {
   ): Promise<ClassDetail> {
     const classroom = await this.findOwned(user, classId);
     this.assertNotArchived(classroom.archivedAt !== null);
-    return toClassDetail(await this.repo.rename(classId, dto));
+    return toClassDetail(await this.repo.rename(classId, dto.name));
   }
 
   /**
