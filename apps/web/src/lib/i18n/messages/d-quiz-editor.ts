@@ -73,6 +73,24 @@ export const dQuizEditor = defineMessages(
       removed: 'Đã gỡ ảnh bìa.',
       revisionNote:
         'Bản sửa dùng ảnh bìa của quiz gốc. Mở quiz gốc để đổi ảnh; đổi ảnh không cần xuất bản lại.',
+      presets: {
+        open: 'Chọn nền mẫu',
+        title: 'Chọn nền mẫu',
+        saving: 'Đang lưu…',
+        replaces: 'Nền mẫu thay ảnh bìa đang dùng.',
+        names: {
+          'calm-waves': 'Sóng lặng',
+          ripples: 'Gợn nước',
+          contours: 'Đồng mức',
+          orbits: 'Quỹ đạo',
+          sail: 'Cánh buồm',
+          dunes: 'Cồn cát',
+          sunrise: 'Bình minh',
+          'graph-paper': 'Giấy ô ly',
+          leaves: 'Nhành lá',
+          tiles: 'Gạch bông',
+        },
+      },
     },
     empty: {
       title: 'Chưa có câu hỏi nào',
@@ -202,6 +220,24 @@ export const dQuizEditor = defineMessages(
       removed: 'Cover removed.',
       revisionNote:
         'A revision uses the original quiz cover. Open the original quiz to change it; no republish needed.',
+      presets: {
+        open: 'Choose a template',
+        title: 'Choose a cover template',
+        saving: 'Saving…',
+        replaces: 'The template replaces the current cover.',
+        names: {
+          'calm-waves': 'Calm waves',
+          ripples: 'Ripples',
+          contours: 'Contours',
+          orbits: 'Orbits',
+          sail: 'Sail',
+          dunes: 'Dunes',
+          sunrise: 'Sunrise',
+          'graph-paper': 'Graph paper',
+          leaves: 'Leaves',
+          tiles: 'Tiles',
+        },
+      },
     },
     empty: {
       title: 'No questions yet',

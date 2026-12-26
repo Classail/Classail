@@ -1,0 +1,58 @@
+/* Hộp chọn nền mẫu của ảnh bìa: máy tính năm ô một hàng, vừa hai hàng không phải cuộn; điện thoại hai ô. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .option:hover {
+    box-shadow: inset 0 0 0 1.5px var(--primary);
+  }
+}
+.option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.option[aria-disabled='true'] {
+  cursor: default;
+}
+.option[aria-disabled='true']:not([aria-busy='true']) {
+  opacity: 0.55;
+}
+.option[aria-busy='true'] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.option > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 9px;
+  object-fit: cover;
+}
+@media (max-width: 767px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
