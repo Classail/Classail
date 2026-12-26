@@ -534,7 +534,6 @@ describe('PlansService: gói cá nhân', () => {
     await expect(cls).rejects.toMatchObject({
       detail: expect.stringContaining('Gói Miễn phí cho tối đa 3 lớp'),
     });
-    await expect(service.defaultClassKind(SPACE_ID)).resolves.toBe('GROUP');
   });
 
   it('có Cá nhân Pro thì mở mọi tính năng và hạn mức Pro, cả trong 7 ngày ân hạn (RB-126)', async () => {
@@ -547,7 +546,6 @@ describe('PlansService: gói cá nhân', () => {
       await expect(
         service.assertCanCreate(SPACE_ID, 'class'),
       ).resolves.toBeUndefined();
-      await expect(service.defaultClassKind(SPACE_ID)).resolves.toBe('CLASS');
     }
   });
 

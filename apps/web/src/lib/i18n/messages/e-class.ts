@@ -5,16 +5,11 @@ export const eClass = defineMessages(
   {
     learnerOne: 'người học',
     learnerMany: 'người học',
-    /** Tên gọi của lớp (RB-127); `noun` là chữ thường, ghép vào câu. */
+    /** Loại nhóm (RB-127); `noun` là chữ thường, ghép vào câu. */
     kind: {
-      legend: 'Gọi là',
       CLASS: 'Lớp học',
-      CLASSHint: 'Môn học có giảng viên. Bạn là Giảng viên.',
-      GROUP: 'Nhóm học',
-      GROUPHint: 'Ôn tập, câu lạc bộ. Bạn là Trưởng nhóm.',
-      hint: 'Hai loại chỉ khác tên gọi, sau này đổi được.',
     },
-    noun: { CLASS: 'lớp', GROUP: 'nhóm' },
+    noun: { CLASS: 'lớp' },
     pro: {
       title: 'Mở thêm với Cá nhân Pro',
       GRADEBOOK: {
@@ -267,14 +262,9 @@ export const eClass = defineMessages(
     learnerOne: 'learner',
     learnerMany: 'learners',
     kind: {
-      legend: 'Call it a',
       CLASS: 'Class',
-      CLASSHint: 'A course with a teacher. You are the teacher.',
-      GROUP: 'Study group',
-      GROUPHint: 'For revision or clubs. You are the group leader.',
-      hint: 'Only the name differs; you can change it later.',
     },
-    noun: { CLASS: 'class', GROUP: 'group' },
+    noun: { CLASS: 'class' },
     pro: {
       title: 'More with Personal Pro',
       GRADEBOOK: {

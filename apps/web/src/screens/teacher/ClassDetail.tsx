@@ -4,7 +4,6 @@ import { useState } from 'react';
 import type {
   AssignmentSummary,
   ClassDetail as ClassDetailView,
-  ClassKind,
   ClassMemberView,
   Paginated,
   QuizSummary,
@@ -39,7 +38,6 @@ import {
   IllNoMembers,
   Notice,
   QrCard,
-  Radio,
   SkelTable,
   StatusBadge,
   TextField,
@@ -119,7 +117,6 @@ export default function ClassDetail() {
   /** Tên và tên gọi đang sửa trong hộp Đổi tên; null là hộp đóng. */
   const [renaming, setRenaming] = useState<{
     name: string;
-    kind: ClassKind;
   } | null>(null);
   const [renameErr, setRenameErr] = useState('');
   const [picker, setPicker] = useState(false);
@@ -292,10 +289,10 @@ export default function ClassDetail() {
 
   const openRename = () => {
     setRenameErr('');
-    setRenaming({ name: cls.name, kind });
+    setRenaming({ name: cls.name });
   };
 
-  /** Đổi tên, tên gọi Lớp học hay Nhóm học (PATCH /classes/{id}); lỗi của ô tên hiện ngay dưới ô, lỗi khác hiện toast. */
+  /** Đổi tên lớp (PATCH /classes/{id}); lỗi của ô tên hiện ngay dưới ô, lỗi khác hiện toast. */
   const submitRename = async () => {
     if (busy || renaming === null) return;
     const name = renaming.name.trim();
@@ -303,7 +300,7 @@ export default function ClassDetail() {
       setRenameErr(t('list.nameRequired'));
       return;
     }
-    if (name === cls.name && renaming.kind === kind) {
+    if (name === cls.name) {
       setRenaming(null);
       return;
     }
@@ -311,7 +308,7 @@ export default function ClassDetail() {
     try {
       const next = await api<ClassDetailView>(`/classes/${cls.id}`, {
         method: 'PATCH',
-        body: { name, kind: renaming.kind },
+        body: { name },
       });
       setCls(next);
       setRenaming(null);
@@ -828,10 +825,6 @@ export default function ClassDetail() {
             </>
           }
         >
-          <KindField
-            value={renaming.kind}
-            onChange={(next) => setRenaming({ ...renaming, kind: next })}
-          />
           <TextField
             label={t('list.nameLabel')}
             value={renaming.name}
@@ -1181,32 +1174,5 @@ function Roster({
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** Chọn tên gọi Lớp học hay Nhóm học; chỉ đổi chữ trên giao diện (RB-127). */
-function KindField({
-  value,
-  onChange,
-}: {
-  value: ClassKind;
-  onChange: (kind: ClassKind) => void;
-}) {
-  const t = useT(eClass);
-  return (
-    <fieldset className="kind-field">
-      <legend className="label">{t('kind.legend')}</legend>
-      {(['GROUP', 'CLASS'] as const).map((kind) => (
-        <Radio
-          key={kind}
-          name="class-kind"
-          label={t(`kind.${kind}`)}
-          sub={t(`kind.${kind}Hint`)}
-          checked={value === kind}
-          onChange={() => onChange(kind)}
-        />
-      ))}
-      <p className="sm muted">{t('kind.hint')}</p>
-    </fieldset>
   );
 }

@@ -103,11 +103,11 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tự động: Đã có: `apps/api-e2e/src/organizations/organizations.spec.ts` ("tài khoản quản trị không soạn quiz, không mở lớp"); `apps/api/src/modules/classes/classes.service.spec.ts` (create › "tài khoản ngoài tổ chức tạo lớp được; tài khoản quản trị thì không (RB-43, RB-46)"); `apps/api-e2e/src/classes/personal-class.spec.ts` ("người ngoài tổ chức tạo lớp đầu tiên"); `apps/web/src/screens/common/ForbiddenPage.test.tsx` ("Người học trong tổ chức mở /teacher/classes: báo cần vai trò Giảng viên, không báo \"chỉ có trong tổ chức\""; "Tài khoản chưa thuộc tổ chức nào mở /teacher/classes: vẫn báo trang chỉ có trong tổ chức")
 - Tiền điều kiện: tài khoản `vinh.lq@hcmus.edu.vn`, `canhan@hcmus.edu.vn`, `minh.tran@hcmus.edu.vn`.
 - Bước:
-  1. Với từng tài khoản, gọi `GET /api/v1/classes` và `POST /api/v1/classes` với `{ "name": "CSC10004 · Nhóm 9" }`.
+  1. Với từng tài khoản, gọi `GET /api/v1/classes` và `POST /api/v1/classes` với `{ "name": "CSC10004 · Nhóm 9", "kind": "CLASS" }`.
   2. Đăng nhập web bằng `canhan@hcmus.edu.vn`, xem đầu trang, rồi mở thẳng `/teacher/classes`.
   3. Đăng nhập web bằng `minh.tran@hcmus.edu.vn`, mở `/teacher/classes`.
 - Kết quả mong đợi:
-  - Bước 1: Vinh nhận `403 REGULAR_ACCOUNT_ONLY`, không có lớp nào được tạo. Tài khoản cá nhân và Minh nhận `200` rồi `201`; lớp có `kind: "GROUP"`, `orgName: null`.
+  - Bước 1: Vinh nhận `403 REGULAR_ACCOUNT_ONLY`, không có lớp nào được tạo. Tài khoản cá nhân và Minh nhận `200` rồi `201`; lớp có `kind: "CLASS"`, `orgName: null`.
   - Bước 2, 3: đầu trang có tab Nhóm; địa chỉ cũ chuyển về `/groups` và hiện nhóm của người đó.
   - Trang quản trị `vinh.lq@hcmus.edu.vn` không có lối vào lớp.
 

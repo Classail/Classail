@@ -53,10 +53,9 @@ enum OrganizationKind {
   PERSONAL
 }
 
-/// Tên gọi hiển thị của lớp (RB-127): Lớp học hoặc Nhóm học. Chỉ đổi chữ trên giao diện, không đổi tính năng.
+/// Loại nhóm (RB-127, ADR-0016): chọn lúc tạo, không đổi được. Mới mở loại Lớp học; loại khác thêm giá trị khi làm tới.
 enum ClassroomKind {
   CLASS
-  GROUP
 }
 
 /// Loại tài khoản toàn hệ thống (DR-01, RB-43).
@@ -664,7 +663,7 @@ model Classroom {
   orgId        String        @map("org_id") @db.Uuid
   ownerId      String        @map("owner_id") @db.Uuid
   name         String
-  /// Tên gọi hiển thị Lớp học hay Nhóm học (RB-127).
+  /// Loại nhóm, chọn lúc tạo và không đổi được (RB-127).
   kind         ClassroomKind @default(CLASS)
   /// Môn của lớp (RB-55); null là "Chưa phân loại".
   subjectId    String?       @map("subject_id") @db.Uuid
