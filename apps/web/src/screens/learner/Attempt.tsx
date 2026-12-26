@@ -188,7 +188,14 @@ function AnswerEditor({
         {question.options.map((option, index) => (
           <Choice
             key={index}
-            letter={LETTERS[index]}
+            // Khảo sát có tới 6 lựa chọn, bảng màu chỉ có A–D: lựa chọn thứ năm, thứ sáu dùng lại màu A, B và mang
+            // chữ E, F. Thiếu `letter` thì ô chữ cái ném lỗi, cả màn làm bài sập.
+            letter={LETTERS[index % LETTERS.length]}
+            label={
+              index < LETTERS.length
+                ? undefined
+                : String.fromCharCode(65 + index)
+            }
             state={stateOf(index)}
             onClick={() => {
               if (locked) return;
