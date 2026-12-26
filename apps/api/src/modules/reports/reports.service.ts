@@ -195,7 +195,7 @@ export class ReportsService {
    * GET /activities — danh sách hoạt động của tôi (T-10, BR-TEA-08).
    * Quy tắc:
    * - Chỉ hoạt động do người gọi tạo (ownerId = user.id, RB-19); live và bài giao trộn chung, mới nhất trước.
-   * - Lọc `type` (LIVE, ASSIGNMENT); `q` tìm theo tên (live dùng tên quiz); phân trang bằng toSkipTake, trả paginate().
+   * - Lọc `type` (LIVE, ASSIGNMENT), `classId` (hoạt động của một nhóm); `q` tìm theo tên (live dùng tên quiz); phân trang bằng toSkipTake, trả paginate().
    * - Live kèm advanceMode (BR-TEA-08); bài giao advanceMode null.
    * - participantCount: live đếm người chưa bị mời ra; bài giao đếm lượt đã chốt SUBMITTED, AUTO_CLOSED (RB-30).
    * - Đổi dòng bằng toLiveActivityView, toAssignmentActivityView.
@@ -208,6 +208,7 @@ export class ReportsService {
     const { items, total } = await this.repo.listActivitiesByOwner({
       ownerId: user.id,
       type: query.type,
+      classId: query.classId,
       q: query.q,
       skip,
       take,

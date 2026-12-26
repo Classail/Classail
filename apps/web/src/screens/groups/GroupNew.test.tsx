@@ -91,9 +91,7 @@ describe('Tạo nhóm (RB-125, RB-127)', () => {
 
     await user.type(nameBox(), ' CSC10004 · Nhóm 2 ');
     await user.click(submit());
-    await waitFor(() =>
-      expect(nav).toHaveBeenCalledWith('/teacher/classes/new'),
-    );
+    await waitFor(() => expect(nav).toHaveBeenCalledWith('/groups/new'));
     expect(created()).toEqual([
       { method: 'POST', body: { name: 'CSC10004 · Nhóm 2', kind: 'CLASS' } },
     ]);

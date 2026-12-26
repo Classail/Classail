@@ -8,6 +8,7 @@
 @sessionId = dan-id-phien-live-da-ket-thuc
 @assignmentId = dan-id-bai-giao-da-dong
 @openAssignmentId = dan-id-bai-giao-con-mo
+@classId = 0d000000-0000-4000-8000-000000000001
 # Khách xem leaderboard bằng token nhận khi vào phòng (live.http)
 @participantToken = dan-participant-token
 
@@ -35,6 +36,10 @@ Content-Type: application/json
 
 ### Hoạt động của tôi: live và bài giao, lọc type (LIVE, ASSIGNMENT) (T-10)
 GET {{baseUrl}}/activities?type=LIVE&page=1&pageSize=20
+Authorization: Bearer {{teacherToken}}
+
+### Hoạt động của một nhóm: live lớp và bài giao (tab Bài tập, RB-149)
+GET {{baseUrl}}/activities?classId={{classId}}&page=1&pageSize=20
 Authorization: Bearer {{teacherToken}}
 
 ### Leaderboard cuối phiên, host thấy toàn bộ (RB-28, RB-29)

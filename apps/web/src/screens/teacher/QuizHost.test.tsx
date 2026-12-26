@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MeResponse, QuizDetail } from '@classail/contracts';
 import { tr, type MessageKey } from '@classail/web-core/i18n';
@@ -11,6 +11,7 @@ import QuizHost from './QuizHost';
 
 const quizFn = jest.fn();
 const classesFn = jest.fn();
+const createFn = jest.fn();
 const apiMock = jest.fn();
 let me: Partial<MeResponse> | null = null;
 let search = new URLSearchParams();
@@ -36,7 +37,7 @@ jest.mock('../live/api', () => ({
   liveApi: {
     quiz: (...a: unknown[]) => quizFn(...a),
     classes: (...a: unknown[]) => classesFn(...a),
-    create: jest.fn(),
+    create: (...a: unknown[]) => createFn(...a),
   },
 }));
 
@@ -64,6 +65,7 @@ const quiz = {
 beforeEach(() => {
   quizFn.mockReset().mockResolvedValue(quiz);
   classesFn.mockReset();
+  createFn.mockReset();
   apiMock.mockReset().mockResolvedValue({ id: 'assignment-1' });
   search = new URLSearchParams();
   usePlanDialog.setState({ feature: null });
@@ -101,6 +103,36 @@ describe('QuizHost: danh sách lớp theo loại tài khoản', () => {
       screen.queryByText(tr(dQuizHost, 'classLiveMore')),
     ).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['PRO', 'CLASS', 'class-1'],
+    ['FREE', 'OPEN', undefined],
+  ] as const)(
+    'mở từ trang nhóm (?class=), gói %s: phòng loại %s',
+    async (code, kind, classId) => {
+      search = new URLSearchParams('mode=live&class=class-1');
+      me = { canTeachClasses: true, plan: plan(code) };
+      createFn.mockResolvedValue({ id: 'live-1' });
+      let answer: (page: unknown) => void = () => undefined;
+      classesFn.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const user = userEvent.setup();
+      render(<QuizHost />);
+      const open = await screen.findByRole('button', {
+        name: tr(dQuizHost, 'create'),
+      });
+      // Chưa biết nhóm có live lớp hay không thì chưa cho mở phòng.
+      expect(open).toBeDisabled();
+      await act(async () =>
+        answer({
+          data: [{ id: 'class-1', name: 'CSC10004 · Nhóm 2', memberCount: 31 }],
+          meta: { page: 1, pageSize: 100, total: 1 },
+        }),
+      );
+      await user.click(open);
+      expect(createFn).toHaveBeenCalledWith(expect.objectContaining({ kind }));
+      expect(createFn.mock.calls[0][0].classId).toBe(classId);
+    },
+  );
 
   it('gói Miễn phí chỉ mở bằng PIN: lớp cá nhân ẩn, lớp cũ của tổ chức vẫn chọn được (RB-134, RB-135)', async () => {
     me = { canTeachClasses: true, plan: plan('FREE') };

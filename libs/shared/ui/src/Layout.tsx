@@ -81,7 +81,8 @@ export function Stat({
  * `children` là nội dung của tab đang chọn, vẽ trong `role="tabpanel"` nối với tab (`aria-controls`,
  * `aria-labelledby`); khoảng cách giữa dải tab, nội dung và các khối trong nội dung là `gap`. `aside` nằm cùng hàng
  * với dải tab, sát phải (nút tải PDF). `scroll` cho dải tab cuộn ngang trên màn hẹp. Chọn một giá trị cho ô khác
- * (không có nội dung riêng) thì dùng `Segmented`.
+ * (không có nội dung riêng) thì dùng `Segmented`. `variant="line"` là dải tab chữ có vạch đáy của trang nhóm (`gtabs`),
+ * tự cuộn ngang trên màn hẹp; `label` của tab nhận cả nhãn kèm theo (ví dụ nhãn Pro).
  */
 export function Tabs<T extends string>({
   tabs,
@@ -91,25 +92,29 @@ export function Tabs<T extends string>({
   children,
   aside,
   scroll,
+  variant = 'pill',
   gap = 16,
 }: {
-  tabs: { id: T; label: string }[];
+  tabs: { id: T; label: React.ReactNode }[];
   value: T;
   onChange: (v: T) => void;
   label: string;
   children: React.ReactNode;
   aside?: React.ReactNode;
   scroll?: boolean;
+  variant?: 'pill' | 'line';
   gap?: number;
 }) {
+  const [list, tab, on] =
+    variant === 'line'
+      ? ['gtabs', 'gtab', 'gtab-on']
+      : ['tabs', 'tab', 'tab-active'];
   let head: React.ReactNode = (
-    <TabList aria-label={label} className="tabs" items={tabs}>
+    <TabList aria-label={label} className={list} items={tabs}>
       {(t) => (
         <Tab
           id={t.id}
-          className={({ isSelected }) =>
-            `tab ${isSelected ? 'tab-active' : ''}`
-          }
+          className={({ isSelected }) => `${tab} ${isSelected ? on : ''}`}
         >
           {t.label}
         </Tab>

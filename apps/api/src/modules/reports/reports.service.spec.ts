@@ -535,6 +535,17 @@ describe('ReportsService', () => {
       expect(result.meta).toEqual({ page: 2, pageSize: 5, total: 0 });
     });
 
+    it('lọc theo một nhóm vẫn giới hạn ở hoạt động của người gọi (RB-19)', async () => {
+      const { service, repo } = await setup();
+      repo.listActivitiesByOwner.mockResolvedValue({ items: [], total: 0 });
+
+      await service.listActivities(HA, { classId: 'class-1' });
+
+      expect(repo.listActivitiesByOwner).toHaveBeenCalledWith(
+        expect.objectContaining({ ownerId: HA.id, classId: 'class-1' }),
+      );
+    });
+
     it('live kèm advanceMode, bài giao advanceMode null (BR-TEA-08)', async () => {
       const { service, repo } = await setup();
       repo.listActivitiesByOwner.mockResolvedValue({

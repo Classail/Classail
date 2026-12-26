@@ -1,4 +1,4 @@
-/** Cần đăng nhập và vai trò Giảng viên trong tổ chức (xem classes/layout.tsx). */
+/** Cần đăng nhập (xem groups/layout.tsx); chỉ Chủ nhóm, máy chủ kiểm tra. */
 import PaperExams from '@/screens/teacher/PaperExams';
 import { notFound } from 'next/navigation';
 import { FEATURES } from '@/lib/features';

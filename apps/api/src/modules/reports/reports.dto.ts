@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import {
   ACTIVITY_TYPES,
   type ActivityQuery,
@@ -19,6 +19,14 @@ export class ActivityQueryDto extends PageQueryDto implements ActivityQuery {
   @IsOptional()
   @IsIn(ACTIVITY_TYPES, { message: 'type chỉ nhận LIVE hoặc ASSIGNMENT.' })
   type?: ActivityType;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Chỉ live lớp và bài giao của nhóm (lớp) này',
+  })
+  @IsOptional()
+  @IsUUID('all', { message: 'classId là UUID của lớp.' })
+  classId?: string;
 }
 
 /** GET /me/history (S-09). Chỉ dùng page, pageSize; luôn mới nhất trước. */

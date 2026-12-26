@@ -14,6 +14,8 @@ export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
 export interface ActivityQuery {
   type?: ActivityType;
+  /** Chỉ hoạt động của nhóm (lớp) này: tab Bài tập của trang nhóm (RB-149). */
+  classId?: Id;
   page?: number;
   pageSize?: number;
 }

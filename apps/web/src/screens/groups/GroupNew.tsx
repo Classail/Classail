@@ -69,7 +69,7 @@ export default function GroupNew() {
       toast(t('form.created'));
       refreshTeacherClasses();
       void refreshPlan();
-      nav(P.classDetail(created.id));
+      nav(P.group(created.id));
     } catch (e2) {
       const fe = fieldErrors(e2);
       if (fe.name) setErr(fe.name);

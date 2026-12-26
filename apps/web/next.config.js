@@ -47,8 +47,8 @@ const nextConfig = {
         destination: '/activities/:path*',
         permanent: false,
       },
-      // Danh sách lớp của hai giao diện cũ gộp thành trang Nhóm (RB-149). `?new=1` là lối Tạo lớp cũ ở thanh bên;
-      // `/learn/classes?id=` vẫn mở một nhóm mình tham gia nên chỉ chuyển khi không có `id`.
+      // Trang lớp của hai giao diện cũ gộp thành trang Nhóm và một trang cho mỗi nhóm (RB-149). `?new=1` là lối Tạo lớp
+      // cũ ở thanh bên; người học từng mở lớp bằng `/learn/classes?id=`.
       {
         source: '/teacher/classes',
         has: [{ type: 'query', key: 'new' }],
@@ -58,6 +58,17 @@ const nextConfig = {
       {
         source: '/teacher/classes',
         destination: '/groups',
+        permanent: false,
+      },
+      {
+        source: '/teacher/classes/:path+',
+        destination: '/groups/:path+',
+        permanent: false,
+      },
+      {
+        source: '/learn/classes',
+        has: [{ type: 'query', key: 'id', value: '(?<id>[^/]+)' }],
+        destination: '/groups/:id',
         permanent: false,
       },
       {

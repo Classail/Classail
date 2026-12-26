@@ -3,6 +3,9 @@
 import { expect, type Locator, test } from '@playwright/test';
 import { apiAs, loginAs } from './support/fixtures';
 
+/** CSC10004 · Nhóm 2 của Hà (seed). */
+const GROUP = '0d000000-0000-4000-8000-000000000001';
+
 test('khách chuyển giữa Trang chủ và Cộng đồng bằng tab', async ({ page }) => {
   await page.goto('/');
   const tabs = page.getByRole('navigation', { name: 'Điều hướng' });
@@ -66,22 +69,24 @@ test('Trang chủ: bài cần làm, việc đang quản lý và nhóm trong mộ
     await expect(page.getByRole('region', { name })).toBeVisible();
   await page
     .getByRole('region', { name: 'Nhóm của bạn' })
-    .getByRole('listitem')
-    .first()
-    .getByRole('link')
+    .getByRole('link', { name: /CSC10004 · Nhóm 2/ })
     .click();
-  await expect(page).toHaveURL(/\/learn\/classes\?id=/);
-  await expect(
-    page.getByRole('heading', { level: 2, name: 'Bài được giao' }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('tab', { name: 'Bài và điểm' })).toBeVisible();
 });
 
-test('địa chỉ danh sách lớp cũ chuyển về Nhóm', async ({ context, page }) => {
+test('địa chỉ lớp cũ chuyển về Nhóm và trang nhóm', async ({
+  context,
+  page,
+}) => {
   await loginAs(context, 'ha');
   for (const [from, to] of [
     ['/teacher/classes', /\/groups$/],
     ['/learn/classes', /\/groups$/],
     ['/teacher/classes?new=1', /\/groups\/new/],
+    [`/teacher/classes/${GROUP}`, new RegExp(`/groups/${GROUP}$`)],
+    [`/teacher/classes/${GROUP}/tools`, new RegExp(`/groups/${GROUP}/tools$`)],
+    [`/learn/classes?id=${GROUP}`, new RegExp(`/groups/${GROUP}(\\?|$)`)],
   ] as const) {
     await page.goto(from);
     await expect(page).toHaveURL(to);
@@ -101,7 +106,7 @@ test('tạo nhóm: chỉ loại Lớp học chọn được, tạo xong mở nh�
   await expect(page.getByRole('radio', { name: /^Câu lạc bộ/ })).toBeDisabled();
   await page.getByLabel('Tên nhóm').fill('CSC10004 · Ôn thi');
   await page.getByRole('button', { name: 'Tạo nhóm' }).click();
-  await expect(page).toHaveURL(/\/teacher\/classes\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/);
   await expect(
     page.getByRole('heading', { name: 'CSC10004 · Ôn thi' }).first(),
   ).toBeVisible();

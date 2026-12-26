@@ -73,28 +73,31 @@ export const P = {
   quizEdit: (id: string) => `/quizzes/${id}`, // T-02
   quizPublish: (id: string) => `/quizzes/${id}/publish`, // T-03
   quizHost: (id: string) => `/quizzes/${id}/host`, // T-04
+  /** T-04 mở sẵn cho một nhóm: giao bài hay live. */
+  quizHostFor: (id: string, mode: 'assign' | 'live', classId: string) =>
+    `/quizzes/${id}/host?mode=${mode}&class=${classId}`,
   quizImportFormat: '/quizzes/import-format', // Mẫu định dạng tệp nhập câu hỏi (F9), mở từ hộp nhập
   activities: '/activities', // T-10
   report: (id: string) => `/activities/${id}/report`, // T-09 (live_* hoặc asg_*)
 
-  // Nhóm (BRD mục 7.12): nhóm mình quản lý và nhóm mình tham gia trong một trang. Địa chỉ cũ /teacher/classes và
-  // /learn/classes chuyển hướng về đây (next.config.js).
+  // Nhóm (BRD mục 7.12): một trang nhóm cho mọi vai trò (RB-149). Địa chỉ cũ dưới /teacher/classes và /learn/classes
+  // chuyển hướng về đây (next.config.js).
   groups: '/groups', // NH-07
   groupNew: '/groups/new', // NH-08
-  /** Một nhóm mình tham gia; địa chỉ tạm cho tới khi có trang nhóm chung cho mọi vai trò. */
-  joinedGroup: (id: string) => `/learn/classes?id=${id}`,
+  /** Trang một nhóm, tab hiện theo vai trò (NH-10 đến NH-13); `tab` không hợp với vai trò thì mở tab đầu. */
+  group: (id: string, tab?: 'members' | 'grades' | 'settings') =>
+    tab ? `/groups/${id}?tab=${tab}` : `/groups/${id}`,
+  classLearner: (classId: string, accountId: string) =>
+    `/groups/${classId}/learners/${accountId}`, // T-13
+  paperExams: (classId: string) => `/groups/${classId}/paper-exams`, // F21: bài kiểm tra giấy của lớp
+  essayExams: (classId: string) => `/groups/${classId}/essay-exams`, // F28: bài tự luận của lớp
+  classTools: (classId: string) => `/groups/${classId}/tools`, // F49: chọn người, chia nhóm
 
   // Giáo viên trong tổ chức
   assignment: (id: string) => `/teacher/assignments/${id}`, // T-08
-  classDetail: (id: string) => `/teacher/classes/${id}`, // T-12
   subjects: '/teacher/subjects', // F10
   subjectDetail: (id: string) => `/teacher/subjects/${id}`,
-  classLearner: (classId: string, accountId: string) =>
-    `/teacher/classes/${classId}/learners/${accountId}`, // T-13
-  paperExams: (classId: string) => `/teacher/classes/${classId}/paper-exams`, // F21: bài kiểm tra giấy của lớp
   paperExam: (id: string) => `/teacher/paper-exams/${id}`, // F21: tạo bài, mã đề, in đề và phiếu
-  essayExams: (classId: string) => `/teacher/classes/${classId}/essay-exams`, // F28: bài tự luận của lớp
-  classTools: (classId: string) => `/teacher/classes/${classId}/tools`, // F49: chọn người, chia nhóm
   essayExam: (id: string) => `/teacher/essay-exams/${id}`, // F28: soạn câu và rubric
   essayReview: (id: string) => `/teacher/essay-exams/${id}/review`, // F30: bài làm, trang chờ, công bố
   essayScript: (id: string) => `/teacher/essay-scripts/${id}`, // F30: duyệt một bài làm

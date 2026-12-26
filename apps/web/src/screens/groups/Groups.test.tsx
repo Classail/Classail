@@ -90,13 +90,13 @@ describe('Nhóm', () => {
     render(<Groups />);
     const managed = await region('Bạn quản lý');
     const mine = managed.getByRole('link', { name: /CSC10004 · Nhóm 1/ });
-    expect(mine).toHaveAttribute('href', '/teacher/classes/Nhóm 1');
+    expect(mine).toHaveAttribute('href', '/groups/Nhóm 1');
     expect(mine).toHaveTextContent('1 bài đang mở');
     expect(mine).toHaveTextContent('Chủ nhóm');
 
     const joined = await region('Bạn tham gia');
     const other = joined.getByRole('link', { name: /CSC10009 · Nhóm 3/ });
-    expect(other).toHaveAttribute('href', '/learn/classes?id=k');
+    expect(other).toHaveAttribute('href', '/groups/k');
     // Bài đã nộp không còn là việc cần làm.
     expect(other).toHaveTextContent('1 bài cần làm');
     expect(other).toHaveTextContent('Thành viên');

@@ -116,7 +116,7 @@ describe('PublicHeader: máy tính', () => {
     ['/practice/q1', 'Cộng đồng'],
     ['/learn', 'Trang chủ'],
     ['/groups/new', 'Nhóm'],
-    ['/learn/classes', 'Nhóm'],
+    ['/groups/0d000000-0000-4000-8000-000000000001', 'Nhóm'],
     ['/quizzes', 'Quiz'],
     ['/activities', 'Hoạt động'],
     ['/help', null],

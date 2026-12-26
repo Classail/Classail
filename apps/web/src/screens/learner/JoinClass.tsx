@@ -67,7 +67,7 @@ export function JoinClass() {
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (res?.kind === 'joined') {
-      nav(P.joinedGroup(res.joined.classId));
+      nav(P.group(res.joined.classId));
       return;
     }
     if (busy || !code.trim()) return;

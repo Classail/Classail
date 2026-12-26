@@ -65,10 +65,12 @@ export class ReportsPrismaRepository implements ReportsRepository {
     const q = filter.q?.trim();
     const liveWhere = {
       ownerId: filter.ownerId,
+      ...(filter.classId ? { classId: filter.classId } : {}),
       ...(q ? { title: { contains: q, mode: 'insensitive' as const } } : {}),
     };
     const assignmentWhere = {
       ownerId: filter.ownerId,
+      ...(filter.classId ? { classId: filter.classId } : {}),
       ...(q ? { title: { contains: q, mode: 'insensitive' as const } } : {}),
     };
     const fetchTake = filter.skip + filter.take;
