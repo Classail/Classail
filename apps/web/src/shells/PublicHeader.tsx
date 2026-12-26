@@ -90,7 +90,7 @@ export function PublicHeader() {
                   <Ic i={ArrowRight} size={16} />
                 </Button>
                 <Bell_ />
-                <AccountMenu compact noRole />
+                <AccountMenu compact showName noRole />
               </>
             ) : (
               <>

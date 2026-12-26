@@ -52,12 +52,14 @@ function modeLabel(mode: Mode) {
  *
  * Ảnh đại diện mang màu và biểu tượng của vai trò đang dùng (`role`, mặc định theo giao diện đang dùng); nút đọc
  * "Tài khoản: <tên>, <vai trò>". `roleAvatar={false}` giữ ảnh đại diện màu cát khi đầu trang đã có ô vai trò (RoleDot).
+ * `showName` (dùng cùng `compact`): thêm tên người dùng cạnh ảnh đại diện, tên dài thì cắt bằng dấu ba chấm.
  * `noRole`: trang ngoài khu làm việc (PublicHeader), nơi tài khoản không mang vai trò: ảnh màu cát, nút chỉ đọc tên.
  * `onNavigate` chạy trước khi mục nào đó mở trang khác: drawer của trang ngoài đóng mình cả khi mục trỏ về trang đang mở.
  * `onSettings` thay cách mở hộp Cài đặt: drawer mobile đóng mình trước để focus vào được hộp Cài đặt.
  */
 export function AccountMenu({
   compact = false,
+  showName = false,
   rail = false,
   role: roleProp,
   roleAvatar = true,
@@ -66,6 +68,7 @@ export function AccountMenu({
   onNavigate,
 }: {
   compact?: boolean;
+  showName?: boolean;
   rail?: boolean;
   role?: Role;
   roleAvatar?: boolean;
@@ -156,10 +159,12 @@ export function AccountMenu({
             title={roleTitle}
             style={{
               display: 'flex',
-              gap: 4,
+              gap: showName ? 8 : 4,
               alignItems: 'center',
               height: 44,
               padding: '0 4px',
+              // Lề nút 4px và khoảng trống trong biểu tượng mũi tên 3px: kéo ra để mũi tên chạm mép phải nội dung.
+              marginRight: compact ? -7 : undefined,
               background: 'transparent',
               border: 0,
               cursor: 'pointer',
@@ -167,6 +172,7 @@ export function AccountMenu({
             }}
           >
             {avatar}
+            {showName && <span className="account-name">{me.name}</span>}
             {!rail && (
               <span
                 style={{ color: 'var(--muted-foreground)', display: 'flex' }}
