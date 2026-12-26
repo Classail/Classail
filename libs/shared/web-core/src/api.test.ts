@@ -68,6 +68,39 @@ describe('retryTransient', () => {
   });
 });
 
+describe('fetch của lớp gọi API', () => {
+  it("không đặt cache: 'no-store': chế độ đó làm Chromium hỏi preflight lại ở mọi request khác origin", async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => '{"ok":true}',
+      headers: new Headers(),
+    } as Response);
+    global.fetch = fetchMock as typeof fetch;
+
+    await expect(api('/health', { auth: false })).resolves.toEqual({
+      ok: true,
+    });
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    // API tự gửi Cache-Control: no-store (apps/api/src/main.ts) nên response vẫn không bị lưu.
+    expect(init.cache).toBeUndefined();
+  });
+
+  it('đứt mạng hoặc hết hạn chờ giữa lúc đọc thân response là lỗi mạng (ApiError NETWORK), thử lại được', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => {
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      },
+      headers: new Headers(),
+    } as unknown as Response) as typeof fetch;
+    const failure = await api('/health', { auth: false }).catch((e) => e);
+    expect(failure).toMatchObject({ status: 0, code: 'NETWORK' });
+    expect(isTransientError(failure)).toBe(true);
+  });
+});
+
 describe('xử lý chung theo mã lỗi: ACCOUNT_SUSPENDED (RB-118), TERMS_NOT_ACCEPTED (RB-62)', () => {
   afterEach(() => {
     setApiErrorHandler('ACCOUNT_SUSPENDED', null);

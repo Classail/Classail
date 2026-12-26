@@ -13,6 +13,7 @@ import type {
   LeaderboardView,
   LiveParticipantResult,
   LiveQuestionOutcome,
+  LiveSignal,
   ParticipantStateView,
 } from '@classail/contracts';
 import {
@@ -65,12 +66,14 @@ import {
   getRoomInfo,
   liveApi,
   liveErrorText,
+  RESULT_RETRY_DELAYS_MS,
 } from './api';
-import { isApiError } from '@classail/web-core/api';
+import { isApiError, retryTransient } from '@classail/web-core/api';
 import { common, tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
 import { correctAnswerText, nextRetryDelay } from './outcome';
 import { roomNotice } from './roomNotice';
+import { applySignalToParticipant, type SignalHandling } from './signalState';
 import { supportedLiveTheme } from '@/lib/liveTheme';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { PLAYER_SOUNDS } from './liveSounds';
@@ -88,6 +91,8 @@ export default function RealRoom() {
   const t = useT(bLivePlayer);
   const tc = useT(common);
   const [state, setState] = useState<ParticipantStateView | null>(null);
+  /** Bản mới nhất của `state`, đọc được ngay trong callback của socket (không chờ lượt vẽ lại). */
+  const stateRef = useRef<ParticipantStateView | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AvatarConfig | null>(null);
@@ -107,6 +112,8 @@ export default function RealRoom() {
   const sound = useSoundPlayer('player', PLAYER_SOUNDS);
   const busyRef = useRef(false);
   const mutationVersion = useRef(0);
+  /** Có lượt GET trạng thái bị bỏ vì một thao tác ghi chen vào: thao tác xong thì phải đồng bộ lại. */
+  const droppedRefresh = useRef(false);
   const latestServerTime = useRef(0);
   const expiredDeadline = useRef('');
   /** Số lần đã gọi lại sau mốc hết giờ của câu `deadline` để chờ lastResult; đổi câu thì đếm lại từ 0. */
@@ -158,6 +165,33 @@ export default function RealRoom() {
     setReady(true);
   }, [sid]);
 
+  const putState = useCallback((next: ParticipantStateView) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
+  /**
+   * Áp một trạng thái máy chủ trả về (GET trạng thái, PATCH nhân vật, PUT đáp án). Bản có serverTime cũ hơn bản đang
+   * hiển thị thì bỏ, kể cả so với tín hiệu đã áp (ADR-0003 mục 2, ADR-0016). `timing` chỉ truyền với GET: độ lệch
+   * đồng hồ đo theo điểm giữa lúc gửi và lúc nhận (NFR-09).
+   */
+  const applyServerState = useCallback(
+    (
+      next: ParticipantStateView,
+      timing?: { sentAt: number; receivedAt: number },
+    ) => {
+      const serverTime = Date.parse(next.serverTime);
+      if (serverTime < latestServerTime.current) return false;
+      latestServerTime.current = serverTime;
+      // Đồng hồ vẽ theo `now` của nhịp 250 ms gần nhất: đặt lại ngay để câu vừa nhận không hiện dư gần một giây.
+      setNow(timing ? timing.receivedAt : performance.now());
+      if (timing)
+        setClockOffset(serverTime - (timing.sentAt + timing.receivedAt) / 2);
+      putState(next);
+      setError('');
+      return true;
+    },
+    [putState],
+  );
   const refresh = useCallback(async () => {
     const version = mutationVersion.current;
     const current = getParticipantToken(sid);
@@ -165,29 +199,57 @@ export default function RealRoom() {
     const sentAt = performance.now();
     const next = await liveApi.me(sid, current);
     const receivedAt = performance.now();
-    const serverTime = Date.parse(next.serverTime);
-    if (
-      version !== mutationVersion.current ||
-      serverTime < latestServerTime.current
-    )
+    if (version !== mutationVersion.current) {
+      droppedRefresh.current = true;
       return;
-    latestServerTime.current = serverTime;
-    setNow(receivedAt);
-    setClockOffset(serverTime - (sentAt + receivedAt) / 2);
-    setState(next);
-    setError('');
-  }, [sid]);
+    }
+    applyServerState(next, { sentAt, receivedAt });
+  }, [sid, applyServerState]);
+  /** Gọi khi một thao tác ghi xong: lượt GET nào bị bỏ trong lúc đó thì đồng bộ lại ở nền để không kẹt bản cũ. */
+  const resyncIfDropped = useCallback(() => {
+    if (!droppedRefresh.current) return;
+    droppedRefresh.current = false;
+    void refresh().catch(() => undefined);
+  }, [refresh]);
+
+  /**
+   * Tín hiệu cả phòng kèm trạng thái chung (câu vừa mở, phiên kết thúc): đổi màn ngay tại đây, không chờ một lượt
+   * REST; hook chỉ đối chiếu lại ở nền (ADR-0016). Không áp được thì gọi lại REST như trước.
+   */
+  const onSignal = useCallback(
+    (signal: LiveSignal): SignalHandling => {
+      // Riêng người này bị loại hoặc tự rời ở tab khác: không có ai khác cùng gọi, hỏi lại ngay.
+      if (signal.reason === 'participant.left') return 'refresh-now';
+      const current = stateRef.current;
+      if (!signal.state || !current) return 'refresh';
+      const at = Date.parse(signal.serverTime);
+      // Bản đang hiển thị do máy chủ dựng sau tín hiệu này nên đã gồm thay đổi đó.
+      if (at < latestServerTime.current) return 'handled';
+      const next = applySignalToParticipant(current, signal);
+      if (!next) return 'refresh';
+      latestServerTime.current = at;
+      if (next !== current) {
+        setNow(performance.now());
+        putState(next);
+        setError('');
+      }
+      // Phiên đã kết thúc: bảng xếp hạng và kết quả tải ngay ở dưới, không còn gì để đối chiếu.
+      return next.status === 'ENDED' ? 'handled' : 'reconcile';
+    },
+    [putState],
+  );
 
   const handleSyncError = useCallback((failure: unknown) => {
     setError(liveErrorText(failure, tr(bLivePlayer, 'room.lostConnection')));
   }, []);
 
-  const connected = useLiveSync(
+  const { connected, markFresh } = useLiveSync(
     sid,
     token,
     refresh,
     handleSyncError,
     ready && !!token && !state?.kicked && state?.status !== 'ENDED',
+    onSignal,
   );
   useEffect(() => {
     const clock = setInterval(() => setNow(performance.now()), 250);
@@ -256,7 +318,11 @@ export default function RealRoom() {
     const current = getParticipantToken(sid);
     if (!current) return;
     try {
-      setBoard(await liveApi.leaderboard(sid, current));
+      setBoard(
+        await retryTransient(() => liveApi.leaderboard(sid, current), {
+          delays: RESULT_RETRY_DELAYS_MS,
+        }),
+      );
       setBoardError('');
     } catch (e) {
       setBoardError(liveErrorText(e, tr(bLivePlayer, 'room.boardFailed')));
@@ -266,7 +332,11 @@ export default function RealRoom() {
     const current = getParticipantToken(sid);
     if (!current) return;
     try {
-      setMyResult(await liveApi.myResult(sid, current));
+      setMyResult(
+        await retryTransient(() => liveApi.myResult(sid, current), {
+          delays: RESULT_RETRY_DELAYS_MS,
+        }),
+      );
       setMyResultError('');
     } catch (e) {
       setMyResultError(
@@ -316,7 +386,8 @@ export default function RealRoom() {
     setBusy(true);
     try {
       const next = await liveApi.avatar(sid, token, { avatar: draft });
-      setState(next);
+      // Phiên bắt đầu đúng lúc đang lưu: tín hiệu đã đưa màn sang câu 0 thì không quay về sảnh bằng bản cũ hơn.
+      applyServerState(next);
       setEditing(false);
       toast(tr(bLivePlayer, 'room.avatarSaved'));
     } catch (e) {
@@ -325,6 +396,7 @@ export default function RealRoom() {
       mutationVersion.current++;
       busyRef.current = false;
       setBusy(false);
+      resyncIfDropped();
     }
   };
   // Về trang đầu từ sảnh là rời phòng: báo máy chủ để giảng viên thấy số người giảm. Đóng tab hay mất mạng
@@ -371,19 +443,26 @@ export default function RealRoom() {
     try {
       const result = await liveApi.answer(sid, token, index, value);
       mutationVersion.current++;
-      setState((current) =>
-        current?.question?.index === index
-          ? {
-              ...current,
-              myChoice: result.choice,
-              myResponse: result.response ?? null,
-              participant: { ...current.participant, answeredCurrent: true },
-            }
-          : current,
-      );
-      await refresh().catch(() =>
-        setError(tr(bLivePlayer, 'room.answerReceived')),
-      );
+      // Máy chủ trả luôn trạng thái sau khi ghi (chế độ tự động: câu kế tiếp), không cần thêm một lượt GET (ADR-0016).
+      if (result.state && applyServerState(result.state)) {
+        // Trạng thái này mới hơn mọi thứ lượt đối chiếu ở nền sẽ lấy về: huỷ lượt đó, bớt một request mỗi người.
+        markFresh();
+      } else {
+        // Không có `state` (máy chủ cũ), hoặc `state` cũ hơn bản đang hiển thị (một lượt GET hay tín hiệu chuyển câu
+        // vừa về trước): đánh dấu đã trả lời nếu màn còn ở đúng câu đó rồi đồng bộ lại.
+        const current = stateRef.current;
+        if (current?.question?.index === index)
+          putState({
+            ...current,
+            myChoice: result.choice,
+            myResponse: result.response ?? null,
+            participant: { ...current.participant, answeredCurrent: true },
+          });
+        const synced = refresh().catch(() =>
+          setError(tr(bLivePlayer, 'room.answerReceived')),
+        );
+        if (!result.state) await synced;
+      }
     } catch (e) {
       await refresh().catch(() =>
         setError(tr(bLivePlayer, 'room.answerUnconfirmed')),
@@ -392,6 +471,7 @@ export default function RealRoom() {
     } finally {
       busyRef.current = false;
       setBusy(false);
+      resyncIfDropped();
     }
   };
 

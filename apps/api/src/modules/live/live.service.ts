@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
@@ -24,6 +24,7 @@ import type {
   CreateLiveResponse,
   JoinLiveResponse,
   LiveAnswerResponse,
+  LiveSignalAnswered,
   LiveAvatarCatalog,
   LiveHostView,
   LiveParticipantResult,
@@ -54,6 +55,7 @@ import {
   type ActivityRegradedEvent,
   type AuditActionEvent,
   type LiveChangedEvent,
+  type LiveParticipantTokenEvent,
 } from '../../common/events';
 import type { Transitions } from '../../common/state-machine';
 import { assertTransition } from '../../common/state-machine';
@@ -75,8 +77,10 @@ import type {
 } from './live.dto';
 import { LivePolicy } from './live.policy';
 import {
+  ENDED_SIGNAL_STATE,
   readSnapshot,
   toLiveHostView,
+  toOpenedSignalState,
   toParticipantState,
   toParticipantView,
   toRoomLookup,
@@ -274,6 +278,15 @@ function choiceCount(question: AnyQuestionSnapshot): number {
   }
 }
 
+/**
+ * Nhãn ngắn của một lỗi để ghi log: mã của AppError hoặc tên lớp lỗi. Không ghi message vì lỗi của tầng database có
+ * thể kèm tham số truy vấn (hash của participantToken), trái NFR-06.
+ */
+function errorLabel(e: unknown): string {
+  if (e instanceof AppError) return e.code;
+  return e instanceof Error ? e.name : typeof e;
+}
+
 /** PIN 6 chữ số ngẫu nhiên, 100000 đến 999999 (RB-06). Service gọi lặp tới khi repo.isPinInUse trả false. */
 export function newPin(): string {
   return String(randomInt(100000, 1000000));
@@ -362,6 +375,8 @@ export function resolveAvatar(avatar?: AvatarInput): AvatarInput {
  */
 @Injectable()
 export class LiveService {
+  private readonly logger = new Logger(LiveService.name);
+
   /** GET /live-avatars — danh mục nhân vật cố định (RB-35), cùng nguồn với resolveAvatar. */
   getAvatarCatalog(): LiveAvatarCatalog {
     return AVATAR_CATALOG;
@@ -499,19 +514,25 @@ export class LiveService {
    *   AUTO: không có câu chung (currentQuestion null); answeredCount là số người đã làm xong.
    * - questionEndsAt = questionStartedAt + questionDuration (RB-26). correctIndex của câu hiện tại chỉ hiện khi
    *   câu đã khoá hoặc phiên đã kết thúc (RB-16).
-   * - serverTime = clock.now() (NFR-09). Dựng bằng toLiveHostView.
+   * - serverTime = clock.now() (NFR-09), lấy TRƯỚC mọi lượt đọc: dữ liệu trong phản hồi không bao giờ cũ hơn
+   *   serverTime, nên phản hồi đọc trước một thay đổi luôn có serverTime nhỏ hơn tín hiệu của thay đổi đó và máy
+   *   khách bỏ được theo thứ tự serverTime (ADR-0003 mục 2, ADR-0016). Dựng bằng toLiveHostView.
    */
   async getHostView(user: AuthUser, sessionId: string): Promise<LiveHostView> {
+    const now = this.clock.now();
     let session = await this.findHostedSession(user, sessionId);
     if (session.advanceMode === 'AUTO') session = await this.syncAuto(session);
-    const now = this.clock.now();
-    const participants = await this.repo.countActiveParticipants(session.id);
-    const answeredCount =
+    // Hai truy vấn đếm độc lập: chạy song song để bớt một lượt đi về database.
+    const [participants, counted] = await Promise.all([
+      this.repo.countActiveParticipants(session.id),
       session.advanceMode === 'AUTO'
-        ? participants - (await this.repo.countUnfinished(session.id))
+        ? this.repo.countUnfinished(session.id)
         : session.currentIndex === null
           ? 0
-          : await this.repo.countAnswers(session.id, session.currentIndex);
+          : this.repo.countAnswers(session.id, session.currentIndex),
+    ]);
+    const answeredCount =
+      session.advanceMode === 'AUTO' ? participants - counted : counted;
     const endsAt =
       session.advanceMode === 'TEACHER' && session.questionStartedAt
         ? new Date(
@@ -602,7 +623,8 @@ export class LiveService {
    * - repo.startSession(id, advanceMode, clock.now()): TEACHER mở câu 0; AUTO giao câu 0 cho từng người cùng
    *   mốc (RB-38). Trả false (bấm lặp đồng thời) thì LIVE_ALREADY_STARTED.
    * - Từ đây không nhận người mới (RB-07), không đổi nhân vật (RB-36), không loại người (RB-41).
-   * - emitChanged 'session.started' (TEACHER thêm 'question.opened'). Trả như getHostView.
+   * - emitChanged 'session.started' (TEACHER thêm 'question.opened'), kèm trạng thái chung của câu 0 vừa mở để cả
+   *   phòng đổi màn ngay (ADR-0016). Trả như getHostView.
    */
   async start(user: AuthUser, sessionId: string): Promise<LiveHostView> {
     const session = await this.findHostedSession(user, sessionId);
@@ -619,12 +641,9 @@ export class LiveService {
         'LIVE_NO_PARTICIPANTS',
         'Cần ít nhất một người tham gia.',
       );
+    const startedAt = this.clock.now();
     if (
-      !(await this.repo.startSession(
-        sessionId,
-        session.advanceMode,
-        this.clock.now(),
-      ))
+      !(await this.repo.startSession(sessionId, session.advanceMode, startedAt))
     )
       throw new AppError('LIVE_ALREADY_STARTED', 'Phiên đã bắt đầu.');
     this.audit(
@@ -633,9 +652,11 @@ export class LiveService {
       sessionId,
       session.classroom?.orgId ?? null,
     );
-    this.emitChanged(sessionId, 'session.started');
+    // Cả hai chế độ đều mở câu 0 cho mọi người cùng mốc startedAt (RB-38), nên trạng thái chung đúng với cả phòng.
+    const state = toOpenedSignalState(session, 0, startedAt);
+    this.emitChanged(sessionId, 'session.started', undefined, { state });
     if (session.advanceMode === 'TEACHER')
-      this.emitChanged(sessionId, 'question.opened');
+      this.emitChanged(sessionId, 'question.opened', undefined, { state });
     return this.getHostView(user, sessionId);
   }
 
@@ -649,7 +670,8 @@ export class LiveService {
    * - dto.fromIndex khác currentIndex (bấm lặp, gửi lại) thì trả trạng thái hiện tại, không chuyển (AC-03).
    * - repo.openNextQuestion(id, fromIndex, clock.now()) so sánh rồi ghi; false (hai lần bấm đồng thời) thì cũng trả
    *   trạng thái hiện tại.
-   * - emitChanged 'question.opened' (hoặc 'session.ended'). Trả như getHostView.
+   * - emitChanged 'question.opened' (hoặc 'session.ended'), kèm trạng thái chung của câu vừa mở (ADR-0016). Trả như
+   *   getHostView.
    */
   async nextQuestion(
     user: AuthUser,
@@ -672,20 +694,17 @@ export class LiveService {
       throw new AppError('LIVE_NOT_RUNNING', 'Chưa mở câu hỏi.');
     if (session.currentIndex + 1 >= readSnapshot(session).length)
       return this.end(user, sessionId);
-    if (
-      await this.repo.openNextQuestion(
-        sessionId,
-        dto.fromIndex,
-        this.clock.now(),
-      )
-    ) {
+    const openedAt = this.clock.now();
+    if (await this.repo.openNextQuestion(sessionId, dto.fromIndex, openedAt)) {
       this.audit(
         user.id,
         'live.next_question',
         sessionId,
         session.classroom?.orgId ?? null,
       );
-      this.emitChanged(sessionId, 'question.opened');
+      this.emitChanged(sessionId, 'question.opened', undefined, {
+        state: toOpenedSignalState(session, dto.fromIndex + 1, openedAt),
+      });
     }
     return this.getHostView(user, sessionId);
   }
@@ -716,7 +735,9 @@ export class LiveService {
         sessionId,
         session.classroom?.orgId ?? null,
       );
-      this.emitChanged(sessionId, 'session.ended');
+      this.emitChanged(sessionId, 'session.ended', undefined, {
+        state: ENDED_SIGNAL_STATE,
+      });
     }
     return this.getHostView(user, sessionId);
   }
@@ -1236,6 +1257,12 @@ export class LiveService {
             'STUDENT_ALREADY_JOINED',
             'MSSV này đã vào phòng, nếu bạn bị mất kết nối hãy báo giảng viên',
           );
+        // Vé cũ hết hiệu lực: kết nối của thiết bị cũ phải rời phòng trước khi thiết bị mới nhận vé.
+        this.emitTokenIssued(
+          sessionId,
+          resumed.id,
+          hashToken(participantToken),
+        );
         return {
           participant: toParticipantView(resumed, {
             currentIndex: resumed.currentIndex,
@@ -1309,6 +1336,12 @@ export class LiveService {
           linkedStudentId: student?.studentId ?? undefined,
           linkedAt: student ? this.clock.now() : undefined,
         });
+        // Cùng tài khoản vào lại thì repository thay vé của người đã có: kết nối còn dùng vé cũ phải rời phòng.
+        this.emitTokenIssued(
+          sessionId,
+          participant.id,
+          hashToken(participantToken),
+        );
         this.emitChanged(sessionId, 'participant.joined');
         return {
           participant: toParticipantView(participant, {
@@ -1445,7 +1478,9 @@ export class LiveService {
    * - findMe (PARTICIPANT_NOT_FOUND). Người đã bị loại vẫn đọc được, kicked = true để màn hình báo (RB-41).
    * - Chế độ tự động bù tiến độ theo giờ máy chủ; refresh không đặt lại timer (RB-26, RB-38).
    * - question từ strategy.currentQuestion, không có correctIndex (RB-16); questionEndsAt theo mốc máy chủ.
-   * - myChoice: lựa chọn đã gửi cho câu hiện tại, không kèm đúng sai. serverTime = clock.now() (NFR-09).
+   * - myChoice: lựa chọn đã gửi cho câu hiện tại, không kèm đúng sai. serverTime = clock.now() (NFR-09), lấy TRƯỚC
+   *   mọi lượt đọc như getHostView: phản hồi đọc trước một lần chuyển câu luôn có serverTime nhỏ hơn tín hiệu của
+   *   lần chuyển câu đó, nên không đè được trạng thái mới ở máy khách (ADR-0016).
    * - lastResult (ngoại lệ RB-16, AC-58): chỉ khi strategy.revealsOutcome (TEACHER: có câu hiện tại và câu đó đã
    *   khoá theo isLocked, RB-26; AUTO luôn false, RB-39). Không kèm điểm, hạng hay giải thích (RB-28, RB-103).
    * - Dựng bằng toParticipantState.
@@ -1454,12 +1489,12 @@ export class LiveService {
     sessionId: string,
     token: string,
   ): Promise<ParticipantStateView> {
+    const now = this.clock.now();
     let me = await this.findMe(sessionId, token);
     let session = await this.repo.findSessionById(sessionId);
     if (!session)
       throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
     ({ session, me } = await this.syncAutoFor(session, me, token));
-    const now = this.clock.now();
     const strategy = ADVANCE_STRATEGIES[session.advanceMode];
     const current = strategy.currentQuestion(session, me, now);
     return toParticipantState(
@@ -1537,7 +1572,13 @@ export class LiveService {
    *   mọi người đã xong (endIfAllDone, chỉ truy vấn đếm) thì repo.endSession(endedEarly false) và emitChanged
    *   'session.ended' (RB-39).
    *   Không thì emitChanged 'answer.received' (chỉ chủ phiên nhận: số người đã trả lời, tiến độ). DUPLICATE không phát.
+   *   Chế độ giáo viên kèm số người đã trả lời câu này (emitAnswered) để màn chủ phiên tăng số ngay (ADR-0016).
    * - Không trả đúng sai (RB-16). answeredAt là ISO của bản đã lưu.
+   * - Trả kèm `state` như getMyState ngay sau khi ghi (cả ACCEPTED lẫn DUPLICATE) để máy khách không phải gọi thêm
+   *   GET …/participants/me; chế độ tự động nhờ đó nhận luôn câu kế tiếp (RB-38, ADR-0016). Chế độ giáo viên ghi lần
+   *   đầu thì dựng `state` từ dữ liệu vừa đọc cộng đáp án vừa ghi, không đọc lại database; các trường hợp còn lại
+   *   (tự động, DUPLICATE) gọi getMyState. Đáp án đã ghi rồi nên đọc trạng thái lỗi thì bỏ `state`, không làm hỏng
+   *   response: máy khách tự gọi GET như trước.
    */
   async answer(
     sessionId: string,
@@ -1545,17 +1586,57 @@ export class LiveService {
     questionIndex: number,
     dto: LiveAnswerDto,
   ): Promise<LiveAnswerResponse> {
+    const {
+      response,
+      notifyHost,
+      state: built,
+    } = await this.recordAnswer(sessionId, token, questionIndex, dto);
+    // Báo chủ phiên (một truy vấn đếm ở chế độ giáo viên) chạy song song với lượt đọc trạng thái khi còn phải đọc.
+    // Chờ cả hai để tín hiệu luôn phát trước khi response về: thứ tự xác định, đổi lại một lượt đi về database.
+    const [state] = await Promise.all([
+      built ??
+        this.getMyState(sessionId, token).catch((e: unknown) => {
+          this.logger.warn(
+            `Đã ghi đáp án nhưng không đọc được trạng thái sau khi ghi (phiên ${sessionId}): ${errorLabel(e)}`,
+          );
+          return undefined;
+        }),
+      notifyHost?.(),
+    ]);
+    return state ? { ...response, state } : response;
+  }
+
+  /**
+   * Phần kiểm tra và ghi của answer(). Trả response chưa kèm `state` và việc báo chủ phiên còn phải làm (null khi
+   * không phát answer.received: DUPLICATE, hoặc phiên vừa tự kết thúc và đã phát session.ended). `state` chỉ có khi
+   * dựng được ngay từ dữ liệu trong bộ nhớ (chế độ giáo viên, ghi lần đầu); không có thì answer() gọi getMyState.
+   */
+  private async recordAnswer(
+    sessionId: string,
+    token: string,
+    questionIndex: number,
+    dto: LiveAnswerDto,
+  ): Promise<{
+    response: LiveAnswerResponse;
+    notifyHost: (() => Promise<void>) | null;
+    state?: ParticipantStateView;
+  }> {
+    // Mốc trước mọi lượt đọc: serverTime của `state` dựng trong bộ nhớ, để dữ liệu không bao giờ cũ hơn mốc (getMyState).
+    const readAt = this.clock.now();
     let me = await this.findMe(sessionId, token);
     this.policy.assertNotKicked(me);
     const duplicate = me.answers.find((a) => a.questionIndex === questionIndex);
     if (duplicate)
       return {
-        outcome: 'DUPLICATE',
-        choice: duplicate.choice,
-        ...(duplicate.response !== null && duplicate.response !== undefined
-          ? { response: duplicate.response as AnswerValue }
-          : {}),
-        answeredAt: duplicate.answeredAt.toISOString(),
+        response: {
+          outcome: 'DUPLICATE',
+          choice: duplicate.choice,
+          ...(duplicate.response !== null && duplicate.response !== undefined
+            ? { response: duplicate.response as AnswerValue }
+            : {}),
+          answeredAt: duplicate.answeredAt.toISOString(),
+        },
+        notifyHost: null,
       };
     let session = await this.repo.findSessionById(sessionId);
     if (!session)
@@ -1636,7 +1717,7 @@ export class LiveService {
         : {}),
       answeredAt: result.answer.answeredAt.toISOString(),
     };
-    if (!result.created) return response;
+    if (!result.created) return { response, notifyHost: null };
     const action = ADVANCE_STRATEGIES[session.advanceMode].afterAnswer(
       session,
       me,
@@ -1646,13 +1727,63 @@ export class LiveService {
     if (action.kind === 'ADVANCE')
       await this.repo.moveParticipant(me.id, me.currentIndex, action.progress);
     // Chỉ người vừa làm xong câu cuối mới có thể là người cuối cùng xong; kiểm cả phòng bằng truy vấn đếm (RB-39).
-    if (!(
+    const ended =
       action.kind === 'ADVANCE' &&
-      action.progress.finishedAt &&
-      (await this.endIfAllDone(session, now))
-    ))
-      this.emitChanged(sessionId, 'answer.received');
-    return response;
+      !!action.progress.finishedAt &&
+      (await this.endIfAllDone(session, now));
+    const answeredIn = session;
+    // Chế độ giáo viên (STAY): câu đang mở không đổi sau khi ghi, nên trạng thái sau khi ghi là dữ liệu vừa đọc cộng
+    // đáp án vừa ghi. Dựng bằng đúng mapper và strategy của getMyState, khỏi đọc lại người tham gia kèm mọi đáp án.
+    const answered: ParticipantWithAnswers = {
+      ...me,
+      answers: [...me.answers, result.answer],
+    };
+    return {
+      response,
+      notifyHost: ended
+        ? null
+        : () => this.emitAnswered(answeredIn, questionIndex),
+      ...(action.kind === 'STAY'
+        ? {
+            state: toParticipantState(
+              answeredIn,
+              answered,
+              { currentIndex: current.index, finished: !!me.finishedAt },
+              current,
+              readAt,
+              strategy.revealsOutcome(answeredIn, answered, now),
+            ),
+          }
+        : {}),
+    };
+  }
+
+  /**
+   * Báo chủ phiên có đáp án mới. Chế độ giáo viên kèm số người chưa bị loại đã trả lời câu đang mở (một truy vấn đếm)
+   * để màn chủ phiên tăng số ngay, không phải gọi lại hai endpoint cho mỗi đáp án (ADR-0016). Chế độ tự động màn chủ
+   * phiên cần tiến độ từng người nên vẫn gọi lại REST. Đếm lỗi thì phát không kèm số: đáp án đã ghi không bị ảnh hưởng.
+   */
+  private async emitAnswered(
+    session: LiveSession,
+    questionIndex: number,
+  ): Promise<void> {
+    if (session.advanceMode !== 'TEACHER') {
+      this.emitChanged(session.id, 'answer.received');
+      return;
+    }
+    let answered: LiveSignalAnswered | undefined;
+    try {
+      answered = {
+        questionIndex,
+        count: await this.repo.countAnswers(session.id, questionIndex),
+      };
+    } catch (e) {
+      this.logger.warn(
+        `Không đếm được số đã trả lời (phiên ${session.id}, câu ${questionIndex}), phát tín hiệu không kèm số: ${errorLabel(e)}`,
+      );
+      answered = undefined;
+    }
+    this.emitChanged(session.id, 'answer.received', undefined, { answered });
   }
 
   // ---------- Hàm dùng chung ----------
@@ -1818,7 +1949,9 @@ export class LiveService {
         session.id,
         session.classroom?.orgId ?? null,
       );
-      this.emitChanged(session.id, 'session.ended');
+      this.emitChanged(session.id, 'session.ended', undefined, {
+        state: ENDED_SIGNAL_STATE,
+      });
     }
   }
 
@@ -1850,16 +1983,42 @@ export class LiveService {
   /**
    * Mẫu đã làm: báo có thay đổi để Gateway (SCRUM-94, ADR-0003) đẩy tín hiệu cho trình duyệt. Gọi sau khi ghi xong.
    * participantId chỉ truyền với participant.left (chủ phiên loại người hoặc người tham gia tự rời).
+   * extra: bản sao sớm của trạng thái mà người nhận đằng nào cũng đọc được qua REST (ADR-0016): `state` cho tín hiệu
+   * cả phòng (session.started, question.opened, session.ended), `answered` cho answer.received của chủ phiên. Không
+   * đưa đáp án, điểm hay dữ liệu của riêng ai vào đây (RB-16, RISK-04); Gateway cũng chỉ chuyển tiếp đúng trường
+   * hợp với từng lý do.
    */
   private emitChanged(
     sessionId: string,
     reason: LiveChangedEvent['reason'],
     participantId?: string,
+    extra: Pick<LiveChangedEvent, 'state' | 'answered'> = {},
   ): void {
-    const event: LiveChangedEvent = participantId
-      ? { sessionId, reason, participantId }
-      : { sessionId, reason };
+    const event: LiveChangedEvent = {
+      sessionId,
+      reason,
+      ...(participantId ? { participantId } : {}),
+      ...(extra.state ? { state: extra.state } : {}),
+      ...(extra.answered ? { answered: extra.answered } : {}),
+    };
     this.events.emit(EVENTS.liveChanged, event);
+  }
+
+  /**
+   * Báo Gateway vé đang có hiệu lực của một người tham gia, sau khi vé được cấp hoặc thay. Gateway ngắt kết nối của
+   * người đó còn dùng vé khác (ADR-0016: tín hiệu cả phòng mang nội dung câu hỏi nên vé cũ không được ở lại phòng).
+   */
+  private emitTokenIssued(
+    sessionId: string,
+    participantId: string,
+    tokenHash: string,
+  ): void {
+    const event: LiveParticipantTokenEvent = {
+      sessionId,
+      participantId,
+      tokenHash,
+    };
+    this.events.emit(EVENTS.liveParticipantToken, event);
   }
 
   /** Phát sau khi ghi thành công; không đưa thông tin cá nhân hoặc nội dung bài vào audit. */

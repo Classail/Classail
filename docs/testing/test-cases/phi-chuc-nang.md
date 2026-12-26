@@ -4,55 +4,55 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
 
 ## Tóm tắt
 
-| Mã         | Tên                                                         | Đối chiếu                       | Ưu tiên | Mức      | Tự động            |
-| ---------- | ----------------------------------------------------------- | ------------------------------- | ------- | -------- | ------------------ |
-| TC-NFR-001 | Giảng viên B không thao tác quiz riêng tư của A             | AC-08, RB-19, NFR-02            | P1      | API e2e  | Đã có              |
-| TC-NFR-002 | Giảng viên B không điều khiển phiên live của A              | AC-08, RB-19, NFR-02            | P1      | API e2e  | Đã có              |
-| TC-NFR-003 | Không đọc bài giao, lượt làm của người khác                 | AC-08, RB-19, BR-LRN-07, NFR-02 | P1      | API e2e  | Đã có              |
-| TC-NFR-004 | Token người tham gia không dùng chéo phiên                  | AC-08, RB-19, NFR-02            | P1      | API e2e  | Đã có              |
-| TC-NFR-005 | Bắt tay Socket.IO từ chối người không có quyền              | RB-19, RB-41, NFR-02            | P1      | Unit     | Đã có              |
-| TC-NFR-006 | Đổi ID trên URL web dẫn tới trang Không có quyền            | AC-08, RB-19, NFR-02            | P1      | Web e2e  | Ứng viên           |
-| TC-NFR-007 | Không đổi được thông báo, lời mời của người khác            | RB-19, NFR-02                   | P1      | API e2e  | Ứng viên           |
-| TC-NFR-008 | Không lộ đáp án trắc nghiệm trước công bố                   | AC-09, RB-16, NFR-02            | P1      | API e2e  | Đã có              |
-| TC-NFR-009 | Quét dữ liệu trả về: đáp án mọi dạng câu, giải thích, email | AC-09, RB-16, RB-45, NFR-02     | P1      | API e2e  | Ứng viên           |
-| TC-NFR-010 | Bảng xếp hạng không có email                                | BR-LIV-02, RB-29, NFR-02        | P1      | API e2e  | Đã có              |
-| TC-NFR-011 | returnTo chỉ nhận đường dẫn cùng origin                     | BR-LRN-02, BR-01                | P1      | Unit     | Đã có              |
-| TC-NFR-012 | returnTo trên trang đăng nhập web và trang quản trị         | BR-LRN-02, BR-01                | P2      | Web e2e  | Ứng viên           |
-| TC-NFR-013 | Dò PIN bị chặn, cả lớp chung IP vẫn vào được                | AC-25, RB-70, NFR-10            | P1      | Unit     | Gộp vào TC-LIV-013 |
-| TC-NFR-014 | Web báo "thử lại sau N giây" khi dò PIN                     | AC-25, RB-70, NFR-10            | P1      | Web e2e  | Ứng viên           |
-| TC-NFR-015 | Giới hạn theo tài khoản và request song song                | RB-70, NFR-10, NFR-03           | P2      | Unit     | Đã có              |
-| TC-NFR-016 | Bộ đếm Redis dùng chung, Redis lỗi thì cho qua              | NFR-10, NFR-17                  | P2      | Unit     | Đã có              |
-| TC-NFR-017 | Vượt ngưỡng không đổi dữ liệu                               | RB-70, NFR-10                   | P2      | API e2e  | Ứng viên           |
-| TC-NFR-018 | Đếm theo IP thật sau proxy Render                           | RB-70, NFR-10                   | P2      | Kiểm tay | Kiểm tay           |
-| TC-NFR-019 | Bản build production không chứa bí mật hay lối tắt dev      | NFR-06, NFR-08, BR-01           | P1      | Kiểm tay | Kiểm tay           |
-| TC-NFR-020 | Mọi bảng schema public bật RLS                              | NFR-02, BR-01                   | P1      | API e2e  | Đã có              |
-| TC-NFR-021 | Data API Supabase không đọc ghi bảng bằng publishable key   | NFR-02, BR-01                   | P1      | Kiểm tay | Kiểm tay           |
-| TC-NFR-022 | Token người tham gia lưu dạng băm, không ra log             | NFR-06                          | P1      | API e2e  | Ứng viên           |
-| TC-NFR-023 | Lỗi API không lộ chi tiết, trường lạ bị từ chối             | NFR-02, NFR-06                  | P2      | Unit     | Đã có              |
-| TC-NFR-024 | Không leo quyền bằng trường lạ trong body                   | RB-98, NFR-02                   | P1      | API e2e  | Ứng viên           |
-| TC-NFR-025 | Nhật ký thao tác chỉ ghi trường cho phép                    | AC-25, RB-69, DR-19, NFR-07     | P1      | Unit     | Đã có              |
-| TC-NFR-026 | Nhật ký có dòng cho năm thao tác của AC-25                  | AC-25, RB-69, NFR-07            | P1      | API e2e  | Ứng viên           |
-| TC-NFR-027 | Lỗi cố ý ở web và API hiện trên Sentry                      | AC-25, NFR-11                   | P1      | Kiểm tay | Kiểm tay           |
-| TC-NFR-028 | Sự kiện Sentry của API được làm sạch                        | NFR-11, NFR-06                  | P1      | Unit     | Đã có              |
-| TC-NFR-029 | Kiểm tra sức khoẻ định kỳ báo người trực                    | NFR-11                          | P2      | Kiểm tay | Kiểm tay           |
-| TC-NFR-030 | Tín hiệu realtime chỉ có sessionId, reason, serverTime      | NFR-02, NFR-09                  | P1      | Unit     | Đã có              |
-| TC-NFR-031 | Tín hiệu tới đúng người, không phát khi kết nối hay ngắt    | RB-19, NFR-04                   | P1      | Unit     | Đã có              |
-| TC-NFR-032 | Nối lại socket sau 30 giây đồng bộ qua REST                 | AC-09, BR-08, NFR-04            | P1      | API e2e  | Đã có              |
-| TC-NFR-033 | Web dùng REST dự phòng 10 giây khi socket hỏng              | NFR-04, NFR-01                  | P1      | Web e2e  | Ứng viên           |
-| TC-NFR-034 | Mất mạng, refresh, lệch giờ trên thiết bị thật              | AC-09, BR-08, NFR-04, NFR-09    | P1      | Kiểm tay | Gộp vào TC-LIV-027 |
-| TC-NFR-035 | Hai instance API nhận tín hiệu qua Redis adapter            | NFR-17                          | P2      | Kiểm tay | Kiểm tay           |
-| TC-NFR-036 | Đo tải 9 phòng, 1008 người trên staging                     | AC-39, NFR-01, NFR-17, RB-100   | P1      | Kiểm tay | Kiểm tay           |
-| TC-NFR-037 | p95 lưu, nộp bài tự làm khi tải hỗn hợp                     | NFR-01, NFR-17                  | P1      | Kiểm tay | Kiểm tay           |
-| TC-NFR-038 | Lighthouse các trang người học và khách                     | NFR-01, NFR-05                  | P3      | Kiểm tay | Kiểm tay           |
-| TC-NFR-039 | Dùng hoàn toàn bằng bàn phím ở luồng chính                  | NFR-05                          | P1      | Web e2e  | Ứng viên           |
-| TC-NFR-040 | Nhãn điều khiển, tương phản, quét axe                       | NFR-05, RB-97                   | P2      | Web e2e  | Một phần           |
-| TC-NFR-041 | Lỗi không chỉ thể hiện bằng màu                             | NFR-05                          | P2      | Web e2e  | Ứng viên           |
-| TC-NFR-042 | Dùng được ở bề ngang 360px và 1024px                        | NFR-05                          | P1      | Web e2e  | Ứng viên           |
-| TC-NFR-043 | Không có chữ tiếng Việt viết cứng ở frontend                | RB-96, BR-20                    | P2      | Unit     | Đã có              |
-| TC-NFR-044 | Thông báo lỗi máy chủ hiện tiếng Anh theo mã                | RB-96, BR-20                    | P3      | Web e2e  | Ứng viên           |
-| TC-NFR-045 | Sao lưu và thử khôi phục                                    | AC-10, NFR-06                   | P1      | Kiểm tay | Kiểm tay           |
-| TC-NFR-046 | Chính sách dữ liệu được duyệt và hiện cho người dùng        | AC-10, NFR-12, RB-62            | P1      | Kiểm tay | Kiểm tay           |
-| TC-NFR-047 | Bàn giao: hướng dẫn, cấu hình mẫu, dữ liệu mẫu, CI          | AC-10, NFR-08                   | P2      | Kiểm tay | Kiểm tay           |
+| Mã         | Tên                                                           | Đối chiếu                       | Ưu tiên | Mức      | Tự động            |
+| ---------- | ------------------------------------------------------------- | ------------------------------- | ------- | -------- | ------------------ |
+| TC-NFR-001 | Giảng viên B không thao tác quiz riêng tư của A               | AC-08, RB-19, NFR-02            | P1      | API e2e  | Đã có              |
+| TC-NFR-002 | Giảng viên B không điều khiển phiên live của A                | AC-08, RB-19, NFR-02            | P1      | API e2e  | Đã có              |
+| TC-NFR-003 | Không đọc bài giao, lượt làm của người khác                   | AC-08, RB-19, BR-LRN-07, NFR-02 | P1      | API e2e  | Đã có              |
+| TC-NFR-004 | Token người tham gia không dùng chéo phiên                    | AC-08, RB-19, NFR-02            | P1      | API e2e  | Đã có              |
+| TC-NFR-005 | Bắt tay Socket.IO từ chối người không có quyền                | RB-19, RB-41, NFR-02            | P1      | Unit     | Đã có              |
+| TC-NFR-006 | Đổi ID trên URL web dẫn tới trang Không có quyền              | AC-08, RB-19, NFR-02            | P1      | Web e2e  | Ứng viên           |
+| TC-NFR-007 | Không đổi được thông báo, lời mời của người khác              | RB-19, NFR-02                   | P1      | API e2e  | Ứng viên           |
+| TC-NFR-008 | Không lộ đáp án trắc nghiệm trước công bố                     | AC-09, RB-16, NFR-02            | P1      | API e2e  | Đã có              |
+| TC-NFR-009 | Quét dữ liệu trả về: đáp án mọi dạng câu, giải thích, email   | AC-09, RB-16, RB-45, NFR-02     | P1      | API e2e  | Ứng viên           |
+| TC-NFR-010 | Bảng xếp hạng không có email                                  | BR-LIV-02, RB-29, NFR-02        | P1      | API e2e  | Đã có              |
+| TC-NFR-011 | returnTo chỉ nhận đường dẫn cùng origin                       | BR-LRN-02, BR-01                | P1      | Unit     | Đã có              |
+| TC-NFR-012 | returnTo trên trang đăng nhập web và trang quản trị           | BR-LRN-02, BR-01                | P2      | Web e2e  | Ứng viên           |
+| TC-NFR-013 | Dò PIN bị chặn, cả lớp chung IP vẫn vào được                  | AC-25, RB-70, NFR-10            | P1      | Unit     | Gộp vào TC-LIV-013 |
+| TC-NFR-014 | Web báo "thử lại sau N giây" khi dò PIN                       | AC-25, RB-70, NFR-10            | P1      | Web e2e  | Ứng viên           |
+| TC-NFR-015 | Giới hạn theo tài khoản và request song song                  | RB-70, NFR-10, NFR-03           | P2      | Unit     | Đã có              |
+| TC-NFR-016 | Bộ đếm Redis dùng chung, Redis lỗi thì cho qua                | NFR-10, NFR-17                  | P2      | Unit     | Đã có              |
+| TC-NFR-017 | Vượt ngưỡng không đổi dữ liệu                                 | RB-70, NFR-10                   | P2      | API e2e  | Ứng viên           |
+| TC-NFR-018 | Đếm theo IP thật sau proxy Render                             | RB-70, NFR-10                   | P2      | Kiểm tay | Kiểm tay           |
+| TC-NFR-019 | Bản build production không chứa bí mật hay lối tắt dev        | NFR-06, NFR-08, BR-01           | P1      | Kiểm tay | Kiểm tay           |
+| TC-NFR-020 | Mọi bảng schema public bật RLS                                | NFR-02, BR-01                   | P1      | API e2e  | Đã có              |
+| TC-NFR-021 | Data API Supabase không đọc ghi bảng bằng publishable key     | NFR-02, BR-01                   | P1      | Kiểm tay | Kiểm tay           |
+| TC-NFR-022 | Token người tham gia lưu dạng băm, không ra log               | NFR-06                          | P1      | API e2e  | Ứng viên           |
+| TC-NFR-023 | Lỗi API không lộ chi tiết, trường lạ bị từ chối               | NFR-02, NFR-06                  | P2      | Unit     | Đã có              |
+| TC-NFR-024 | Không leo quyền bằng trường lạ trong body                     | RB-98, NFR-02                   | P1      | API e2e  | Ứng viên           |
+| TC-NFR-025 | Nhật ký thao tác chỉ ghi trường cho phép                      | AC-25, RB-69, DR-19, NFR-07     | P1      | Unit     | Đã có              |
+| TC-NFR-026 | Nhật ký có dòng cho năm thao tác của AC-25                    | AC-25, RB-69, NFR-07            | P1      | API e2e  | Ứng viên           |
+| TC-NFR-027 | Lỗi cố ý ở web và API hiện trên Sentry                        | AC-25, NFR-11                   | P1      | Kiểm tay | Kiểm tay           |
+| TC-NFR-028 | Sự kiện Sentry của API được làm sạch                          | NFR-11, NFR-06                  | P1      | Unit     | Đã có              |
+| TC-NFR-029 | Kiểm tra sức khoẻ định kỳ báo người trực                      | NFR-11                          | P2      | Kiểm tay | Kiểm tay           |
+| TC-NFR-030 | Tín hiệu realtime chỉ kèm dữ liệu đúng lý do, không lộ đáp án | NFR-02, NFR-09                  | P1      | Unit     | Đã có              |
+| TC-NFR-031 | Tín hiệu tới đúng người, không phát khi kết nối hay ngắt      | RB-19, NFR-04                   | P1      | Unit     | Đã có              |
+| TC-NFR-032 | Nối lại socket sau 30 giây đồng bộ qua REST                   | AC-09, BR-08, NFR-04            | P1      | API e2e  | Đã có              |
+| TC-NFR-033 | Web dùng REST dự phòng 3 giây khi socket hỏng quá 5 giây      | NFR-04, NFR-01                  | P1      | Web e2e  | Ứng viên           |
+| TC-NFR-034 | Mất mạng, refresh, lệch giờ trên thiết bị thật                | AC-09, BR-08, NFR-04, NFR-09    | P1      | Kiểm tay | Gộp vào TC-LIV-027 |
+| TC-NFR-035 | Hai instance API nhận tín hiệu qua Redis adapter              | NFR-17                          | P2      | Kiểm tay | Kiểm tay           |
+| TC-NFR-036 | Đo tải 9 phòng, 1008 người trên staging                       | AC-39, NFR-01, NFR-17, RB-100   | P1      | Kiểm tay | Kiểm tay           |
+| TC-NFR-037 | p95 lưu, nộp bài tự làm khi tải hỗn hợp                       | NFR-01, NFR-17                  | P1      | Kiểm tay | Kiểm tay           |
+| TC-NFR-038 | Lighthouse các trang người học và khách                       | NFR-01, NFR-05                  | P3      | Kiểm tay | Kiểm tay           |
+| TC-NFR-039 | Dùng hoàn toàn bằng bàn phím ở luồng chính                    | NFR-05                          | P1      | Web e2e  | Ứng viên           |
+| TC-NFR-040 | Nhãn điều khiển, tương phản, quét axe                         | NFR-05, RB-97                   | P2      | Web e2e  | Một phần           |
+| TC-NFR-041 | Lỗi không chỉ thể hiện bằng màu                               | NFR-05                          | P2      | Web e2e  | Ứng viên           |
+| TC-NFR-042 | Dùng được ở bề ngang 360px và 1024px                          | NFR-05                          | P1      | Web e2e  | Ứng viên           |
+| TC-NFR-043 | Không có chữ tiếng Việt viết cứng ở frontend                  | RB-96, BR-20                    | P2      | Unit     | Đã có              |
+| TC-NFR-044 | Thông báo lỗi máy chủ hiện tiếng Anh theo mã                  | RB-96, BR-20                    | P3      | Web e2e  | Ứng viên           |
+| TC-NFR-045 | Sao lưu và thử khôi phục                                      | AC-10, NFR-06                   | P1      | Kiểm tay | Kiểm tay           |
+| TC-NFR-046 | Chính sách dữ liệu được duyệt và hiện cho người dùng          | AC-10, NFR-12, RB-62            | P1      | Kiểm tay | Kiểm tay           |
+| TC-NFR-047 | Bàn giao: hướng dẫn, cấu hình mẫu, dữ liệu mẫu, CI            | AC-10, NFR-08                   | P2      | Kiểm tay | Kiểm tay           |
 
 ## TC-NFR-001: Giảng viên B không thao tác quiz riêng tư của A
 
@@ -472,17 +472,18 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
 - Kết quả mong đợi: Bước 1 trả `"status":"ok"`, `"database":"up"`. Bước 2 job đỏ sau 5 lần thử cách nhau 60 giây, người trực nhận email trong khoảng 5 đến 10 phút.
 - Ghi chú: code hiện dựa vào lịch cron GitHub; runbook ghi workflow thực tế chỉ chạy vài lần mỗi ngày, nên chưa bảo đảm báo khi lỗi kéo dài quá 5 phút như NFR-11.
 
-## TC-NFR-030: Tín hiệu realtime chỉ có sessionId, reason, serverTime
+## TC-NFR-030: Tín hiệu realtime chỉ kèm dữ liệu đúng lý do, không lộ đáp án
 
 - Đối chiếu: NFR-02, NFR-09
 - Ưu tiên: P1
 - Loại: Realtime
 - Mức: Unit
-- Tự động: Đã có: `apps/api/src/modules/live/live.gateway.spec.ts` (LiveGateway (Socket.IO thật) > tín hiệu > "payload chỉ có sessionId, reason và serverTime theo giờ máy chủ (RISK-04, NFR-09)"); `apps/api-e2e/src/realtime/live-socket.spec.ts` (tín hiệu qua API chạy thật chỉ có đúng ba khoá `reason`, `serverTime`, `sessionId`)
+- Tự động: Đã có: `apps/api/src/modules/live/live.gateway.spec.ts` (LiveGateway (Socket.IO thật) > tín hiệu > "tín hiệu không có dữ liệu kèm: payload chỉ có sessionId, reason và serverTime theo giờ máy chủ (RISK-04, NFR-09)", "answer.received kèm answered chỉ tới chủ phiên (mọi tab); người tham gia không nhận gì (ADR-0016, RISK-04)", "sự kiện gắn nhầm dữ liệu kèm: Gateway lọc theo lý do trước khi gửi, không lọt sang phòng khác (RISK-04)"); `apps/api/src/modules/live/live.service.spec.ts` (mục "LiveService: tín hiệu kèm trạng thái và response kèm state (ADR-0016)": câu hỏi trong `state` không có đáp án với mọi dạng câu); `apps/api-e2e/src/realtime/live-socket.spec.ts` ("tín hiệu tới đúng người; chỉ kèm trạng thái chung của phòng và số đã trả lời cho chủ phiên (ADR-0016, RISK-04)")
 - Tiền điều kiện: Chủ phiên đã kết nối socket.
 - Bước:
   1. Phát sự kiện `participant.joined` cho phiên.
-- Kết quả mong đợi: Chủ phiên nhận đúng `{ sessionId, reason: "participant.joined", serverTime }`, `serverTime` là giờ máy chủ; không có tên, email, đáp án hay điểm.
+  2. Chủ phiên bắt đầu phiên rồi chuyển câu; một người chơi gửi đáp án.
+- Kết quả mong đợi: Bước 1: chủ phiên nhận đúng `{ sessionId, reason: "participant.joined", serverTime }`, `serverTime` là giờ máy chủ; không có tên, email, đáp án hay điểm. Bước 2 (ADR-0016): `session.started`, `question.opened` tới cả phòng kèm `state` gồm trạng thái phiên, câu vừa mở ở dạng người chơi (không có `correctIndex`, đáp án chấp nhận hay giải thích) và `questionEndsAt`; `answer.received` chỉ tới chủ phiên, kèm `answered { questionIndex, count }`; người chơi không nhận `answered`.
 
 ## TC-NFR-031: Tín hiệu tới đúng người, không phát khi kết nối hay ngắt
 
@@ -515,7 +516,7 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
   5. Hà gọi `GET .../participants`.
 - Kết quả mong đợi: Bước 3 trong dưới 15 giây trả câu `index` 0 và cùng `participant.id`. Bước 4: khách nhận `question.opened`, REST trả câu 1 trong dưới 1 giây. Bước 5 chỉ có một người tham gia.
 
-## TC-NFR-033: Web dùng REST dự phòng 10 giây khi socket hỏng
+## TC-NFR-033: Web dùng REST dự phòng 3 giây khi socket hỏng quá 5 giây
 
 - Đối chiếu: NFR-04, NFR-01
 - Ưu tiên: P1
@@ -529,7 +530,7 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
   3. Đo thời gian tới khi màn khách hiện câu mới.
   4. Bỏ chặn socket.
   5. Hà bấm "Câu tiếp" lần nữa.
-- Kết quả mong đợi: Bước 3: câu mới hiện trong khoảng 10 giây mà không tải lại trang; tab Network thấy `GET .../participants/me` lặp khoảng mỗi 10 giây. Bước 4: socket nối lại và đồng bộ ngay. Bước 5: câu mới hiện trong dưới 3 giây, không còn gọi REST định kỳ.
+- Kết quả mong đợi: Bước 3: câu mới hiện trong khoảng 3 giây mà không tải lại trang (socket đã mất quá 5 giây nên màn hiện dải "Mất kết nối trực tiếp"); tab Network thấy `GET .../participants/me` lặp khoảng mỗi 3 giây (ADR-0016 mục 5; trước 25/12/2026 là mỗi 10 giây). Bước 4: socket nối lại và đồng bộ ngay. Bước 5: câu mới hiện trong dưới 3 giây, không còn gọi REST định kỳ.
 
 ## TC-NFR-034: Mất mạng, refresh, lệch giờ trên thiết bị thật
 
@@ -549,7 +550,7 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
   1. Hà mở host qua instance 3333; khách kết nối socket qua instance 3334.
   2. Hà bắt đầu phiên và chuyển câu qua instance 3333.
   3. Tắt `REDIS_URL`, khởi động lại hai instance, lặp bước 1 và 2.
-- Kết quả mong đợi: Bước 2: khách nhận `session.started`, `question.opened` từ instance 3334. Bước 3: khách không nhận tín hiệu, vẫn thấy câu mới nhờ REST dự phòng 10 giây.
+- Kết quả mong đợi: Bước 2: khách nhận `session.started`, `question.opened` từ instance 3334. Bước 3: khách không nhận tín hiệu, vẫn thấy câu mới nhờ REST dự phòng (mỗi 3 giây sau khi mất socket quá 5 giây).
 
 ## TC-NFR-036: Đo tải 9 phòng, 1008 người trên staging
 

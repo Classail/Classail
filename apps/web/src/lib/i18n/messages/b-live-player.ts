@@ -70,7 +70,7 @@ export const bLivePlayer = defineMessages(
       loadFailed: 'Không tải được phòng.',
       lostConnection: 'Mất kết nối với phòng. Đang thử lại…',
       fallbackSync:
-        'Mất kết nối trực tiếp. Đang kết nối lại; cập nhật dự phòng mỗi 10 giây.',
+        'Mất kết nối trực tiếp. Đang kết nối lại; cập nhật dự phòng mỗi 3 giây.',
       afterTimeFailed:
         'Không tải được trạng thái sau khi hết giờ. Đang thử lại…',
       boardFailed: 'Không tải được kết quả cuối phiên.',
@@ -245,7 +245,7 @@ export const bLivePlayer = defineMessages(
       loadFailed: "Couldn't load the room.",
       lostConnection: 'Lost connection to the room. Retrying…',
       fallbackSync:
-        'Live connection lost. Reconnecting; checking every 10 seconds.',
+        'Live connection lost. Reconnecting; checking every 3 seconds.',
       afterTimeFailed: "Couldn't load the status after time ran out. Retrying…",
       boardFailed: "Couldn't load the final results.",
       resultFailed: "Couldn't load the answer explanations.",

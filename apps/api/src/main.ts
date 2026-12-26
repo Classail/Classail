@@ -9,7 +9,11 @@ import type { ServerOptions } from 'socket.io';
 import { AppModule } from './app.module';
 import type { Env } from './config/env.validation';
 import { createValidationPipe } from './common/http/validation-pipe';
-import { CORS_EXPOSED_HEADERS } from './common/http/paginated';
+import {
+  CORS_EXPOSED_HEADERS,
+  CORS_MAX_AGE_SECONDS,
+  noStore,
+} from './common/http/paginated';
 import {
   type TrustedEdgeOptions,
   edgeAllowRequest,
@@ -17,6 +21,10 @@ import {
 } from './common/http/rate-limit';
 import { initErrorTracking } from './common/errors/error-tracking';
 import { RedisService } from './infrastructure/redis/redis.service';
+
+/** Nhịp heartbeat của Engine.IO cho kết nối live; máy khách nhận hai giá trị này qua gói mở kết nối. */
+const LIVE_PING_INTERVAL_MS = 10_000;
+const LIVE_PING_TIMEOUT_MS = 10_000;
 
 /**
  * Socket.IO (live.gateway.ts, ADR-0003) dùng cùng danh sách origin với REST. Có Redis thì dùng Redis adapter
@@ -37,7 +45,12 @@ class CorsIoAdapter extends IoAdapter {
     const allowRequest = edgeAllowRequest(this.edge);
     const server = super.createIOServer(port, {
       ...options,
-      cors: { origin: this.origins },
+      cors: { origin: this.origins, maxAge: CORS_MAX_AGE_SECONDS },
+      // Mặc định 25 giây + 20 giây: kết nối chết ngầm (đổi Wi-Fi sang 4G, NAT hết hạn) tới 45 giây mới bị phát hiện,
+      // dài hơn một câu 30 giây, trong lúc đó máy khách tưởng còn nối nên không chạy vòng REST dự phòng. 10 + 10 giây
+      // phát hiện trong tối đa 20 giây, dưới kịch bản mất mạng 30 giây của NFR-04 (ADR-0003 mục 5).
+      pingInterval: LIVE_PING_INTERVAL_MS,
+      pingTimeout: LIVE_PING_TIMEOUT_MS,
       ...(allowRequest ? { allowRequest } : {}),
     });
     if (this.redis.isConfigured)
@@ -71,8 +84,16 @@ async function bootstrap() {
   };
   const edgeMiddleware = trustedEdgeMiddleware(edge);
   if (edgeMiddleware) app.use(edgeMiddleware);
-  // Retry-After (429) và Location (POST 201) phải đọc được từ web/admin (khác origin).
-  app.enableCors({ origin: origins, exposedHeaders: CORS_EXPOSED_HEADERS });
+  // Retry-After (429) và Location (POST 201) phải đọc được từ web/admin (khác origin). maxAge: trình duyệt giữ kết quả
+  // preflight, không hỏi OPTIONS lại trước mỗi request (CORS_MAX_AGE_SECONDS).
+  app.enableCors({
+    origin: origins,
+    exposedHeaders: CORS_EXPOSED_HEADERS,
+    maxAge: CORS_MAX_AGE_SECONDS,
+  });
+  // Không cho lưu response của API ở trình duyệt hay proxy; nhờ vậy web bỏ được `cache: 'no-store'` ở fetch, thứ làm
+  // Chromium hỏi preflight lại ở mọi request (noStore).
+  app.use(noStore);
   // Gắn sau chặn Cloudflare và CORS: body chỉ được đọc khi request hợp lệ, và lỗi 413 hay JSON hỏng vẫn có header CORS
   // để web đọc được. 2 MiB đủ cho quiz 100 câu ở trần giới hạn DTO (chữ tiếng Việt có dấu tới 3 byte UTF-8), khớp
   // QUESTION_IMPORT_LIMITS.maxBytes.

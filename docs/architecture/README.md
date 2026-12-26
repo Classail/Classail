@@ -51,3 +51,4 @@ flowchart LR
 - Danh sách endpoint và quy ước REST: [backend/rest-api.md](../backend/rest-api.md).
 - Kết nối Supabase, migration và dữ liệu mẫu: [backend/supabase.md](../backend/supabase.md).
 - Pattern dùng trong code: [patterns](../patterns/README.md).
+- Lượt rà soát kiến trúc, design pattern và realtime ngày 25/12/2026, kèm số đo trước và sau: [review-realtime-2026-12-25.md](review-realtime-2026-12-25.md).

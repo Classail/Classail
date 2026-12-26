@@ -41,7 +41,12 @@ import { SubjectsService } from '../../modules/subjects/subjects.service';
 import { TournamentsController } from '../../modules/tournaments/tournaments.controller';
 import { AppError } from '../errors/app-error';
 import { ProblemDetailsFilter } from '../errors/problem-details.filter';
-import { CORS_EXPOSED_HEADERS, CREATED_LOCATION_METADATA } from './paginated';
+import {
+  CORS_EXPOSED_HEADERS,
+  CORS_MAX_AGE_SECONDS,
+  CREATED_LOCATION_METADATA,
+  noStore,
+} from './paginated';
 import {
   EDGE_SECRET_HEADER,
   MemoryRateLimitStore,
@@ -705,7 +710,9 @@ describe('Header Location cho route POST tạo tài nguyên mới (NFR-08)', () 
     app.enableCors({
       origin: ['http://localhost:3000'],
       exposedHeaders: CORS_EXPOSED_HEADERS,
+      maxAge: CORS_MAX_AGE_SECONDS,
     });
+    app.use(noStore);
     app.useGlobalFilters(new ProblemDetailsFilter());
     app.use(
       (
@@ -846,9 +853,63 @@ describe('Header Location cho route POST tạo tài nguyên mới (NFR-08)', () 
     ).toBeUndefined();
   });
 
+  it('preflight của request live khác origin trả Access-Control-Max-Age để trình duyệt không hỏi lại mỗi lần', async () => {
+    await withLocationApp(async ({ api }) => {
+      const res = await fetch(
+        `${api}/live-sessions/${PARENT_ID}/participants/me`,
+        {
+          method: 'OPTIONS',
+          headers: {
+            origin: 'http://localhost:3000',
+            'access-control-request-method': 'GET',
+            'access-control-request-headers': 'x-participant-token',
+          },
+        },
+      );
+      expect(res.status).toBe(HttpStatus.NO_CONTENT);
+      expect(res.headers.get('access-control-max-age')).toBe(
+        String(CORS_MAX_AGE_SECONDS),
+      );
+      expect(res.headers.get('access-control-allow-headers')).toBe(
+        'x-participant-token',
+      );
+    });
+  });
+
+  it('response của API mang Cache-Control: no-store, kể cả khi lỗi, để web không phải đặt cache no-store ở fetch', async () => {
+    await withLocationApp(async ({ api }) => {
+      const created = await fetch(`${api}/quizzes`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost:3000',
+        },
+        body: '{}',
+      });
+      expect(created.status).toBe(HttpStatus.CREATED);
+      expect(created.headers.get('cache-control')).toBe('no-store');
+
+      const missing = await fetch(`${api}/khong-ton-tai`, {
+        headers: { origin: 'http://localhost:3000' },
+      });
+      expect(missing.status).toBe(HttpStatus.NOT_FOUND);
+      expect(missing.headers.get('cache-control')).toBe('no-store');
+    });
+    const mainSrc = readFileSync(join(__dirname, '../../main.ts'), 'utf8');
+    expect(mainSrc).toMatch(/enableCors\([\s\S]*app\.use\(noStore\)/);
+  });
+
   it('main.ts mở cả Retry-After lẫn Location trong CORS exposedHeaders', () => {
     const mainSrc = readFileSync(join(__dirname, '../../main.ts'), 'utf8');
     expect(mainSrc).toMatch(/enableCors\([\s\S]*exposedHeaders/);
     expect(mainSrc).toMatch(/CORS_EXPOSED_HEADERS|Location/);
+  });
+
+  it('main.ts cho trình duyệt giữ kết quả preflight (Access-Control-Max-Age) ở cả REST lẫn Socket.IO', () => {
+    const mainSrc = readFileSync(join(__dirname, '../../main.ts'), 'utf8');
+    expect(mainSrc).toMatch(/enableCors\([\s\S]*maxAge: CORS_MAX_AGE_SECONDS/);
+    expect(mainSrc).toMatch(/cors: \{[^}]*maxAge: CORS_MAX_AGE_SECONDS/);
+    // Dưới 10 phút thì Safari, dưới 2 giờ thì Chromium phải hỏi lại sớm hơn trần của chính trình duyệt.
+    expect(CORS_MAX_AGE_SECONDS).toBeGreaterThanOrEqual(7200);
   });
 });

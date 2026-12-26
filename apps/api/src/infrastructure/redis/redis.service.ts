@@ -13,6 +13,17 @@ export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   readonly client: Redis | null;
   private lastErrorLog = 0;
+  /**
+   * Lượt đọc trượt cache đang chạy, theo khoá đã có số phiên bản. Sau một tín hiệu cả phòng gọi lại REST gần như cùng
+   * lúc: N request trùng nhau chỉ đọc database một lần, các request còn lại chờ chung kết quả.
+   */
+  private readonly loading = new Map<string, Promise<string | null>>();
+  /**
+   * Khoá đã ghi database nhưng chưa tăng được phiên bản (Redis chập chờn đúng lúc ghi). Còn trong tập này thì đọc thẳng
+   * database, không tin bản cache của phiên bản cũ.
+   */
+  private readonly stale = new Set<string>();
+  private readonly rebumping = new Set<string>();
 
   constructor(config: ConfigService<Env, true>) {
     const url = config.get('REDIS_URL', { infer: true });
@@ -51,6 +62,10 @@ export class RedisService implements OnModuleDestroy {
    * Cache theo phiên bản: dữ liệu nằm ở `<prefix>:<id>:v<n>`, n đọc từ `<prefix>:<id>:ver`. Ghi thì gọi `bump` (tăng n),
    * nên một lượt đọc chậm bắt đầu trước khi ghi chỉ ghi vào khoá phiên bản cũ, không ai đọc lại. Redis lỗi thì đọc
    * thẳng `load()`. Date được giữ nguyên kiểu khi đọc lại.
+   *
+   * Các lượt trượt cache của cùng một phiên bản gộp làm một lần `load()` (khoá gộp có số phiên bản, nên lượt đọc tới
+   * sau `bump` không bao giờ ghép vào lượt đọc bắt đầu trước khi ghi). Mỗi nơi gọi nhận một bản sao riêng, không dùng
+   * chung đối tượng.
    */
   async getVersioned<T>(
     prefix: string,
@@ -60,41 +75,82 @@ export class RedisService implements OnModuleDestroy {
   ): Promise<T | null> {
     const redis = this.client;
     if (!redis) return load();
-    let version: string;
+    const base = `${prefix}:${id}`;
+    if (this.stale.has(base)) {
+      this.rebump(redis, base);
+      return load();
+    }
+    let key: string;
     try {
-      version = (await redis.get(`${prefix}:${id}:ver`)) ?? '0';
-      const cached = await redis.get(`${prefix}:${id}:v${version}`);
+      const version = (await redis.get(`${base}:ver`)) ?? '0';
+      key = `${base}:v${version}`;
+      const cached = await redis.get(key);
       if (cached !== null) return JSON.parse(cached, reviveDates) as T;
     } catch (e) {
       this.logError(e);
       return load();
     }
-    const value = await load();
-    if (value !== null)
-      redis
-        .set(
-          `${prefix}:${id}:v${version}`,
-          JSON.stringify(value, keepDates),
-          'EX',
-          ttlSeconds,
-        )
-        .catch((e: unknown) => this.logError(e));
-    return value;
+    const running = this.loading.get(key);
+    if (running) {
+      const shared = await running;
+      return shared === null ? null : (JSON.parse(shared, reviveDates) as T);
+    }
+    const loaded = load();
+    const task = loaded.then((value) =>
+      value === null ? null : JSON.stringify(value, keepDates),
+    );
+    // Lỗi của lượt đọc đã tới nơi gọi qua `loaded`; không ai chờ chung thì không để lại rejection chưa xử lý.
+    task.catch(() => undefined);
+    this.loading.set(key, task);
+    try {
+      const value = await loaded;
+      const text = await task;
+      if (text !== null)
+        redis
+          .set(key, text, 'EX', ttlSeconds)
+          .catch((e: unknown) => this.logError(e));
+      return value;
+    } finally {
+      this.loading.delete(key);
+    }
   }
 
-  /** Đánh dấu dữ liệu `<prefix>:<id>` đã đổi: lượt đọc sau đọc lại từ database. */
+  /**
+   * Đánh dấu dữ liệu `<prefix>:<id>` đã đổi: lượt đọc sau đọc lại từ database. Tăng phiên bản không được (Redis mất
+   * kết nối đúng lúc ghi) thì thử lại một lần; vẫn lỗi thì ghi nhớ khoá để các lượt đọc bỏ qua cache cho tới khi tăng
+   * được, vì bản cache của phiên bản cũ vẫn còn hạn và sẽ trả dữ liệu cũ cho cả phòng.
+   */
   async bump(prefix: string, id: string): Promise<void> {
     const redis = this.client;
     if (!redis) return;
+    const base = `${prefix}:${id}`;
+    if ((await this.tryBump(redis, base)) || (await this.tryBump(redis, base)))
+      this.stale.delete(base);
+    else this.stale.add(base);
+  }
+
+  private async tryBump(redis: Redis, base: string): Promise<boolean> {
     try {
       await redis
         .multi()
-        .incr(`${prefix}:${id}:ver`)
-        .expire(`${prefix}:${id}:ver`, 24 * 3600)
+        .incr(`${base}:ver`)
+        .expire(`${base}:ver`, 24 * 3600)
         .exec();
+      return true;
     } catch (e) {
       this.logError(e);
+      return false;
     }
+  }
+
+  /** Thử tăng lại phiên bản của một khoá còn nợ, mỗi khoá một lượt tại một thời điểm. */
+  private rebump(redis: Redis, base: string): void {
+    if (this.rebumping.has(base)) return;
+    this.rebumping.add(base);
+    void this.tryBump(redis, base).then((done) => {
+      this.rebumping.delete(base);
+      if (done) this.stale.delete(base);
+    });
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -109,6 +165,10 @@ export class RedisService implements OnModuleDestroy {
       enableOfflineQueue: false,
     });
     client.on('error', (e) => this.logError(e));
+    // Nối lại được thì trả nợ các lần tăng phiên bản đã lỡ, để instance khác cũng thôi đọc bản cũ.
+    client.on('ready', () => {
+      for (const base of this.stale) this.rebump(client, base);
+    });
     return client;
   }
 }

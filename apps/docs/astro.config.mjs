@@ -96,6 +96,7 @@ export default defineConfig({
           label: 'Architecture',
           items: [
             'architecture',
+            'architecture/review-realtime-2026-12-25',
             ...dir('Ứng dụng', 'apps'),
             ...dir('Quyết định kiến trúc (ADR)', 'adr'),
           ],

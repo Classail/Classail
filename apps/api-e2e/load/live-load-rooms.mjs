@@ -6,8 +6,11 @@
 //
 //   node apps/api-e2e/load/live-load-rooms.mjs <ROOMS> <N mỗi phòng> [apiOrigin]
 //   ví dụ 1000 người: node apps/api-e2e/load/live-load-rooms.mjs 9 112 http://localhost:3333
-//   MODE=socket, ROUNDS, JOIN_CONCURRENCY, HOST_ID, QUIZ_ID: chuyển nguyên cho live-load.mjs
-// In một dòng JSON: kết quả từng phòng và bảng tổng (p95 lớn nhất giữa các phòng, tổng lỗi theo mã).
+//   MODE=socket, MODE=web hoặc MODE=push, ROUNDS, JOIN_CONCURRENCY, HOST_ID, QUIZ_ID: chuyển nguyên cho live-load.mjs
+// In một dòng JSON: kết quả từng phòng và bảng tổng (p95 lớn nhất giữa các phòng, tổng lỗi theo mã). Phòng nào không
+// chạy được (tạo phiên lỗi, tiến trình thoát lỗi, thiếu người, thiếu vòng câu hỏi, có người không nối hay không trả lời
+// được) được đếm vào `failedRooms` và làm lệnh thoát mã 1: p95 tính trên số phòng còn lại thì không so sánh trước, sau
+// được.
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,13 +65,31 @@ const errors = {};
 for (const r of rooms)
   for (const [k, v] of Object.entries(r.errors ?? {}))
     errors[k] = (errors[k] ?? 0) + v;
+/** Phòng không dùng để so sánh được: không chạy, thiếu vòng câu hỏi, có người không nối hoặc không trả lời được. */
+const roomFailed = (r) =>
+  r.error ||
+  r.code !== 0 ||
+  !r.joined ||
+  r.joined < N ||
+  r.socketFailed > 0 ||
+  (r.failedRounds?.length ?? 0) > 0 ||
+  Array.from({ length: r.rounds ?? 0 }, (_, i) => r[`q${i + 1}`]).some(
+    (round) => !round || round.answered < r.joined,
+  );
+const failedRooms = rooms.filter(roomFailed).map((r) => r.room);
+if (failedRooms.length) errors['room:failed'] = failedRooms.length;
+const joined = rooms.reduce((s, r) => s + (r.joined ?? 0), 0);
+const valid = failedRooms.length === 0 && joined === ROOMS * N;
 
 console.log(
   JSON.stringify({
     rooms: ROOMS,
     perRoom: N,
     people: ROOMS * N,
-    joined: rooms.reduce((s, r) => s + (r.joined ?? 0), 0),
+    joined,
+    // false: thiếu phòng hoặc thiếu người, các số p95 bên dưới không dùng để so sánh được.
+    valid,
+    failedRooms,
     socketFailed: rooms.reduce((s, r) => s + (r.socketFailed ?? 0), 0),
     totalMs: Math.round(performance.now() - started),
     worstP95: {
@@ -76,10 +97,14 @@ console.log(
       seeQuestionSocket: worstRound('socketLatency'),
       seeQuestionRest: worstRound('pollLatency'),
       answer: worstRound('answer'),
+      answerBusy: worstRound('answerBusy'),
       poll: worst('poll'),
       hostPoll: worst('hostPoll'),
+      leaderboardBurst: worst('leaderboardBurst'),
+      endToBoard: worst('endToBoard'),
     },
     errors,
     detail: rooms,
   }),
 );
+if (!valid) process.exitCode = 1;

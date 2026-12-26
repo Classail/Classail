@@ -31,6 +31,11 @@ Redis là **lớp tăng tốc và phối hợp**, không phải nơi lưu dữ l
 | Cache dòng phiên live          | `findSessionById` (dòng phiên kèm tên quiz và bản chụp câu hỏi) đọc qua cache **theo phiên bản**: dữ liệu ở `live:session:<id>:v<n>`, n ở `live:session:<id>:ver`; mọi hàm ghi `live_sessions` (bắt đầu, chuyển câu, kết thúc, ẩn nhân vật) tăng n sau khi commit. Lượt đọc chậm bắt đầu trước khi ghi chỉ ghi vào khoá phiên bản cũ, không ai đọc lại. Hạn 30 giây | `RedisService.getVersioned`, `bump`; `live.prisma-repository.ts` |
 | Bộ đếm giới hạn tần suất (F37) | `rl:<quy tắc>:<đối tượng>`: `SET … NX PX <cửa sổ>`, `INCR`, `PTTL` trong một `MULTI`, kiểm số đếm `INCR` trả về (nguyên tử, SCRUM-286); dùng chung giữa các instance, không mất khi khởi động lại                                                                                                                                                                   | `RedisRateLimitStore` ở `common/http/rate-limit.ts`              |
 
+Cập nhật 25/12/2026 ([bản rà soát 25/12/2026](../architecture/review-realtime-2026-12-25.md)), cả hai nằm trong `RedisService`:
+
+- **Gộp lượt đọc trùng nhau.** Các lượt trượt cache của cùng một phiên bản dùng chung một lần đọc database (khoá gộp có số phiên bản, nên lượt đọc tới sau `bump` không ghép vào lượt đọc bắt đầu trước khi ghi). Mỗi nơi gọi nhận bản sao riêng. Không có Redis thì không gộp.
+- **`bump` lỗi không còn bị nuốt.** Redis chập chờn đúng lúc ghi phiên thì số phiên bản không tăng, trong khi bản cache của phiên bản cũ còn hạn 30 giây: cả phòng nhận tín hiệu nhưng đọc lại trạng thái cũ. Giờ `bump` thử lại một lần; vẫn lỗi thì ghi nhớ khoá, mọi lượt đọc khoá đó đi thẳng database và tự thử tăng lại, tới khi tăng được hoặc Redis nối lại.
+
 Không cache dữ liệu theo từng người (lựa chọn đã gửi, điểm, hạng): mỗi người đọc dòng của mình, ít và khác nhau. Không dùng Redis làm hàng đợi hay nơi giữ timer: thời gian vẫn tính theo mốc trong database (ADR-0003 mục 3).
 
 ### 3. Giới hạn 120 người mỗi phòng
@@ -41,6 +46,7 @@ Kiểm trong giao dịch thêm người tham gia, sau khi khoá dòng phiên (`S
 
 Đã sẵn sàng về phía máy chủ (adapter, bộ đếm, cache dùng chung). Render **không có sticky session**, trong khi Socket.IO long-polling cần mọi yêu cầu của một phiên kết nối tới đúng một instance. Vì vậy:
 
+- Redis adapter vẫn cần khi chỉ có một instance: lúc deploy, instance mới và instance cũ cùng sống một lúc, REST vào instance mới trong khi socket còn bám instance cũ, và chính adapter đưa tín hiệu sang.
 - v1.0 chạy **một instance** đủ mạnh (đo ở mục Kết quả: một instance phục vụ 1008 người không lỗi); bật Redis để có cache và bộ đếm bền.
 - Khi cần từ hai instance: web chỉ dùng transport WebSocket (`transports: ['websocket']`, mất đường lùi long-polling ở mạng chặn WebSocket), hoặc đặt proxy có sticky session phía trước. Quyết định khi đó, ghi vào ADR này.
 
@@ -67,9 +73,9 @@ Kịch bản `apps/api-e2e/load/live-load-rooms.mjs` (9 phòng × 112 người =
 
 ## Phương án đã loại
 
-| Phương án                                    | Lý do                                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Cache bằng TTL ngắn, xoá khoá khi ghi        | Lượt đọc chậm bắt đầu trước khi ghi có thể ghi lại bản cũ sau khi đã xoá; người chơi thấy câu cũ tới hết TTL |
-| Đẩy dữ liệu qua socket thay cho gọi lại REST | Trái ADR-0003 mục 2 (lọc dữ liệu theo vai trò ở REST); cache giải quyết đợt gọi lại mà không đổi giao thức   |
-| Upstash Redis                                | Giới hạn số lệnh mỗi ngày ở gói miễn phí; ở ngoài mạng Render nên chậm hơn                                   |
-| Chưa làm Redis, chỉ tăng cấu hình máy        | Không có bộ đếm dùng chung và không chạy được nhiều instance khi cần                                         |
+| Phương án                                    | Lý do                                                                                                                                                                                                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cache bằng TTL ngắn, xoá khoá khi ghi        | Lượt đọc chậm bắt đầu trước khi ghi có thể ghi lại bản cũ sau khi đã xoá; người chơi thấy câu cũ tới hết TTL                                                                                                                                                |
+| Đẩy dữ liệu qua socket thay cho gọi lại REST | Trái ADR-0003 mục 2 (lọc dữ liệu theo vai trò ở REST); cache giải quyết đợt gọi lại mà không đổi giao thức. Xem lại 25/12/2026 ở [ADR-0016](0016-tin-hieu-kem-trang-thai.md) (đề xuất): chỉ đẩy phần mọi người trong phòng đều đọc được, REST vẫn đối chiếu |
+| Upstash Redis                                | Giới hạn số lệnh mỗi ngày ở gói miễn phí; ở ngoài mạng Render nên chậm hơn                                                                                                                                                                                  |
+| Chưa làm Redis, chỉ tăng cấu hình máy        | Không có bộ đếm dùng chung và không chạy được nhiều instance khi cần                                                                                                                                                                                        |

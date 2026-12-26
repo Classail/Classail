@@ -17,7 +17,7 @@ export const bLiveHost = defineMessages(
         'Không sao chép được. Hãy chọn và sao chép đường dẫn phía trên.',
       questionChanged: 'Câu hỏi đã thay đổi. Hãy kiểm tra lại.',
       fallbackSync:
-        'Mất kết nối trực tiếp. Đang kết nối lại; cập nhật dự phòng mỗi 10 giây.',
+        'Mất kết nối trực tiếp. Đang kết nối lại; cập nhật dự phòng mỗi 3 giây.',
     },
     access: {
       signInTitle: 'Bạn cần đăng nhập',
@@ -215,7 +215,7 @@ export const bLiveHost = defineMessages(
       copyFailed: "Couldn't copy. Select and copy the link above.",
       questionChanged: 'The question has changed. Check again.',
       fallbackSync:
-        'Live connection lost. Reconnecting; checking every 10 seconds.',
+        'Live connection lost. Reconnecting; checking every 3 seconds.',
     },
     access: {
       signInTitle: 'Sign in required',
