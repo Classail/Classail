@@ -187,6 +187,18 @@ export function emailInDomains(email: string, domains: string[]): boolean {
 }
 
 /**
+ * Danh sách tên miền là giới hạn những tài khoản LMS Đã xác minh được mở, nên kiểm theo email hiện tại của tài khoản
+ * Classail ở mỗi lần mở, kể cả tài khoản đã ghép từ trước.
+ */
+function assertAccountInDomains(platform: LtiPlatformRow, email: string): void {
+  if (!emailInDomains(email, platform.emailDomains))
+    throw new AppError(
+      'NOT_FOUND',
+      `Tài khoản Classail của bạn dùng email ngoài các tên miền mở được từ ${platform.name} (${platform.emailDomains.join(', ')}). Đăng nhập Classail trực tiếp, hoặc liên hệ quản trị Classail.`,
+    );
+}
+
+/**
  * Luồng LTI 1.3 với mọi LMS đã khai báo (F95, ADR-0013; thiết kế: docs/research/lti-moodle.md mục 2 đến 4).
  *
  * Quy tắc:
@@ -196,9 +208,10 @@ export function emailInDomains(email: string, domains: string[]): boolean {
  *   khi thiếu khoá) để LMS đăng ký trước khi bật.
  * - Nền tảng tra theo `iss` + `client_id`; `deployment_id` phải nằm trong danh sách đã khai báo. id_token kiểm theo
  *   bảng mục 2.4 của báo cáo; state dùng một lần (lưu ở lti_sessions, xoá khi đọc).
- * - LMS Đã xác minh, ghép tài khoản: (nền tảng, sub) đã ghép thì dùng luôn; không thì theo email, chỉ email thuộc tên
- *   miền đã khai báo của nền tảng (kể cả tên miền con), khớp nguyên văn. Chưa có tài khoản mà có Supabase thì tạo người
- *   dùng đã xác minh email (user_metadata.created_via = lti) và vào thẳng. Không có email: báo LMS chưa chia sẻ email.
+ * - LMS Đã xác minh, ghép tài khoản: (nền tảng, sub) đã ghép thì dùng luôn, miễn email hiện tại của tài khoản còn thuộc
+ *   tên miền của nền tảng (đội vận hành bỏ tên miền thì từ chối, ghép vẫn giữ); chưa ghép thì theo email, chỉ email
+ *   thuộc tên miền đã khai báo của nền tảng (kể cả tên miền con), khớp nguyên văn. Chưa có tài khoản mà có Supabase thì
+ *   tạo người dùng đã xác minh email (user_metadata.created_via = lti) và vào thẳng. Không có email: báo LMS chưa chia sẻ email.
  * - LMS Đã xác minh, email trùng tài khoản có sẵn mà chưa ghép: không cấp phiên. Người mở tự đăng nhập đúng tài khoản đó
  *   rồi xác nhận nối một lần (previewLaunch, openLaunch); tài khoản khác thì 409 LTI_ACCOUNT_MISMATCH. Tài khoản quản trị
  *   tổ chức, quản trị nền tảng không nối và không được cấp phiên (RB-19).
@@ -668,7 +681,8 @@ export class LtiService {
   }
 
   /**
-   * Tài khoản Classail của người mở: (nền tảng, sub) đã ghép, rồi theo email thuộc tên miền của nền tảng, rồi tạo mới.
+   * Tài khoản Classail của người mở: (nền tảng, sub) đã ghép, rồi theo email LMS gửi, rồi tạo mới. Cả ba chỉ nhận email
+   * thuộc tên miền của nền tảng; tài khoản đã ghép mà ngoài tên miền thì từ chối, không thử bước sau.
    * `trusted` false: tài khoản có sẵn chỉ trùng email, chủ tài khoản phải tự đăng nhập và xác nhận trước khi ghép.
    */
   private async accountFor(
@@ -676,7 +690,10 @@ export class LtiService {
   ): Promise<{ account: LtiAccountRow; trusted: boolean }> {
     const { platform } = launch;
     const linked = await this.repo.findLinkedAccount(platform.id, launch.sub);
-    if (linked && !linked.deletedAt) return { account: linked, trusted: true };
+    if (linked && !linked.deletedAt) {
+      assertAccountInDomains(platform, linked.email);
+      return { account: linked, trusted: true };
+    }
 
     if (!launch.email)
       throw new AppError(
@@ -814,6 +831,7 @@ export class LtiService {
         'LTI_ACCOUNT_MISMATCH',
         `Đăng nhập tài khoản Classail có cùng email với tài khoản ${platform.name} của bạn, rồi mở lại hoạt động.`,
       );
+    if (verified) assertAccountInDomains(platform, user.email);
     const linked = await this.repo.findLinkedAccount(platform.id, entry.sub);
     if (linked && linked.id !== user.id)
       throw new AppError(
