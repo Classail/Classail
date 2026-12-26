@@ -92,7 +92,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   - Bước 1: `400 VALIDATION_FAILED`, lỗi trường `name` "Nhập tên lớp.".
   - Bước 2: `400 VALIDATION_FAILED`, "Tên lớp tối đa 80 ký tự.".
   - Bước 3: `201`, tên lưu là "CSC10004 · Nhóm 4" (đã bỏ khoảng trắng hai đầu).
-  - Bước 4: dưới ô hiện "Nhập tên lớp, ví dụ CSC10004 · Nhóm 2.", không có yêu cầu nào gửi lên máy chủ.
+  - Bước 4: dưới ô hiện "Nhập tên nhóm, ví dụ CSC10004 · Nhóm 2.", không có yêu cầu nào gửi lên máy chủ.
 
 ## TC-CLS-003: Ai cũng tạo được lớp, trừ tài khoản quản trị tổ chức
 
@@ -117,16 +117,16 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Ưu tiên: P2
 - Loại: Chức năng
 - Mức: Unit
-- Tự động: Đã có: `apps/web/src/screens/teacher/ClassDetail.manage.test.tsx` ("đổi tên lớp qua hộp thoại, tiêu đề và thanh bên cập nhật"; "tên trống thì báo ngay dưới ô, không gọi máy chủ"); `apps/api/src/modules/classes/classes.service.spec.ts` (rename, archive › "đổi tên lớp lưu trữ thì CLASS_ARCHIVED")
+- Tự động: Đã có: `apps/web/src/screens/groups/Group.test.tsx` ("đổi tên thì tiêu đề và danh sách ở thanh bên cập nhật"; "tên trống thì báo dưới ô, không gọi máy chủ"); `apps/api/src/modules/classes/classes.service.spec.ts` (rename, archive › "đổi tên lớp lưu trữ thì CLASS_ARCHIVED")
 - Tiền điều kiện: đăng nhập `ha.nt@hcmus.edu.vn`, lớp "CSC10004 · Nhóm 2" đang hoạt động; một lớp khác của Hà đã lưu trữ.
 - Bước:
-  1. Mở `/teacher/classes/{id lớp Nhóm 2}`, bấm "Đổi tên lớp".
+  1. Mở `/groups/{id lớp Nhóm 2}`, tab Cài đặt.
   2. Nhập "CSC10004 · Nhóm 2 (Sáng thứ Ba)", bấm "Lưu tên".
-  3. Mở lại hộp, xoá hết tên, bấm "Lưu tên".
+  3. Xoá hết tên, bấm "Lưu tên".
   4. Gọi `PATCH /api/v1/classes/{id lớp đã lưu trữ}` với `{ "name": "Tên mới" }`.
 - Kết quả mong đợi:
-  - Bước 2: `PATCH` trả `200`; toast "Đã đổi tên lớp"; tiêu đề trang và thanh bên hiện tên mới; mã tham gia, roster và hoạt động giữ nguyên.
-  - Bước 3: dưới ô hiện "Nhập tên lớp, ví dụ CSC10004 · Nhóm 2.", không gọi máy chủ.
+  - Bước 2: `PATCH` trả `200`; toast "Đã đổi tên"; tiêu đề trang và thanh bên hiện tên mới; mã tham gia, roster và hoạt động giữ nguyên.
+  - Bước 3: dưới ô hiện "Nhập tên nhóm, ví dụ CSC10004 · Nhóm 2.", không gọi máy chủ.
   - Bước 4: `409 CLASS_ARCHIVED`, tên không đổi.
 - Ghi chú: code hiện chỉ sửa được tên (`UpdateClassDto` chỉ có `name`); BR-CLS-01 có sửa mô tả lớp nhưng lớp chưa có trường mô tả.
 
@@ -139,12 +139,12 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tự động: Đã có: `apps/api/src/modules/classes/classes.service.spec.ts` (rename, archive › "lưu trữ ghi archivedAt theo giờ máy chủ"; "lưu trữ lớp đã lưu trữ thì CLASS_ARCHIVED"; lookupByCode › "lớp lưu trữ trả CLASS_ARCHIVED"; enroll › "lớp lưu trữ thì CLASS_ARCHIVED (RB-21)")
 - Tiền điều kiện: Hà có lớp "CSC10004 · Nhóm 3" đang hoạt động, mã đã biết; `outside@hcmus.edu.vn` chưa ở lớp này.
 - Bước:
-  1. Trên chi tiết lớp bấm "Lưu trữ lớp", xác nhận ở hộp "Lưu trữ lớp?" (gọi `POST /api/v1/classes/{id}/archive`).
+  1. Ở trang nhóm, tab Cài đặt, bấm "Lưu trữ nhóm", xác nhận ở hộp "Lưu trữ nhóm?" (gọi `POST /api/v1/classes/{id}/archive`).
   2. Gọi lại `POST /api/v1/classes/{id}/archive`.
   3. Gọi `GET /api/v1/class-enrollments/{mã}` không kèm token.
   4. Đăng nhập `outside@hcmus.edu.vn`, `POST /api/v1/class-enrollments` với mã đó; trên web nhập mã ở `/learn/join-class`.
 - Kết quả mong đợi:
-  - Bước 1: `200`, `archived: true`; toast "Đã lưu trữ lớp"; chỗ mã hiện "Lớp đã lưu trữ nên không còn mã tham gia...".
+  - Bước 1: `200`, `archived: true`; toast "Đã lưu trữ nhóm"; chỗ mã hiện "Nhóm đã lưu trữ nên không còn mã tham gia...".
   - Bước 2: `409 CLASS_ARCHIVED`, mốc lưu trữ không đổi.
   - Bước 3: `409 CLASS_ARCHIVED`.
   - Bước 4: `409 CLASS_ARCHIVED`; web hiện "Lớp này đã lưu trữ và không nhận thành viên mới. Hỏi giáo viên."; roster không thêm ai.
@@ -177,17 +177,17 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Ưu tiên: P2
 - Loại: Chức năng
 - Mức: Unit
-- Tự động: Đã có: `apps/api/src/modules/classes/classes.service.spec.ts` (unarchive › "mở lại lớp đã lưu trữ: xoá archivedAt, ghi nhật ký class.unarchive"; "lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED, không ghi gì"; "giáo viên khác mở lại thì NOT_OWNER (RB-19)"; "chỗ chứa của lớp bị khoá thì ORG_SUSPENDED (RB-116)"); `apps/web/src/screens/teacher/ClassDetail.manage.test.tsx` ("lớp đã lưu trữ có nút Mở lại lớp; bấm thì lớp hoạt động lại và có lại nút Lưu trữ"; "lớp đang hoạt động không có nút Mở lại lớp")
+- Tự động: Đã có: `apps/api/src/modules/classes/classes.service.spec.ts` (unarchive › "mở lại lớp đã lưu trữ: xoá archivedAt, ghi nhật ký class.unarchive"; "lớp chưa lưu trữ thì CLASS_NOT_ARCHIVED, không ghi gì"; "giáo viên khác mở lại thì NOT_OWNER (RB-19)"; "chỗ chứa của lớp bị khoá thì ORG_SUSPENDED (RB-116)"); `apps/web/src/screens/groups/Group.test.tsx` ("lưu trữ rồi mở lại: nhóm lưu trữ không giao bài, không có Cài đặt")
 - Tiền điều kiện: Hà có lớp đã lưu trữ và lớp đang hoạt động; Huy là giảng viên cùng tổ chức.
 - Bước:
-  1. Hà mở chi tiết lớp đã lưu trữ, bấm "Mở lại lớp".
+  1. Hà mở nhóm đã lưu trữ, bấm "Mở lại nhóm".
   2. Hà `POST /api/v1/classes/{id lớp đang hoạt động}/unarchive`.
   3. Huy `POST /api/v1/classes/{id lớp đã lưu trữ của Hà}/unarchive`.
 - Kết quả mong đợi:
-  - Bước 1: `200`, toast "Đã mở lại lớp. Lớp nhận thành viên và hoạt động mới như trước."; nút "Lưu trữ lớp" hiện lại; nhật ký có `class.unarchive`.
+  - Bước 1: `200`, toast "Đã mở lại nhóm. Nhóm nhận thành viên và hoạt động mới như trước."; tab Cài đặt có lại nút "Lưu trữ nhóm"; nhật ký có `class.unarchive`.
   - Bước 2: `409 CLASS_NOT_ARCHIVED`, không ghi nhật ký.
   - Bước 3: `403 NOT_OWNER`, lớp vẫn lưu trữ.
-  - Lớp đang hoạt động không có nút "Mở lại lớp".
+  - Lớp đang hoạt động không có nút "Mở lại nhóm".
 
 ## TC-CLS-008: Đổi mã lớp, mã cũ bị chặn
 
@@ -254,7 +254,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tự động: Ứng viên: Web e2e (quét bằng camera điện thoại thật kiểm tay một lần trước phát hành)
 - Tiền điều kiện: Hà có lớp mã `K7M2QX` với roster 30 người; `outside@hcmus.edu.vn` chưa đăng nhập trên trình duyệt thứ hai.
 - Bước:
-  1. Hà mở chi tiết lớp, bấm "Chiếu mã QR".
+  1. Hà mở trang nhóm, tab Thành viên, bấm "Chiếu mã QR".
   2. Bấm "Sao chép link", dán link vào trình duyệt thứ hai.
   3. Đăng nhập `outside@hcmus.edu.vn` khi được hỏi.
   4. Bấm "Vào lớp".
@@ -344,12 +344,12 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   2. Huy gọi `GET /classes/{id}`, `PATCH /classes/{id}`, `POST /classes/{id}/archive`, `POST /classes/{id}/rotate-code`, `GET /classes/{id}/members`, `DELETE /classes/{id}/members/{id Minh}`.
   3. Minh gọi `GET /classes/{id}` và `GET /classes/{id}/members`.
   4. Huy `GET /classes`.
-  5. Huy mở `/teacher/classes/{id lớp Hà}` trên web.
+  5. Huy mở `/groups/{id lớp Hà}` trên web.
 - Kết quả mong đợi:
   - Bước 1: `200`.
   - Bước 2, 3: mọi lời gọi bị từ chối (`403 NOT_OWNER` hoặc `404`); dữ liệu không đổi.
   - Bước 4: danh sách có lớp của Huy, không có lớp của Hà.
-  - Bước 5: trang "Đây không phải lớp của bạn".
+  - Bước 5: trang báo "Bạn chưa ở trong nhóm này", giống hệt khi id không tồn tại; không hiện tên nhóm.
 
 ## TC-CLS-017: Thêm một sinh viên chưa có tài khoản
 
@@ -636,7 +636,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Ưu tiên: P1
 - Loại: Dữ liệu
 - Mức: Unit
-- Tự động: Đã có: `apps/api/src/modules/gradebook/gradebook.service.spec.ts` ("giữ dòng sinh viên đã rời lớp có điểm, nhãn left, xếp cuối; bỏ người rời lớp không có điểm (RB-60, G9)"; "xuất Excel ghi \"Đã rời lớp\" ở cột trạng thái"); `apps/web/src/screens/teacher/ClassDetail.test.tsx` ("loại người học cuối cùng thì Bảng điểm quay về \"Lớp chưa có sinh viên\"")
+- Tự động: Đã có: `apps/api/src/modules/gradebook/gradebook.service.spec.ts` ("giữ dòng sinh viên đã rời lớp có điểm, nhãn left, xếp cuối; bỏ người rời lớp không có điểm (RB-60, G9)"; "xuất Excel ghi \"Đã rời lớp\" ở cột trạng thái"); `apps/web/src/screens/groups/Group.test.tsx` ("loại một người qua menu của dòng")
 - Tiền điều kiện: bài về nhà 5 câu của lớp Huy đã đóng; Minh có điểm, `learner05@hcmus.edu.vn` (Phạm Gia Hân) không làm bài.
 - Bước:
   1. Huy loại Minh và Phạm Gia Hân khỏi lớp "CSC10001 · Nhóm 1".
@@ -854,12 +854,12 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Bước:
   1. Minh `GET /classes/{id lớp Huy}/gradebook` và `GET /classes/{id lớp Huy}/gradebook.xlsx`.
   2. Minh `GET /me/grades`; tìm email, tên, MSSV của Trang trong response.
-  3. Minh mở `/teacher/classes/{id lớp Huy}` trên web.
+  3. Minh mở `/groups/{id lớp Huy}` trên web.
   4. `outside@hcmus.edu.vn` (không ở lớp nào) `GET /me/grades`.
 - Kết quả mong đợi:
   - Bước 1: `403 NOT_OWNER`, không trả tệp.
   - Bước 2: chỉ có ô của Minh; không có thông tin của Trang.
-  - Bước 3: trang không có quyền ("Trang này dành cho Giảng viên").
+  - Bước 3: chỉ có tab Bài và điểm với bài, điểm của Minh; không có Thành viên, Bảng điểm hay điểm của Trang.
   - Bước 4: `200 { "classes": [] }`; web hiện "Chưa có lớp đang học".
 
 ## TC-CLS-045: Chọn người không lặp, chia nhóm đều
@@ -891,10 +891,10 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tự động: Ứng viên: Web e2e
 - Tiền điều kiện: lớp "CSC10004 · Nhóm 2" có 30 người, Chi vừa bị loại; Huy cùng tổ chức.
 - Bước:
-  1. Hà mở `/teacher/classes/{id}/tools`, theo dõi tab Network.
+  1. Hà mở `/groups/{id}/tools`, theo dõi tab Network.
   2. Bấm phím cách ba lần ở tab "Chọn người trả lời".
   3. Chia 3 nhóm, đặt "Tên nhóm 1" là "Nhóm Cây AVL".
-  4. Huy mở `/teacher/classes/{id lớp Hà}/tools`.
+  4. Huy mở `/groups/{id lớp Hà}/tools`.
   5. Hà mở công cụ của một lớp chưa có sinh viên.
 - Kết quả mong đợi:
   - Bước 1: phụ đề "CSC10004 · Nhóm 2 · 29 sinh viên · chạy trên máy này, không lưu lên máy chủ"; Chi không có trong danh sách.
@@ -929,7 +929,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tiền điều kiện: lớp "CSC10004 · Nhóm 2" có roster 30 người và bảng điểm có 3 cột; Minh có điểm.
 - Bước:
   1. Đặt bề ngang 360px, Minh mở `/learn/join-class`, `/groups`, `/learn/grades`.
-  2. Đặt bề ngang 1024px, Hà mở chi tiết lớp, chỉ dùng phím Tab, Enter, Esc để: đổi tên, mở hộp mã QR, đóng hộp, mở hộp "Nhập sinh viên".
+  2. Đặt bề ngang 1024px, Hà mở trang nhóm, chỉ dùng phím mũi tên, Tab, Enter, Esc để: đổi tên ở Cài đặt, mở hộp mã QR ở Thành viên, đóng hộp, mở hộp "Nhập danh sách".
   3. Bật trình đọc màn hình (VoiceOver), đọc bảng điểm.
 - Kết quả mong đợi:
   - Bước 1: không tràn ngang trang; bảng điểm cuộn ngang trong vùng riêng; nút "Vào lớp" có nhãn.

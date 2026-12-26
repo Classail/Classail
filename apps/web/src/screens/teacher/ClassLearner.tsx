@@ -139,11 +139,7 @@ export default function ClassLearner() {
         active={NAV}
         title={t('learner.title')}
         actions={
-          <Button
-            variant="secondary"
-            icon={ArrowLeft}
-            to={P.classDetail(classId)}
-          >
+          <Button variant="secondary" icon={ArrowLeft} to={P.group(classId)}>
             {t('learner.back')}
           </Button>
         }
@@ -161,7 +157,7 @@ export default function ClassLearner() {
       date: dmy(ts(member.joinedAt)),
     }),
     actions: (
-      <Button variant="secondary" icon={ArrowLeft} to={P.classDetail(cls.id)}>
+      <Button variant="secondary" icon={ArrowLeft} to={P.group(cls.id)}>
         {t('learner.back')}
       </Button>
     ),
@@ -176,9 +172,7 @@ export default function ClassLearner() {
             icon={ClipboardList}
             title={t('learner.emptyTitle')}
             text={t('learner.emptyText')}
-            action={
-              <Button to={P.classDetail(cls.id)}>{t('learner.assign')}</Button>
-            }
+            action={<Button to={P.group(cls.id)}>{t('learner.assign')}</Button>}
           />
         </Card>
       </TeacherShell>

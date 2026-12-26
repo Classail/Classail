@@ -1,0 +1,235 @@
+'use client';
+
+import { useState } from 'react';
+import type {
+  ActivityType,
+  ActivityView,
+  ClassDetail,
+  Paginated,
+} from '@classail/contracts';
+import { ClipboardList } from 'lucide-react';
+import {
+  Button,
+  Chip,
+  EmptyState,
+  IllNoAssignments,
+  SkelTable,
+  StatusBadge,
+  type BadgeKind,
+} from '@classail/ui';
+import { api } from '@classail/web-core/api';
+import { Link } from '@classail/web-core/router';
+import { useApiQuery } from '@classail/web-core/query';
+import { useT } from '@classail/web-core/i18n';
+import { FEATURES } from '../../lib/features';
+import { useIsMobile } from '../../lib/useIsMobile';
+import { eClass } from '../../lib/i18n/messages/e-class';
+import { eGroups } from '../../lib/i18n/messages/e-groups';
+import { P } from '../../routes';
+import { Gate } from '../teacher/Gate';
+import { classQueryKey, ts } from '../teacher/classApi';
+import { dayShort, hhmm } from '../teacher/format';
+
+const PAGE_SIZE = 20;
+const FILTERS = ['ALL', 'LIVE', 'ASSIGNMENT'] as const;
+type Filter = 'ALL' | ActivityType;
+
+const BADGE: Record<ActivityView['status'], BadgeKind> = {
+  WAITING: 'live-waiting',
+  RUNNING: 'live-running',
+  ENDED: 'live-ended',
+  OPEN: 'assign-open',
+  CLOSED: 'assign-closed',
+};
+
+/** Tab Bài tập của Chủ nhóm (NH-11): bài giao và live của nhóm trong một bảng, lọc theo hình thức, mới nhất trước. */
+export function GroupWork({
+  cls,
+  onAssign,
+}: {
+  cls: ClassDetail;
+  onAssign: () => void;
+}) {
+  const t = useT(eGroups);
+  const tk = useT(eClass);
+  const phone = useIsMobile(768);
+  const [filter, setFilter] = useState<Filter>('ALL');
+  const [page, setPage] = useState(1);
+  const q = useApiQuery(
+    [...classQueryKey(cls.id), 'activities', filter, page],
+    () =>
+      api<Paginated<ActivityView>>('/activities', {
+        query: {
+          classId: cls.id,
+          ...(filter === 'ALL' ? {} : { type: filter }),
+          page,
+          pageSize: PAGE_SIZE,
+        },
+      }),
+  );
+  const rows = q.data?.data ?? [];
+  const pages = Math.max(1, Math.ceil((q.data?.meta.total ?? 0) / PAGE_SIZE));
+  const heads = [
+    t('work.col.title'),
+    t('work.col.type'),
+    t('work.col.status'),
+    t('work.col.done'),
+    '',
+  ];
+
+  const typeOf = (a: ActivityView) =>
+    a.type === 'LIVE'
+      ? t('work.liveAt', {
+          date: dayShort(ts(a.createdAt)),
+          time: hhmm(ts(a.createdAt)),
+        })
+      : t('work.type.ASSIGNMENT');
+  const doneOf = (a: ActivityView) =>
+    a.recipientCount === null
+      ? t('work.joined', { count: a.participantCount })
+      : phone
+        ? t('home.submitted', {
+            done: a.participantCount,
+            total: a.recipientCount,
+          })
+        : `${a.participantCount}/${a.recipientCount}`;
+  const target = (a: ActivityView) => {
+    if (a.status === 'CLOSED' || a.status === 'ENDED')
+      return { to: P.report(a.id), label: t('work.report'), over: true };
+    return a.type === 'LIVE'
+      ? { to: P.host(a.id), label: t('work.enterRoom'), over: false }
+      : { to: P.assignment(a.id), label: t('home.track'), over: false };
+  };
+
+  return (
+    <>
+      <div className="page-section-head" style={{ alignItems: 'center' }}>
+        <div className="gtools" role="group" aria-label={t('work.filter')}>
+          {FILTERS.map((x) => (
+            <Chip
+              key={x}
+              active={filter === x}
+              onClick={() => {
+                setFilter(x);
+                setPage(1);
+              }}
+            >
+              {t(x === 'ALL' ? 'work.all' : `work.type.${x}`)}
+            </Chip>
+          ))}
+        </div>
+        {(FEATURES.paperExams || FEATURES.tournaments) && !cls.archived && (
+          <div className="gtools">
+            {FEATURES.paperExams && (
+              <>
+                <Button size="sm" variant="ghost" to={P.paperExams(cls.id)}>
+                  {tk('detail.paperExams')}
+                </Button>
+                <Button size="sm" variant="ghost" to={P.essayExams(cls.id)}>
+                  {tk('detail.essayExams')}
+                </Button>
+              </>
+            )}
+            {FEATURES.tournaments && (
+              <Button size="sm" variant="ghost" to={P.tournaments(cls.id)}>
+                {tk('detail.tournaments')}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      <Gate
+        state={q.state}
+        retry={q.retry}
+        apiError={q.error}
+        error={{ title: t('work.loadFailed') }}
+        loading={<SkelTable heads={heads} rows={4} />}
+      >
+        {rows.length === 0 ? (
+          filter === 'ALL' ? (
+            <EmptyState
+              illustration={<IllNoAssignments size={140} />}
+              icon={ClipboardList}
+              title={t('work.emptyTitle')}
+              text={t(cls.archived ? 'work.emptyArchived' : 'work.empty')}
+              action={
+                cls.archived ? undefined : (
+                  <Button variant="secondary" onClick={onAssign}>
+                    {t('page.assign')}
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <p className="muted">{t('work.noneOfType')}</p>
+          )
+        ) : (
+          <table className="table table-stack table-bare">
+            <thead>
+              <tr>
+                {heads.map((h, i) => (
+                  <th key={i} scope="col">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((a) => {
+                const go = target(a);
+                return (
+                  <tr key={a.id}>
+                    <td>
+                      <Link to={go.to} className="md">
+                        {a.title}
+                      </Link>
+                    </td>
+                    <td className="muted">{typeOf(a)}</td>
+                    <td>
+                      <StatusBadge kind={BADGE[a.status]} />
+                    </td>
+                    <td className="num">{doneOf(a)}</td>
+                    <td>
+                      <div style={{ display: 'flex', justifyContent: 'end' }}>
+                        <Button
+                          size="sm"
+                          variant={go.over ? 'ghost' : 'secondary'}
+                          to={go.to}
+                        >
+                          {go.label}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        {pages > 1 && (
+          <div className="page-section-head">
+            <span className="sm muted">{t('work.page', { page, pages })}</span>
+            <div className="gtools">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                {t('work.prev')}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={page >= pages}
+                onClick={() => setPage(page + 1)}
+              >
+                {t('work.next')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Gate>
+    </>
+  );
+}

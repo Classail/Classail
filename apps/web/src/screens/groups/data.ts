@@ -1,5 +1,6 @@
 import type {
   AssignmentSummary,
+  ClassDetail,
   ClassSummary,
   MyAssignmentView,
   MyClassView,
@@ -13,6 +14,7 @@ import {
   inClass,
   phaseOf,
 } from '../learner/data';
+import { getClass, isClassForbidden } from '../teacher/classApi';
 
 /**
  * Dữ liệu trang Nhóm và Trang chủ (NH-01, NH-07), ghép từ các API lớp và bài giao đang có. Trong API nhóm vẫn là lớp
@@ -65,7 +67,7 @@ export function toGroups(
         members: c.memberCount,
         archived: c.archived,
         open: openAssignments.filter((a) => a.classId === c.id).length,
-        to: P.classDetail(c.id),
+        to: P.group(c.id),
       })),
     joined: [...myClasses].sort(active).map((c) => ({
       id: c.id,
@@ -74,7 +76,7 @@ export function toGroups(
       members: c.memberCount,
       archived: c.archived,
       open: myAssignments.filter((r) => inClass(r, c) && isTodo(r)).length,
-      to: P.joinedGroup(c.id),
+      to: P.group(c.id),
     })),
     usedByPlan: classes.filter((c) => !c.archived && !c.orgName).length,
     openAssignments,
@@ -92,4 +94,18 @@ export async function loadGroups(): Promise<GroupsData> {
     fetchMyAssignments(),
   ]);
   return toGroups(classes.data, open.data, myClasses, myAssignments);
+}
+
+/** Một nhóm theo vai trò của người xem; null là không ở trong nhóm hoặc nhóm không tồn tại (RB-19: báo như nhau). */
+export type GroupData =
+  { role: 'owner'; cls: ClassDetail } | { role: 'member'; group: MyClassView };
+
+export async function loadGroup(id: string): Promise<GroupData | null> {
+  try {
+    return { role: 'owner', cls: await getClass(id) };
+  } catch (e) {
+    if (!isClassForbidden(e)) throw e;
+  }
+  const group = (await fetchMyClasses()).find((c) => c.id === id);
+  return group ? { role: 'member', group } : null;
 }

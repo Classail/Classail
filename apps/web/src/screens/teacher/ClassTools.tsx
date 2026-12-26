@@ -75,7 +75,7 @@ export default function ClassTools() {
           : t('sub')
       }
       actions={
-        <Button variant="secondary" to={P.classDetail(classId)}>
+        <Button variant="secondary" to={P.group(classId)}>
           {t('backToClass')}
         </Button>
       }

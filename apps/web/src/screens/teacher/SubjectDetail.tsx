@@ -873,7 +873,7 @@ function ClassRow({
     >
       <Users size={18} color="var(--primary)" />
       <a
-        href={P.classDetail(item.id)}
+        href={P.group(item.id)}
         style={{
           flex: '1 1 140px',
           minWidth: 0,

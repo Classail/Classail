@@ -110,7 +110,7 @@ export function ClassNavGroup({ collapsed }: { collapsed: boolean }) {
   const t = useT(aShell);
   const { pathname } = useLocation();
   const classes = useTeacherClasses(true);
-  const current = /^\/teacher\/classes\/([^/]+)/.exec(pathname ?? '')?.[1];
+  const current = /^\/groups\/([^/]+)/.exec(pathname ?? '')?.[1];
 
   return (
     <>
@@ -122,7 +122,7 @@ export function ClassNavGroup({ collapsed }: { collapsed: boolean }) {
         return (
           <Link
             key={c.id}
-            to={P.classDetail(c.id)}
+            to={P.group(c.id)}
             className={`navitem navitem-class ${on ? 'navitem-active' : ''}`}
             aria-current={on ? 'page' : undefined}
             title={collapsed ? c.name : undefined}

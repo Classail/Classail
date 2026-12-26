@@ -44,6 +44,38 @@ describe('Tabs (React Aria)', () => {
     expect(panel).toHaveTextContent('Nội dung teacher');
   });
 
+  it('variant="line": hình .gtabs, nhãn nhận cả phần kèm theo', () => {
+    render(
+      <Tabs
+        variant="line"
+        label="Các mục của nhóm"
+        value="work"
+        onChange={() => undefined}
+        tabs={[
+          { id: 'work', label: 'Bài tập' },
+          {
+            id: 'grades',
+            label: (
+              <>
+                Bảng điểm <span>Pro</span>
+              </>
+            ),
+          },
+        ]}
+      >
+        <p>Nội dung</p>
+      </Tabs>,
+    );
+    expect(screen.getByRole('tablist')).toHaveClass('gtabs');
+    expect(screen.getByRole('tab', { name: 'Bài tập' })).toHaveClass(
+      'gtab',
+      'gtab-on',
+    );
+    expect(screen.getByRole('tab', { name: 'Bảng điểm Pro' })).not.toHaveClass(
+      'gtab-on',
+    );
+  });
+
   it('mũi tên trái, phải chuyển và chọn tab, Home, End về đầu, cuối; Tab đi vào nội dung', async () => {
     const user = userEvent.setup();
     render(<HelpTabs />);

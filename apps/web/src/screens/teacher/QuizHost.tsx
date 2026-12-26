@@ -69,8 +69,15 @@ export default function QuizHost() {
   );
   const [showAssignErrors, setShowAssignErrors] = useState(false);
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
-  const [classes, setClasses] = useState<ClassSummary[]>([]);
-  const [audience, setAudience] = useState('open');
+  const [loadedClasses, setClasses] = useState<ClassSummary[] | null>(null);
+  const classes = loadedClasses ?? [];
+  // Mở từ trang nhóm (`?class=`): chọn sẵn nhóm đó khi gói cho live lớp, không thì mở bằng PIN.
+  const wantedClass = sp.get('class');
+  const [pickedAudience, setAudience] = useState<string | null>(null);
+  const audience =
+    pickedAudience ??
+    classes.find((c) => c.id === wantedClass && allows('CLASS_LIVE', c))?.id ??
+    'open';
   const [formDraft, setFormDraft] = useState<LiveForm | null>(null);
   const [advance, setAdvance] = useState<'TEACHER' | 'AUTO'>('TEACHER');
   const [duration, setDuration] = useState('30');
@@ -79,6 +86,13 @@ export default function QuizHost() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [classError, setClassError] = useState('');
+  /** Đang chờ danh sách lớp để biết có chọn sẵn được nhóm hay không: chưa cho mở, tránh mở nhầm phòng công khai. */
+  const audiencePending =
+    !!wantedClass &&
+    canTeach &&
+    pickedAudience === null &&
+    loadedClasses === null &&
+    !classError;
   const creatingRef = useRef(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const t = useT(dQuizHost);
@@ -535,7 +549,7 @@ export default function QuizHost() {
                       {tc('action.cancel')}
                     </Button>
                     <Button
-                      disabled={!validDuration || creating}
+                      disabled={!validDuration || creating || audiencePending}
                       onClick={() => void create()}
                     >
                       {creating ? t('creating') : t('create')}

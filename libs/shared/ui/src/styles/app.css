@@ -700,10 +700,190 @@
     color: var(--ink);
     text-decoration: none;
   }
-  .group-head {
+  /* Trang nhóm (NH-09 đến NH-13): đầu trang, dải tab chữ, hai cột. */
+  .ghead {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 16px 20px;
+    min-width: 0;
+  }
+  .ghead-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+  .gmeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-muted);
+  }
+  .gmeta > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .gtabs {
+    display: flex;
+    gap: 28px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .gtab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .gtab:hover {
+    color: var(--ink);
+  }
+  .gtab:focus-visible {
+    outline-offset: -2px;
+  }
+  .gtab-on {
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 -3px 0 var(--side-active-bar);
+  }
+  .gcols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 312px;
+    gap: 32px 56px;
+    align-items: start;
+  }
+  .gcols > * {
+    min-width: 0;
+  }
+  .gside,
+  .gform {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .gform {
+    max-width: 640px;
+    align-items: flex-start;
+  }
+  .gform > .field {
+    width: 100%;
+  }
+  .gsettings {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+  .join-code {
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .gtools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .member-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .class-rows > li > .member-cell:first-child {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .member-cell .row-text {
+    gap: 0;
+  }
+  .crumbs + .ghead {
+    margin-top: 12px;
+  }
+  /* Dòng chọn trong hộp thoại: tên dài thì xuống dòng, phần phụ bên phải giữ nguyên. */
+  .btn.pick-row {
+    justify-content: space-between;
+    height: auto;
+    min-height: 44px;
+    padding-block: 10px;
+    text-align: left;
+    white-space: normal;
+  }
+  .pick-row > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pick-row > span:last-child {
+    flex: none;
+    white-space: nowrap;
+  }
+  .my-average {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    color: var(--text-muted);
+  }
+  .my-average strong {
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  @media (max-width: 900px) {
+    .gcols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .gcols > .gside {
+      order: -1;
+    }
+  }
+  @media (max-width: 767.98px) {
+    .ghead {
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .ghead h1 {
+      font-size: 22px;
+      line-height: 28px;
+    }
+    .gtabs {
+      gap: 22px;
+      margin: 0 -16px;
+      padding: 0 16px;
+    }
+    /* Bảng không nằm trong khung thẻ: dòng thẳng lề trang. */
+    .table.table-bare tbody tr {
+      padding: 14px 0;
+    }
+    /* Hai nút của chủ nhóm chia đôi chiều ngang, Giao bài đứng trước. */
+    .page-head > .page-actions:has(.group-actions) {
+      flex-direction: row;
+    }
+    .group-actions {
+      display: flex;
+      flex: 1;
+      flex-direction: row-reverse;
+      gap: 12px;
+    }
+    .group-actions > .btn {
+      flex: 1;
+    }
   }
   .group-card-top {
     display: flex;

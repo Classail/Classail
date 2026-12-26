@@ -53,7 +53,7 @@ const TABS: TabItem[] = [
  */
 function activeTab(path: string): TabId | null {
   if (path === P.enter || path === P.myAssignments) return 'home';
-  const top = /^\/([a-z]+)(?:\/([a-z]+))?/.exec(path);
+  const top = /^\/([a-z]+)/.exec(path);
   switch (top?.[1]) {
     case 'explore':
     case 'practice':
@@ -61,9 +61,6 @@ function activeTab(path: string): TabId | null {
       return 'community';
     case 'groups':
       return 'groups';
-    case 'learn':
-    case 'teacher':
-      return top[2] === 'classes' ? 'groups' : null;
     case 'quizzes':
       return 'quiz';
     case 'activities':

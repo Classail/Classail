@@ -569,15 +569,15 @@ phân biệt với `denominator > 0` nhưng tỷ lệ đúng 0%. Người chưa 
 `gradedQuestionCount` là số câu được chấm; `POLL` và `OPEN_ENDED` không nằm trong mẫu số điểm (RB-17a).
 Mỗi `questions[]` có `type`; câu khảo sát có `answerDistribution`, còn câu trả lời mở có `openEndedAnswers`.
 
-| Phương thức | Đường dẫn                                | Quyền                                          | Việc                                                       | Màn, quy tắc             |
-| ----------- | ---------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- | ------------------------ |
-| GET         | `/activities`                            | Đăng nhập                                      | Danh sách hoạt động của tôi: live và bài giao (lọc `type`) | T-10                     |
-| GET         | `/live-sessions/{sessionId}/leaderboard` | Chủ phiên: toàn bộ; Khách: top 10 và hạng mình | Bảng xếp hạng cuối phiên, đồng hạng 1, 1, 3                | T-07, G-05; RB-28, RB-29 |
-| GET         | `/live-sessions/{sessionId}/report`      | Chủ phiên                                      | Báo cáo phiên live: từng người, từng câu                   | T-09; RB-17, RB-18       |
-| GET         | `/assignments/{assignmentId}/report`     | Chủ sở hữu                                     | Báo cáo bài giao: lượt chốt, tỷ lệ đúng từng câu           | T-09; RB-30              |
-| GET         | `/live-sessions/{sessionId}/report.csv`  | Chủ phiên                                      | Xuất CSV                                                   | T-09                     |
-| GET         | `/assignments/{assignmentId}/report.csv` | Chủ sở hữu                                     | Xuất CSV                                                   | T-09                     |
-| GET         | `/me/history`                            | Đăng nhập                                      | Lịch sử làm bài và live của tôi                            | S-09                     |
+| Phương thức | Đường dẫn                                | Quyền                                          | Việc                                                                  | Màn, quy tắc             |
+| ----------- | ---------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------- | ------------------------ |
+| GET         | `/activities`                            | Đăng nhập                                      | Danh sách hoạt động của tôi: live và bài giao (lọc `type`, `classId`) | T-10                     |
+| GET         | `/live-sessions/{sessionId}/leaderboard` | Chủ phiên: toàn bộ; Khách: top 10 và hạng mình | Bảng xếp hạng cuối phiên, đồng hạng 1, 1, 3                           | T-07, G-05; RB-28, RB-29 |
+| GET         | `/live-sessions/{sessionId}/report`      | Chủ phiên                                      | Báo cáo phiên live: từng người, từng câu                              | T-09; RB-17, RB-18       |
+| GET         | `/assignments/{assignmentId}/report`     | Chủ sở hữu                                     | Báo cáo bài giao: lượt chốt, tỷ lệ đúng từng câu                      | T-09; RB-30              |
+| GET         | `/live-sessions/{sessionId}/report.csv`  | Chủ phiên                                      | Xuất CSV                                                              | T-09                     |
+| GET         | `/assignments/{assignmentId}/report.csv` | Chủ sở hữu                                     | Xuất CSV                                                              | T-09                     |
+| GET         | `/me/history`                            | Đăng nhập                                      | Lịch sử làm bài và live của tôi                                       | S-09                     |
 
 Leaderboard chỉ ẩn `rows[].avatar` ở response của chủ phiên khi bật `hideAvatars` (RB-42).
 Người chơi hợp lệ dùng `X-Participant-Token` hoặc Bearer vẫn nhận nhân vật đã chọn trong `rows` và `me`,

@@ -85,14 +85,14 @@ export default function Classes() {
 
 Quy tắc cho store (zustand v5): **không** viết bộ chọn trả về mảng/đối tượng mới như `useStore((s) => s.x.filter(...))`; chọn `s.x` rồi lọc bằng `useMemo` ở component. Làm sai sẽ gặp lỗi "getSnapshot should be cached" và trang trắng.
 
-Màn hình mẫu dựng trước khi có §7, nên có thể còn chỗ chưa đạt (ví dụ T-12 ghi nhãn "Người học · 28" có dấu "·"). Chép bố cục từ mẫu, nhưng chữ và thành phần thì đối chiếu §7, không chép nguyên.
+Màn hình mẫu dựng trước khi có §7, nên có thể còn chỗ chưa đạt. Chép bố cục từ mẫu, nhưng chữ và thành phần thì đối chiếu §7, không chép nguyên.
 
 ## 4. Chọn khung, mẫu và thành phần
 
 | Loại màn hình                                | Khung                              | Màn hình mẫu                                 |
 | -------------------------------------------- | ---------------------------------- | -------------------------------------------- |
-| Trang của một trong năm tab, biểu mẫu ngắn   | `PageShell`                        | `groups/Groups.tsx`, `groups/GroupNew.tsx`   |
-| Chi tiết của giáo viên (khung cũ)            | `TeacherShell` (`active` đúng mục) | `teacher/ClassDetail.tsx`                    |
+| Trang của một trong năm tab, biểu mẫu ngắn   | `PageShell`                        | `groups/Groups.tsx`, `groups/Group.tsx`      |
+| Chi tiết của giáo viên (khung cũ)            | `TeacherShell` (`active` đúng mục) | `teacher/SubjectDetail.tsx`                  |
 | Form dài, soạn thảo                          | `TeacherShell`                     | `teacher/QuizEditor.tsx`                     |
 | Quản trị tổ chức                             | `TeacherShell role="admin"`        | `admin/Members.tsx`                          |
 | Màn học bên trong (mobile 360, có thanh bên) | `LearnerShell`                     | `learner/History.tsx`, `learner/Attempt.tsx` |
@@ -108,7 +108,7 @@ Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời h
 
 ## 6. Đăng ký màn hình
 
-1. Thêm đường dẫn vào `apps/web/src/routes.ts` (hàm khi có tham số, kèm chú thích mã màn hình). URL và tham số truy vấn viết tiếng Anh, chữ thường, nối bằng gạch ngang, ví dụ `/teacher/classes/[classId]`, `/learn/join-class?code=`.
+1. Thêm đường dẫn vào `apps/web/src/routes.ts` (hàm khi có tham số, kèm chú thích mã màn hình). URL và tham số truy vấn viết tiếng Anh, chữ thường, nối bằng gạch ngang, ví dụ `/groups/[classId]`, `/learn/join-class?code=`.
 2. Tạo tệp trong `apps/web/src/screens/<nhóm>/` (common, groups, teacher, live, learner, admin), dòng đầu là `'use client';`.
 3. Gắn route: tạo `apps/web/src/app/(public)/<đường-dẫn>/page.tsx` cho trang công khai hoặc `apps/web/src/app/(app)/<đường-dẫn>/page.tsx` cho trang cần đăng nhập (nhóm `(app)` đã bọc `RequireAuth`). Màn của một giao diện đặt dưới thư mục giao diện đó để được `RequireMode` chặn đúng: `teacher/` (Giáo viên), `learn/` (Người học), `org/members`, `org/invite` (Quản trị; tài khoản Quản trị không mở được màn Giáo viên hay Người học). Màn quản trị nền tảng không đặt ở web mà ở `apps/admin/src/app/(admin)/platform/` (`apps/admin/README.md`); tham số động đặt tên đúng như màn hình đọc, ví dụ `[classId]`. `page.tsx` chỉ import và render màn hình, ví dụ `import Groups from '@/screens/groups/Groups'; export default function Page() { return <Groups />; }`.
 4. Dữ liệu thiếu thì thêm vào `mock/types.ts`, `mock/seed.ts`, `mock/store.ts` (hành động nhỏ, có tên động từ). Quy tắc nghiệp vụ nằm trong hành động của store, không rải trong giao diện: khi có API NestJS, thân hành động đó được thay bằng lời gọi `fetch`.

@@ -36,6 +36,8 @@ export type ActivityRecord =
 export interface ActivityListFilter {
   ownerId: string;
   type?: ActivityType;
+  /** Chỉ hoạt động của lớp này; ownerId vẫn áp dụng nên lớp của người khác ra danh sách rỗng (RB-19). */
+  classId?: string;
   /** Tìm theo tên bản chụp: LiveSession.title hoặc Assignment.title (RB-04). */
   q?: string;
   skip: number;

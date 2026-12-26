@@ -139,10 +139,10 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
   1. Huy mở `/quizzes/{quizId của Hà}`.
   2. Huy mở `/host/{sessionId của Hà}`.
   3. Huy mở `/activities/{id phiên live của Hà}/report` và `/teacher/assignments/{assignmentId của Hà}`.
-  4. Huy mở `/teacher/classes/{classId của Hà}`.
+  4. Huy mở `/groups/{classId của Hà}`.
   5. Minh đăng nhập, mở `/learn/assignments/{id bài giao lớp khác}`.
   6. Kiểm tra tab Network trong cả quá trình.
-- Kết quả mong đợi: Mỗi trang chuyển tới `/forbidden` với thông báo theo ngữ cảnh (lớp: "không phải lớp của bạn"), không nháy dữ liệu của Hà trước khi chuyển. Không có response 200 nào chứa tên câu hỏi, danh sách người học hay điểm của Hà.
+- Kết quả mong đợi: Trang nhóm báo "Bạn chưa ở trong nhóm này" tại chỗ; các trang khác chuyển tới `/forbidden` với thông báo theo ngữ cảnh. Không nháy dữ liệu của Hà trước khi chuyển. Không có response 200 nào chứa tên câu hỏi, danh sách người học hay điểm của Hà.
 
 ## TC-NFR-007: Không đổi được thông báo, lời mời của người khác
 
@@ -649,7 +649,7 @@ Mô-đun này phủ các yêu cầu xuyên mô-đun của bản v1.0: phân quy�
 - Tiền điều kiện: Web chạy với dữ liệu seed.
 - Bước:
   1. Đặt khung nhìn 360×740, mở `/join`, `/room/{id}` (mỗi trạng thái), `/learn`, `/learn/assignments/{id}/attempt`, `/learn/grades`, `/practice/{quizId}`.
-  2. Đặt khung nhìn 1024×768, mở `/quizzes`, `/quizzes/{id}`, `/host/{id}`, `/teacher/classes/{id}`.
+  2. Đặt khung nhìn 1024×768, mở `/quizzes`, `/quizzes/{id}`, `/host/{id}`, `/groups/{id}`.
 - Kết quả mong đợi: Không có thanh cuộn ngang (`document.documentElement.scrollWidth` không vượt bề ngang khung nhìn). Nút chính không bị che, vùng bấm tối thiểu 44px ở 360px.
 
 ## TC-NFR-043: Không có chữ tiếng Việt viết cứng ở frontend
