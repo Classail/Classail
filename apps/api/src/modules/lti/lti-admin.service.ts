@@ -54,6 +54,8 @@ type Connection = Pick<
  * - LMS đội vận hành khai báo luôn Đã xác minh và cần ít nhất một tên miền email. LMS tự khai báo: gửi status VERIFIED kèm
  *   tên miền để xác minh, SELF_DECLARED để bỏ. Xác minh xoá các ghép người dùng cũ: ghép lúc chưa xác minh do người khai báo
  *   LMS dựng được, giữ lại thì họ vào được tài khoản của người khác khi LMS được tin.
+ * - Đổi Platform ID thì xoá ghép người dùng và liên kết hoạt động cũ; chỉ đổi Client ID hay địa chỉ khoá thì xoá ghép người
+ *   dùng (staleLinks). Người học được ghép lại ở lần mở kế tiếp.
  * - Tắt LMS tự khai báo là khoá: người khai báo không tự bật, sửa hay xoá được tới khi đội vận hành bật lại.
  *
  * LMS của tôi:
@@ -162,7 +164,7 @@ export class LtiAdminService {
       this.repo.updatePlatform(
         platformId,
         data,
-        verifying ? 'users' : undefined,
+        staleLinks(current, base) ?? (verifying ? 'users' : undefined),
       ),
     );
     this.audit(
@@ -403,6 +405,21 @@ function connectionOf(dto: LtiConnectionInput): Connection {
     tokenUrl: dto.tokenUrl.trim(),
     jwksUrl: dto.jwksUrl.trim(),
   };
+}
+
+/**
+ * Liên kết không còn tin được sau khi đội vận hành sửa kết nối. `sub` và `resource_link.id` chỉ có nghĩa trong một LMS
+ * nên đổi Platform ID là bỏ hết. Client ID và địa chỉ khoá quyết định ai ký được `sub`, mà nhiều trường có thể chung một
+ * Platform ID (Canvas Cloud), nên đổi một trong hai cũng bỏ ghép người dùng; hoạt động vẫn trỏ đúng bài nên giữ.
+ */
+function staleLinks(
+  current: Connection,
+  next: Connection,
+): 'users' | 'all' | undefined {
+  if (next.issuer !== current.issuer) return 'all';
+  return next.clientId !== current.clientId || next.jwksUrl !== current.jwksUrl
+    ? 'users'
+    : undefined;
 }
 
 /** Tên miền email của LMS Đã xác minh: chuẩn hoá, ít nhất một. */

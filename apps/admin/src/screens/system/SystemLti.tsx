@@ -733,6 +733,19 @@ function VerifyDialog({
   );
 }
 
+/** Liên kết cũ sẽ bị xoá khi lưu, như máy chủ xét (LtiAdminService); null khi không mất gì. */
+export function lostLinks(
+  p: LtiPlatformView,
+  draft: Pick<Draft, 'issuer' | 'clientId' | 'jwksUrl'>,
+): 'all' | 'users' | null {
+  if (draft.issuer.trim().replace(/\/+$/, '') !== p.issuer)
+    return p.linkedUsers || p.resourceLinks ? 'all' : null;
+  return p.linkedUsers &&
+    (draft.clientId.trim() !== p.clientId || draft.jwksUrl.trim() !== p.jwksUrl)
+    ? 'users'
+    : null;
+}
+
 function PlatformDialog({
   platform,
   onClose,
@@ -751,6 +764,7 @@ function PlatformDialog({
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const title = t(platform ? 'lti.form.editTitle' : 'lti.form.createTitle');
   const selfDeclared = platform?.status === 'SELF_DECLARED';
+  const unlink = platform && lostLinks(platform, draft);
 
   const save = async () => {
     const result = validateLtiDraft(draft, selfDeclared);
@@ -882,6 +896,14 @@ function PlatformDialog({
             spellCheck={false}
             onChange={(e) => set({ emailDomains: e.target.value })}
           />
+        )}
+        {unlink && (
+          <Notice tone="warning" title={t('lti.form.unlinkTitle')}>
+            {t(`lti.form.unlink.${unlink}`, {
+              users: platform.linkedUsers,
+              links: platform.resourceLinks,
+            })}
+          </Notice>
         )}
         <label
           style={{ display: 'flex', gap: 12, alignItems: 'center' }}

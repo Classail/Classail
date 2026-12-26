@@ -485,6 +485,43 @@ describe('LMS của tôi (F96, RB-136)', () => {
     await expect(service.removeMine(TEACHER, 'p1')).resolves.toBeUndefined();
   });
 
+  it('đội vận hành đổi sang LMS khác: không giữ liên kết của LMS cũ (SCRUM-404)', async () => {
+    const { service, repo } = makeService();
+    await service.create(ADMIN, DTO);
+    const forgets = async (patch: Partial<SaveLtiPlatformDto>) => {
+      await service.update(ADMIN, 'p1', { ...DTO, ...patch });
+      return repo.updatePlatform.mock.lastCall?.[2];
+    };
+    // Không đổi nơi cấp danh tính: giữ hết, kể cả khi Platform ID chỉ khác dấu / cuối.
+    await expect(
+      forgets({
+        name: 'Moodle khoa CNTT',
+        issuer: 'https://courses.fit.hcmus.edu.vn',
+        deploymentIds: ['7'],
+        emailDomains: ['fit.hcmus.edu.vn'],
+      }),
+    ).resolves.toBeUndefined();
+    await expect(forgets({ clientId: 'khac' })).resolves.toBe('users');
+    await expect(
+      forgets({ clientId: 'khac', jwksUrl: 'https://lms.hcmus.edu.vn/jwks' }),
+    ).resolves.toBe('users');
+    await expect(forgets({ issuer: 'https://lms.hcmus.edu.vn' })).resolves.toBe(
+      'all',
+    );
+  });
+
+  it('vừa xác minh vừa đổi Platform ID: xoá cả liên kết hoạt động (SCRUM-404)', async () => {
+    const { service, repo } = makeService();
+    await service.createMine(TEACHER, MY_DTO);
+    await service.update(ADMIN, 'p1', {
+      ...MY_DTO,
+      issuer: 'https://lms.hcmus.edu.vn',
+      status: 'VERIFIED',
+      emailDomains: ['hcmus.edu.vn'],
+    });
+    expect(repo.updatePlatform.mock.lastCall?.[2]).toBe('all');
+  });
+
   it('LMS đội vận hành khai báo không chuyển về Tự khai báo được', async () => {
     const { service } = makeService();
     const dto = { ...DTO, status: 'SELF_DECLARED' as const };

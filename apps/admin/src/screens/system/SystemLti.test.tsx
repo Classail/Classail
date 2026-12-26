@@ -8,7 +8,11 @@ import {
 } from '@testing-library/react';
 import type { LtiAdminState, LtiPlatformView } from '@classail/contracts';
 import { ApiError } from '@classail/web-core/api';
-import SystemLti, { validateLtiDraft, verifyWarnings } from './SystemLti';
+import SystemLti, {
+  lostLinks,
+  validateLtiDraft,
+  verifyWarnings,
+} from './SystemLti';
 
 // F95: màn tích hợp LMS ở trang quản trị (công tắc chung, danh sách LMS, thêm, bật tắt, xoá).
 
@@ -190,6 +194,35 @@ describe('SystemLti', () => {
         'Đã có LMS với Platform ID và Client ID này.',
       ),
     ).toBeTruthy();
+  });
+
+  it('sửa sang LMS khác: báo trước liên kết cũ sẽ bị xoá (SCRUM-404)', async () => {
+    ltiFn.mockResolvedValue(state());
+    render(<SystemLti />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sửa Moodle HCMUS' }),
+    );
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const issuer = 'https://courses.fit.hcmus.edu.vn';
+    expect(screen.queryByText('Lưu sẽ xoá liên kết cũ')).toBeNull();
+    type('Client ID', 'khac');
+    expect(screen.getByText(/xoá 12 ghép tài khoản\. Người học/)).toBeTruthy();
+    type('Platform ID (issuer)', 'https://lms.hcmus.edu.vn');
+    expect(
+      screen.getByText(/12 ghép tài khoản và 3 liên kết hoạt động/),
+    ).toBeTruthy();
+    type('Platform ID (issuer)', `${issuer}/`);
+    type('Client ID', 'abc');
+    expect(screen.queryByText('Lưu sẽ xoá liên kết cũ')).toBeNull();
+  });
+
+  it('lostLinks: LMS chưa ai mở thì không cảnh báo', () => {
+    const p = platform({ linkedUsers: 0, resourceLinks: 0 });
+    expect(
+      lostLinks(p, { ...p, issuer: 'https://lms.hcmus.edu.vn' }),
+    ).toBeNull();
+    expect(lostLinks(p, { ...p, clientId: 'khac' })).toBeNull();
   });
 
   it('xoá LMS có xác nhận', async () => {

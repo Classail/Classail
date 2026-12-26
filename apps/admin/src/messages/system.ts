@@ -636,6 +636,12 @@ export const system = defineMessages(
           'Moodle: Platform ID là địa chỉ trang Moodle; các URL ở mục "Tool configuration details" sau khi lưu công cụ.',
         canvasHint:
           'Canvas Cloud: Platform ID là https://canvas.instructure.com; Client ID là số của Developer Key.',
+        unlinkTitle: 'Lưu sẽ xoá liên kết cũ',
+        unlink: {
+          all: 'Platform ID mới là một LMS khác, nên {users} ghép tài khoản và {links} liên kết hoạt động của LMS cũ bị xoá. Muốn giữ LMS cũ thì huỷ và thêm LMS mới.',
+          users:
+            'Đổi Client ID hoặc Public keyset URL xoá {users} ghép tài khoản. Người học được ghép lại ở lần mở kế tiếp; hoạt động đã tạo vẫn dùng được.',
+        },
       },
       verify: {
         open: 'Xác minh',
@@ -1303,6 +1309,12 @@ export const system = defineMessages(
           'Moodle: the Platform ID is the Moodle site URL; the URLs are under "Tool configuration details" after you save the tool.',
         canvasHint:
           'Canvas Cloud: the Platform ID is https://canvas.instructure.com; the Client ID is the Developer Key number.',
+        unlinkTitle: 'Saving will remove old links',
+        unlink: {
+          all: 'The new Platform ID is a different LMS, so {users} linked accounts and {links} activity links from the old LMS will be removed. To keep the old LMS, cancel and add a new one.',
+          users:
+            'Changing the Client ID or Public keyset URL removes {users} linked accounts. Learners are linked again the next time they open an activity; existing activities keep working.',
+        },
       },
       verify: {
         open: 'Verify',
