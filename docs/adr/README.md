@@ -22,6 +22,7 @@ Mỗi quyết định kỹ thuật có đánh đổi quan trọng được ghi m
 | [0014](0014-cloudflare-truoc-classail.md)         | Cloudflare trước Classail: DNS cho cả tên miền, proxy chỉ cho API                | Đề xuất    |
 | [0015](0015-quyen-theo-goi-va-lms-tu-khai-bao.md) | Quyền theo gói cá nhân, LMS do người dùng tự khai báo                            | Đề xuất    |
 | [0016](0016-tin-hieu-kem-trang-thai.md)           | Tín hiệu live kèm trạng thái công khai, REST vẫn là nguồn sự thật                | Đề xuất    |
+| [0017](0017-nhom-vai-tro-va-pham-vi-hien-thi.md)  | Nhóm có vai trò riêng, Công khai và Riêng tư                                     | Đề xuất    |
 
 ## Mẫu
 
