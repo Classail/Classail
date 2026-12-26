@@ -4,7 +4,6 @@ import { Prisma } from '../../generated/prisma/client';
 import type {
   Account,
   ClassMember,
-  ClassroomKind,
   MemberStatus,
 } from '../../generated/prisma/client';
 import {
@@ -137,13 +136,10 @@ export class ClassesPrismaRepository implements ClassesRepository {
     });
   }
 
-  rename(
-    id: string,
-    patch: { name: string; kind?: ClassroomKind },
-  ): Promise<ClassroomWithStats> {
+  rename(id: string, name: string): Promise<ClassroomWithStats> {
     return this.prisma.db.classroom.update({
       where: { id },
-      data: { name: patch.name, kind: patch.kind },
+      data: { name },
       include: {
         org: { select: { name: true, kind: true } },
         subject: { select: { id: true, code: true } },

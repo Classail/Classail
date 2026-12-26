@@ -13,14 +13,15 @@ export interface ClassQuery {
   pageSize?: number;
 }
 
-/** Tên gọi hiển thị của lớp (RB-127): Lớp học hoặc Nhóm học. Chỉ đổi chữ trên giao diện, không đổi tính năng. */
-export type ClassKind = 'CLASS' | 'GROUP';
+/** Loại nhóm đang mở (RB-127): mới có Lớp học. Chọn lúc tạo, không đổi được; máy chủ từ chối loại ngoài danh sách. */
+export const CLASS_KINDS = ['CLASS'] as const;
+export type ClassKind = (typeof CLASS_KINDS)[number];
 
 /** GET /classes (T-11) */
 export interface ClassSummary {
   id: Id;
   name: string;
-  /** Tên gọi Lớp học hay Nhóm học (RB-127). */
+  /** Loại nhóm (RB-127). */
   kind?: ClassKind;
   /** Môn của lớp (F10, RB-55); null là "Chưa phân loại". */
   subjectId?: Id | null;
@@ -50,15 +51,13 @@ export interface ClassDetail extends ClassSummary {
 /** POST /classes */
 export interface CreateClassRequest {
   name: string;
-  /** Mặc định GROUP (RB-127). */
-  kind?: ClassKind;
+  /** Loại nhóm, bắt buộc, không đổi được sau khi tạo (RB-127). */
+  kind: ClassKind;
 }
 
-/** PATCH /classes/{id} */
+/** PATCH /classes/{id}. Loại nhóm không đổi được (RB-127). */
 export interface UpdateClassRequest {
   name: string;
-  /** Bỏ trống thì giữ tên gọi đang có (RB-127). */
-  kind?: ClassKind;
 }
 
 /** POST /classes/{id}/rotate-code */
@@ -169,7 +168,7 @@ export interface MyClassView {
   id: Id;
   name: string;
   teacherName: string;
-  /** Tên gọi Lớp học hay Nhóm học (RB-127). */
+  /** Loại nhóm (RB-127). */
   kind?: ClassKind;
   /** null khi lớp nằm trong không gian cá nhân của chủ lớp (RB-122). */
   orgName: string | null;

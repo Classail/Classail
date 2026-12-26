@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import type {
   AssignmentSummary,
   ClassDetail,
-  ClassKind,
   ClassSummary,
   Paginated,
 } from '@classail/contracts';
@@ -19,7 +18,6 @@ import {
   EmptyState,
   ErrorState,
   IllNoClasses,
-  Radio,
   SkelCards,
   StatusBadge,
   Tabs,
@@ -81,7 +79,7 @@ async function loadClasses(): Promise<ClassesData> {
   };
 }
 
-/** T-11 Lớp: tab Tôi quản lý (hạn mức theo gói, tạo lớp hoặc nhóm) và tab Tôi học (RB-46, RB-125, RB-127). */
+/** T-11 Lớp: tab Tôi quản lý (hạn mức theo gói, tạo lớp) và tab Tôi học (RB-46, RB-125, RB-127). */
 export default function Classes() {
   const nav = useNavigate();
   const me = useMe();
@@ -90,9 +88,7 @@ export default function Classes() {
   const [tab, setTab] = useState<Tab>('manage');
   const [dialog, setDialog] = useState<'create' | 'limit' | null>(null);
   const [name, setName] = useState('');
-  // Như mặc định của API (RB-127): gói Miễn phí là Nhóm học, gói có live lớp là Lớp học.
   const teaches = allows('CLASS_LIVE');
-  const [kind, setKind] = useState<ClassKind>('GROUP');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const t = useT(eClass);
@@ -129,7 +125,6 @@ export default function Classes() {
     }
     setErr('');
     setName('');
-    setKind(teaches ? 'CLASS' : 'GROUP');
     setDialog('create');
   };
   const submit = async () => {
@@ -142,11 +137,11 @@ export default function Classes() {
     try {
       const created = await api<ClassDetail>('/classes', {
         method: 'POST',
-        body: { name: name.trim(), kind },
+        body: { name: name.trim(), kind: 'CLASS' },
       });
       setDialog(null);
       setName('');
-      toast(t(kind === 'GROUP' ? 'list.createdGroup' : 'list.created'));
+      toast(t('list.created'));
       refreshTeacherClasses();
       void refreshPlan();
       nav(P.classDetail(created.id));
@@ -171,10 +166,9 @@ export default function Classes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsNew]);
 
-  const createLabel = t(teaches ? 'list.create' : 'list.createAny');
   const createButton = (variant?: 'secondary') => (
     <Button icon={Plus} variant={variant} onClick={openDialog}>
-      {createLabel}
+      {t('list.create')}
     </Button>
   );
   const joinButton = (
@@ -352,7 +346,7 @@ export default function Classes() {
 
       {dialog === 'create' && (
         <Dialog
-          title={createLabel}
+          title={t('list.create')}
           onClose={() => setDialog(null)}
           actions={
             <>
@@ -360,12 +354,11 @@ export default function Classes() {
                 {tc('action.cancel')}
               </Button>
               <Button onClick={() => void submit()} disabled={busy}>
-                {t(kind === 'GROUP' ? 'list.createGroup' : 'list.create')}
+                {t('list.create')}
               </Button>
             </>
           }
         >
-          <KindField value={kind} onChange={setKind} />
           <TextField
             label={t('list.nameLabel')}
             value={name}
@@ -425,32 +418,5 @@ export default function Classes() {
         </Dialog>
       )}
     </TeacherShell>
-  );
-}
-
-/** Chọn tên gọi Lớp học hay Nhóm học; chỉ đổi chữ trên giao diện (RB-127). Dùng ở hộp tạo và hộp đổi tên. */
-export function KindField({
-  value,
-  onChange,
-}: {
-  value: ClassKind;
-  onChange: (kind: ClassKind) => void;
-}) {
-  const t = useT(eClass);
-  return (
-    <fieldset className="kind-field">
-      <legend className="label">{t('kind.legend')}</legend>
-      {(['GROUP', 'CLASS'] as const).map((kind) => (
-        <Radio
-          key={kind}
-          name="class-kind"
-          label={t(`kind.${kind}`)}
-          sub={t(`kind.${kind}Hint`)}
-          checked={value === kind}
-          onChange={() => onChange(kind)}
-        />
-      ))}
-      <p className="sm muted">{t('kind.hint')}</p>
-    </fieldset>
   );
 }

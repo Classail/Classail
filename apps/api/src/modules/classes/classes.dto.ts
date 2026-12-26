@@ -17,7 +17,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { STUDENT_ID_PATTERN } from '@classail/contracts';
+import { CLASS_KINDS, STUDENT_ID_PATTERN } from '@classail/contracts';
 import type {
   AddClassMemberRequest,
   ClassKind,
@@ -126,13 +126,12 @@ export class CreateClassDto implements CreateClassRequest {
   @MaxLength(80, { message: 'Tên lớp tối đa 80 ký tự.' })
   name!: string;
 
-  @ApiPropertyOptional({
-    enum: ['CLASS', 'GROUP'],
-    description: 'Tên gọi Lớp học hay Nhóm học (RB-127); mặc định GROUP.',
+  @ApiProperty({
+    enum: CLASS_KINDS,
+    description: 'Loại nhóm (RB-127), không đổi được sau khi tạo.',
   })
-  @IsOptional()
-  @IsIn(['CLASS', 'GROUP'], { message: 'kind là CLASS hoặc GROUP.' })
-  kind?: ClassKind;
+  @IsIn(CLASS_KINDS, { message: 'Hiện chỉ tạo được loại Lớp học (CLASS).' })
+  kind!: ClassKind;
 }
 
 export class UpdateClassDto implements UpdateClassRequest {
@@ -142,15 +141,6 @@ export class UpdateClassDto implements UpdateClassRequest {
   @IsNotEmpty({ message: 'Nhập tên lớp.' })
   @MaxLength(80, { message: 'Tên lớp tối đa 80 ký tự.' })
   name!: string;
-
-  @ApiPropertyOptional({
-    enum: ['CLASS', 'GROUP'],
-    description:
-      'Tên gọi Lớp học hay Nhóm học (RB-127); bỏ trống thì giữ nguyên.',
-  })
-  @IsOptional()
-  @IsIn(['CLASS', 'GROUP'], { message: 'kind là CLASS hoặc GROUP.' })
-  kind?: ClassKind;
 }
 
 /**

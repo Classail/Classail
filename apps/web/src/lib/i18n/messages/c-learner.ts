@@ -63,7 +63,6 @@ export const cLearner = defineMessages(
       emptyText: 'Nhập mã lớp hoặc quét mã QR của giáo viên để vào lớp.',
       ownerLine: {
         CLASS: 'Giảng viên: {teacher}, {count} người học',
-        GROUP: 'Trưởng nhóm: {teacher}, {count} người học',
       },
       archivedNote:
         'Lớp đã lưu trữ: không nhận bài hay live mới, lịch sử của bạn vẫn được giữ.',
@@ -223,7 +222,6 @@ export const cLearner = defineMessages(
         "Enter a class code or scan your teacher's QR code to join a class.",
       ownerLine: {
         CLASS: 'Teacher: {teacher}, learners: {count}',
-        GROUP: 'Group leader: {teacher}, learners: {count}',
       },
       archivedNote:
         'This class is archived: no new assignments or live sessions, and your history is kept.',

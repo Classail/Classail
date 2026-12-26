@@ -36,7 +36,10 @@ const setLti = (enabled: boolean) =>
 
 /** Huy tạo lớp mới và giao bài cho lớp. */
 async function newAssignment(): Promise<{ classId: string; id: string }> {
-  const klass = await as('huy').post('/classes', { name: 'CSC10004 · LMS' });
+  const klass = await as('huy').post('/classes', {
+    name: 'CSC10004 · LMS',
+    kind: 'CLASS',
+  });
   expectStatus(klass, [201], 'Huy tạo lớp');
   const assignment = await as('huy').post('/assignments', {
     quizId: QUIZZES.huyPublic,

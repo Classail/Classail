@@ -1,3 +1,4 @@
+import type { Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { plainToInstance } from 'class-transformer';
@@ -6,6 +7,7 @@ import type { ClassCodeLookup } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { IS_PUBLIC } from '../../common/auth/public.decorator';
 import { RATE_LIMIT_METADATA } from '../../common/http/rate-limit';
+import { createValidationPipe } from '../../common/http/validation-pipe';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS } from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';
@@ -15,7 +17,12 @@ import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type { ClassMember } from '../../generated/prisma/client';
 import { ClassesPolicy } from './classes.policy';
 import { ClassesController } from './classes.controller';
-import { ClassCodeParamsDto, SetLiveFormDto } from './classes.dto';
+import {
+  ClassCodeParamsDto,
+  CreateClassDto,
+  SetLiveFormDto,
+  UpdateClassDto,
+} from './classes.dto';
 import { toClassMemberView } from './classes.mapper';
 import { ClassesPrismaRepository } from './classes.prisma-repository';
 import {
@@ -183,7 +190,6 @@ async function setup() {
   const plans = {
     assertCanAddLearners: jest.fn().mockResolvedValue(undefined),
     requireFeature: jest.fn().mockResolvedValue(undefined),
-    defaultClassKind: jest.fn().mockResolvedValue('GROUP'),
     assertCanCreate: jest.fn().mockResolvedValue(undefined),
     usageOf: jest.fn(),
   };
@@ -457,17 +463,17 @@ describe('ClassesService', () => {
   });
 
   describe('create', () => {
-    it('tạo lớp trong không gian cá nhân, mặc định là Nhóm học, chủ lớp là người gọi (RB-122, RB-127)', async () => {
+    it('tạo lớp trong không gian cá nhân với loại đã chọn, chủ lớp là người gọi (RB-122, RB-127)', async () => {
       const { service, repo, events } = await setup();
       repo.codeExists.mockResolvedValue(false);
       repo.create.mockResolvedValue(classroom());
-      await service.create(HA, { name: 'CSC10004 · Nhóm 2' });
+      await service.create(HA, { name: 'CSC10004 · Nhóm 2', kind: 'CLASS' });
       expect(repo.ensurePersonalSpace).toHaveBeenCalledWith(HA);
       expect(repo.create).toHaveBeenCalledWith({
         orgId: SPACE,
         ownerId: HA.id,
         name: 'CSC10004 · Nhóm 2',
-        kind: 'GROUP',
+        kind: 'CLASS',
         code: expect.stringMatching(/^[A-Z2-9]{6}$/),
       });
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
@@ -480,23 +486,39 @@ describe('ClassesService', () => {
         events.emit.mock.calls.filter(([name]) => name === 'audit.action'),
       ).toHaveLength(1);
     });
-    it('tên gọi mặc định của lớp theo gói: Pro là Lớp học, chọn tay thì giữ (RB-127)', async () => {
-      const { service, repo, plans } = await setup();
-      repo.codeExists.mockResolvedValue(false);
-      repo.create.mockResolvedValue(classroom());
-      plans.defaultClassKind.mockResolvedValue('CLASS');
-      await service.create(HA, { name: 'CSC10004 · Nhóm 3' });
-      await service.create(HA, { name: 'Nhóm tự học', kind: 'GROUP' });
-      expect(repo.create.mock.calls.map(([d]) => d.kind)).toEqual([
-        'CLASS',
-        'GROUP',
-      ]);
+    it('tạo phải gửi loại đang mở; sửa lớp không nhận loại (RB-127, AC-62)', async () => {
+      const pipe = createValidationPipe();
+      const parse = (metatype: Type, body: object) =>
+        pipe.transform(
+          { name: 'CSC10004 · Nhóm 3', ...body },
+          {
+            type: 'body',
+            metatype,
+          },
+        );
+      await expect(
+        parse(CreateClassDto, { kind: 'CLASS' }),
+      ).resolves.toMatchObject({ kind: 'CLASS' });
+      for (const body of [
+        {},
+        { kind: null },
+        { kind: 'GROUP' },
+        { kind: 'CLUB' },
+      ])
+        await expect(parse(CreateClassDto, body)).rejects.toMatchObject({
+          code: 'VALIDATION_FAILED',
+          fieldErrors: [expect.objectContaining({ field: 'kind' })],
+        });
+      await expect(parse(UpdateClassDto, {})).resolves.toBeDefined();
+      await expect(
+        parse(UpdateClassDto, { kind: 'CLASS' }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     });
     it('kiểm gói của không gian cá nhân trước khi tạo; chạm hạn mức thì không tạo (RB-117)', async () => {
       const { service, repo, plans } = await setup();
       repo.codeExists.mockResolvedValue(false);
       repo.create.mockResolvedValue(classroom());
-      await service.create(HA, { name: 'CSC10004 · Nhóm 3' });
+      await service.create(HA, { name: 'CSC10004 · Nhóm 3', kind: 'CLASS' });
       expect(plans.assertCanCreate).toHaveBeenCalledWith(SPACE, 'class');
 
       plans.assertCanCreate.mockRejectedValueOnce(
@@ -504,7 +526,7 @@ describe('ClassesService', () => {
       );
       repo.create.mockClear();
       await expect(
-        service.create(HA, { name: 'CSC10004 · Nhóm 4' }),
+        service.create(HA, { name: 'CSC10004 · Nhóm 4', kind: 'CLASS' }),
       ).rejects.toMatchObject({ code: 'PLAN_LIMIT_REACHED' });
       expect(repo.create).not.toHaveBeenCalled();
     });
@@ -524,7 +546,7 @@ describe('ClassesService', () => {
 
       repo.ensurePersonalSpace.mockClear();
       await expect(
-        service.create(ADMIN, { name: 'Lớp' }),
+        service.create(ADMIN, { name: 'Lớp', kind: 'CLASS' }),
       ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
       expect(repo.ensurePersonalSpace).not.toHaveBeenCalled();
     });
@@ -537,7 +559,7 @@ describe('ClassesService', () => {
         .mockResolvedValueOnce(true)
         .mockResolvedValueOnce(false);
       repo.create.mockResolvedValue(classroom());
-      await service.create(HA, { name: 'Lớp mới' });
+      await service.create(HA, { name: 'Lớp mới', kind: 'CLASS' });
       expect(repo.codeExists).toHaveBeenCalledTimes(5);
       expect(repo.create).toHaveBeenCalledTimes(1);
     });
@@ -2163,7 +2185,7 @@ describe('ClassesService audit và transaction', () => {
       resolve = done;
     });
     repo.create.mockReturnValue(pending);
-    const result = service.create(HA, { name: 'Lớp mới' });
+    const result = service.create(HA, { name: 'Lớp mới', kind: 'CLASS' });
     // Chờ service đi tới repository, chưa cho phép commit trả về.
     await new Promise<void>((done) => setImmediate(done));
     expect(repo.create).toHaveBeenCalled();

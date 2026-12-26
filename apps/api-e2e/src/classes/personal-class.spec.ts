@@ -43,7 +43,7 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
 
   it('người ngoài tổ chức tạo lớp đầu tiên: tự có đúng một không gian cá nhân, kể cả khi tạo hai lớp cùng lúc (AC-59, RB-122)', async () => {
     const [a, b] = await Promise.all([
-      as('khoa').post('/classes', { name: 'Nhóm ôn CSC10004' }),
+      as('khoa').post('/classes', { name: 'Nhóm ôn CSC10004', kind: 'CLASS' }),
       as('khoa').post('/classes', {
         name: 'CSC10004 · 24CLC03',
         kind: 'CLASS',
@@ -51,7 +51,7 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
     ]);
     expectStatus(a, [201], 'Khoa tạo nhóm');
     expectStatus(b, [201], 'Khoa tạo lớp cùng lúc');
-    expect(a.data).toMatchObject({ kind: 'GROUP', orgName: null });
+    expect(a.data).toMatchObject({ kind: 'CLASS', orgName: null });
     expect(b.data).toMatchObject({ kind: 'CLASS', orgName: null });
     classId = a.data.id;
     code = a.data.code;
@@ -59,7 +59,7 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
     expect(await personalSpaces()).toBe(1);
   });
 
-  it('không gian cá nhân không hiện ở hồ sơ; đổi loại lớp không đổi quyền (RB-122, RB-127)', async () => {
+  it('không gian cá nhân không hiện ở hồ sơ; không tạo được loại chưa mở, không đổi được loại (RB-122, RB-127, AC-62)', async () => {
     const me = await as('khoa').get('/me');
     expectStatus(me, [200], 'Khoa xem hồ sơ');
     expect(me.data).toMatchObject({
@@ -68,11 +68,24 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
       canTeachClasses: true,
       modes: ['teacher', 'learner'],
     });
+    for (const body of [{}, { kind: 'GROUP' }, { kind: 'CLUB' }])
+      expectStatus(
+        await as('khoa').post('/classes', { name: 'Nhóm loại khác', ...body }),
+        [400],
+        'Khoa tạo nhóm loại chưa mở',
+      );
+    expectStatus(
+      await as('khoa').patch(`/classes/${classId}`, {
+        name: 'Nhóm ôn CSC10004',
+        kind: 'CLASS',
+      }),
+      [400],
+      'Khoa đổi loại nhóm',
+    );
     const renamed = await as('khoa').patch(`/classes/${classId}`, {
       name: 'Nhóm ôn CSC10004',
-      kind: 'CLASS',
     });
-    expectStatus(renamed, [200], 'Khoa đổi nhóm thành lớp');
+    expectStatus(renamed, [200], 'Khoa đổi tên nhóm');
     expect(renamed.data).toMatchObject({
       name: 'Nhóm ôn CSC10004',
       kind: 'CLASS',
@@ -127,11 +140,14 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
     });
 
     expectStatus(
-      await as('khoa').post('/classes', { name: 'Nhóm thứ ba' }),
+      await as('khoa').post('/classes', { name: 'Nhóm thứ ba', kind: 'CLASS' }),
       [201],
       'Khoa tạo lớp thứ ba',
     );
-    const fourth = await as('khoa').post('/classes', { name: 'Nhóm thứ tư' });
+    const fourth = await as('khoa').post('/classes', {
+      name: 'Nhóm thứ tư',
+      kind: 'CLASS',
+    });
     expectStatus(fourth, [422], 'Khoa tạo lớp thứ tư');
     expect(fourth.data).toMatchObject({
       code: 'PLAN_LIMIT_REACHED',
@@ -168,7 +184,10 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
       limits: { maxClasses: 30, maxLearners: 500, maxLms: 3 },
     });
     expect(me.data.plan.features).toContain('GRADEBOOK');
-    const fourth = await as('khoa').post('/classes', { name: 'CSC10004 · 4' });
+    const fourth = await as('khoa').post('/classes', {
+      name: 'CSC10004 · 4',
+      kind: 'CLASS',
+    });
     expectStatus(fourth, [201], 'Khoa tạo lớp thứ tư');
     expect(fourth.data.kind).toBe('CLASS');
     expectStatus(
@@ -200,7 +219,10 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
     try {
       for (const res of [
         await as('khoa').get(`/classes/${classId}`),
-        await as('khoa').post('/classes', { name: 'CSC10004 · khoá' }),
+        await as('khoa').post('/classes', {
+          name: 'CSC10004 · khoá',
+          kind: 'CLASS',
+        }),
       ]) {
         expectStatus(res, [403], 'Khoa dùng lớp khi bị khoá');
         expect(res.data).toMatchObject({
@@ -429,7 +451,10 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
         [200],
         `Khoa xem ${path} sau khi Pro hết hạn`,
       );
-    const fifth = await as('khoa').post('/classes', { name: 'Nhóm thứ năm' });
+    const fifth = await as('khoa').post('/classes', {
+      name: 'Nhóm thứ năm',
+      kind: 'CLASS',
+    });
     expectStatus(fifth, [422], 'Khoa tạo lớp thứ năm');
     expect(fifth.data.code).toBe('PLAN_LIMIT_REACHED');
     const live = await as('khoa').post('/live-sessions', {

@@ -129,7 +129,7 @@ describe('ClassDetail: đổi tên và mở lại lớp', () => {
 
     expect(apiMock).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, {
       method: 'PATCH',
-      body: { name: 'CSC22101 · Nhóm 2', kind: 'CLASS' },
+      body: { name: 'CSC22101 · Nhóm 2' },
     });
     expect(
       await screen.findByRole('heading', { name: 'CSC22101 · Nhóm 2' }),
@@ -211,8 +211,8 @@ describe('ClassDetail: tính năng theo gói của chủ lớp (RB-134)', () => 
   const personal = (patch: Partial<ClassDetailView> = {}) =>
     classView({ orgName: null, ...patch });
 
-  it('nhóm của gói Miễn phí: không có bảng điểm, bấm mục Pro thì mở giới thiệu gói', async () => {
-    server = personal({ kind: 'GROUP' });
+  it('lớp của gói Miễn phí: không có bảng điểm, bấm mục Pro thì mở giới thiệu gói', async () => {
+    server = personal();
     const user = userEvent.setup();
     render(<ClassDetail />);
     await screen.findByRole('heading', { name: 'CSC22101 · Nhóm 1' });
@@ -222,7 +222,7 @@ describe('ClassDetail: tính năng theo gói của chủ lớp (RB-134)', () => 
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: tr(eClass, 'detail.assign', { noun: 'nhóm' }),
+        name: tr(eClass, 'detail.assign', { noun: 'lớp' }),
       }),
     ).toBeInTheDocument();
 
@@ -280,31 +280,5 @@ describe('ClassDetail: tính năng theo gói của chủ lớp (RB-134)', () => 
         tr(ePlan, 'limit.full', { max: 50, plan: 'Miễn phí' }),
       ),
     ).toBeInTheDocument();
-  });
-
-  it('đổi Nhóm học thành Lớp học mà giữ tên thì vẫn lưu (RB-127)', async () => {
-    server = personal({ kind: 'GROUP' });
-    const user = userEvent.setup();
-    render(<ClassDetail />);
-    await user.click(
-      await screen.findByRole('button', {
-        name: tr(eClass, 'detail.rename.button'),
-      }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    await user.click(
-      within(dialog).getByRole('radio', {
-        name: new RegExp(tr(eClass, 'kind.CLASS')),
-      }),
-    );
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: tr(eClass, 'detail.rename.save'),
-      }),
-    );
-    expect(apiMock).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, {
-      method: 'PATCH',
-      body: { name: 'CSC22101 · Nhóm 1', kind: 'CLASS' },
-    });
   });
 });
