@@ -452,6 +452,15 @@
     gap: 10px;
     flex-shrink: 0;
   }
+  .account-name {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+  }
   .topnav-page {
     box-sizing: border-box;
     width: 100%;
@@ -468,6 +477,15 @@
   @media (max-width: 1023.98px) {
     .topnav-in {
       padding: 0 16px;
+    }
+    .account-name {
+      max-width: 96px;
+    }
+  }
+  /* Dưới 900px không đủ chỗ cạnh hai tab và nút Vào làm việc: chỉ còn ảnh đại diện. */
+  @media (max-width: 899.98px) {
+    .account-name {
+      display: none;
     }
   }
   @media (min-width: 1024px) {
@@ -901,6 +919,25 @@
     gap: 10px;
     padding: 16px 20px 20px;
   }
+  /* Tác giả, lượt chơi, đánh giá dồn xuống đáy thẻ: các thẻ cùng hàng thẳng nhau dù tên quiz dài ngắn khác nhau. */
+  .quiz-card .quiz-card-author {
+    margin-top: auto;
+  }
+  /* Lượt chơi và đánh giá mỗi thứ một dòng, để thẻ đã có và chưa đủ đánh giá cao như nhau. */
+  .quiz-card-stats {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-top: 6px;
+  }
+  /* Ô tìm ở trang vào: nút Tìm cao bằng ô nhập, 46px trên máy tính, 52px trong khung `.m`. */
+  .quiz-search .btn {
+    height: 46px;
+  }
+  .m .quiz-search .btn {
+    height: 52px;
+  }
   .quiz-card-actions {
     position: absolute;
     inset: 0;
@@ -973,6 +1010,14 @@
     .quiz-card-text {
       padding: 16px;
     }
+    /* Thẻ xếp một cột, đủ rộng để lượt chơi và đánh giá nằm chung một dòng. */
+    .quiz-card-stats {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 12px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .quiz-card-body,
@@ -1018,7 +1063,7 @@
   .quiz-rating {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
   }
   .quiz-rating-star {
     display: inline-flex;

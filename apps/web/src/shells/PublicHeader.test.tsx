@@ -57,10 +57,11 @@ describe('PublicHeader: máy tính', () => {
       expect(href('Vào làm việc')).toBe(to);
       expect(screen.queryByRole('link', { name: 'Giảng viên' })).toBeNull();
       expect(screen.queryByRole('link', { name: 'Người học' })).toBeNull();
-      // Trang ngoài không gắn vai trò cho tài khoản.
-      expect(
-        screen.getByRole('button', { name: 'Tài khoản: Trần Minh Anh' }),
-      ).toBeTruthy();
+      // Trang ngoài không gắn vai trò cho tài khoản, chỉ hiện tên cạnh ảnh đại diện.
+      const account = screen.getByRole('button', {
+        name: 'Tài khoản: Trần Minh Anh',
+      });
+      expect(within(account).getByText('Trần Minh Anh')).toBeTruthy();
     },
   );
 
