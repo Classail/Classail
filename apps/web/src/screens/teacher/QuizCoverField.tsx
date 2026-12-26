@@ -1,23 +1,31 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ImagePlus, Trash2 } from 'lucide-react';
+import { ImagePlus, Images, Trash2 } from 'lucide-react';
 import {
   QUIZ_COVER_MAX_BYTES,
   QUIZ_COVER_MIME_TYPES,
   type QuizDetail,
 } from '@classail/contracts';
-import { Button, toast } from '@classail/ui';
+import { Button, Dialog, toast } from '@classail/ui';
 import { errorMessage } from '@classail/web-core/api';
 import { tr, useT } from '@classail/web-core/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
 import { QuizCover } from '../common/QuizCover';
+import {
+  COVER_PRESETS,
+  coverPresetFile,
+  coverPresetUrl,
+  type CoverPreset,
+} from './coverPresets';
+import styles from './coverPresets.module.css';
 import { quizApi } from './quizApi';
 
 /**
  * Ô ảnh bìa trong Cài đặt của editor (BR-22, RB-101): tải, đổi, gỡ. Chỉ chủ quiz mở được editor; đổi ảnh được ở mọi
  * trạng thái kể cả đã xuất bản (không cần bản sửa). Bản sửa không có ảnh riêng: hiện ảnh của quiz gốc, không có nút.
- * Kiểm loại và cỡ tệp ở máy khách để báo ngay; API kiểm lại (QUIZ_COVER_INVALID).
+ * Kiểm loại và cỡ tệp ở máy khách để báo ngay; API kiểm lại (QUIZ_COVER_INVALID). Chưa có ảnh riêng thì chọn một nền
+ * mẫu: bấm là lưu ngay, đi cùng đường với ảnh tự tải.
  */
 export function QuizCoverField({
   quiz,
@@ -30,8 +38,26 @@ export function QuizCoverField({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
   const [error, setError] = useState('');
+  const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState<CoverPreset | null>(null);
   const isRevision = !!quiz.revisionOfId;
   const hasCover = !!quiz.coverImageUrl;
+
+  /** Gửi ảnh lên làm ảnh bìa; trả true khi đã lưu. */
+  const save = async (file: () => File | Promise<File>) => {
+    setError('');
+    setBusy('upload');
+    try {
+      onChange(await quizApi.putCover(quiz.id, await file()));
+      toast(tr(dQuizEditor, 'cover.uploaded'));
+      return true;
+    } catch (e) {
+      setError(errorMessage(e, tr(dQuizEditor, 'cover.uploadFailed')));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -44,16 +70,15 @@ export function QuizCoverField({
       if (input.current) input.current.value = '';
       return;
     }
-    setBusy('upload');
-    try {
-      onChange(await quizApi.putCover(quiz.id, file));
-      toast(tr(dQuizEditor, 'cover.uploaded'));
-    } catch (e) {
-      setError(errorMessage(e, tr(dQuizEditor, 'cover.uploadFailed')));
-    } finally {
-      setBusy(null);
-      if (input.current) input.current.value = '';
-    }
+    await save(() => file);
+    if (input.current) input.current.value = '';
+  };
+
+  const choose = async (preset: CoverPreset) => {
+    if (busy) return;
+    setPicked(preset);
+    if (await save(() => coverPresetFile(preset))) setChoosing(false);
+    setPicked(null);
   };
 
   const remove = async () => {
@@ -68,6 +93,12 @@ export function QuizCoverField({
       setBusy(null);
     }
   };
+
+  const errorText = error && (
+    <p className="sm" role="alert" style={{ color: 'var(--danger)' }}>
+      {error}
+    </p>
+  );
 
   return (
     <div
@@ -113,6 +144,18 @@ export function QuizCoverField({
                   ? t('cover.change')
                   : t('cover.upload')}
             </Button>
+            <Button
+              variant="secondary"
+              icon={Images}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setError('');
+                setChoosing(true);
+              }}
+              disabled={busy !== null}
+            >
+              {t('cover.presets.open')}
+            </Button>
             {hasCover && (
               <Button
                 variant="ghost"
@@ -127,10 +170,37 @@ export function QuizCoverField({
           </div>
         </>
       )}
-      {error && (
-        <p className="sm" role="alert" style={{ color: 'var(--danger)' }}>
-          {error}
-        </p>
+      {choosing ? (
+        <Dialog
+          title={t('cover.presets.title')}
+          width={1080}
+          onClose={() => setChoosing(false)}
+        >
+          <ul className={styles.grid}>
+            {COVER_PRESETS.map((preset) => (
+              <li key={preset}>
+                <button
+                  type="button"
+                  className={styles.option}
+                  aria-disabled={busy !== null}
+                  aria-busy={picked === preset}
+                  onClick={() => void choose(preset)}
+                >
+                  <img src={coverPresetUrl(preset)} alt="" />
+                  {picked === preset
+                    ? t('cover.presets.saving')
+                    : t(`cover.presets.names.${preset}`)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {hasCover && (
+            <p className="sm muted">{t('cover.presets.replaces')}</p>
+          )}
+          {errorText}
+        </Dialog>
+      ) : (
+        errorText
       )}
     </div>
   );
