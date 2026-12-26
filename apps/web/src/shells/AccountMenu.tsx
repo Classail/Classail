@@ -168,7 +168,7 @@ export function AccountMenu({
               alignItems: 'center',
               height: 44,
               padding: '0 4px',
-              // Lề nút 4px và khoảng trống trong biểu tượng mũi tên 3px: kéo ra để mũi tên chạm mép phải nội dung.
+              // Lề nút 4px và khoảng trống trong biểu tượng mũi tên 3px: kéo ra để mũi tên chạm lề phải của thanh.
               marginRight: compact ? -7 : undefined,
               background: 'transparent',
               border: 0,

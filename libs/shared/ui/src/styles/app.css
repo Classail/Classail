@@ -393,8 +393,8 @@
 }
 
 /*
- * Đầu trang của các trang ngoài khu làm việc (PublicHeader, màn MG-03, MG-12): logo, tab, hành động bên phải; nội dung
- * tối đa 1280, lề 40. Dưới 768px thay bằng `.mhead` có ☰.
+ * Đầu trang của các trang ngoài khu làm việc (PublicHeader, màn MG-03, MG-12): logo, tab, hành động bên phải, trải hết
+ * bề ngang màn, lề 40; nội dung trang bên dưới (`.topnav-page`) tối đa 1280 căn giữa. Dưới 768px thay bằng `.mhead` có ☰.
  */
 @layer components {
   .topnav {
@@ -404,9 +404,7 @@
   }
   .topnav-in {
     box-sizing: border-box;
-    max-width: 1280px;
     height: 68px;
-    margin: 0 auto;
     padding: 0 40px;
     display: flex;
     align-items: center;
