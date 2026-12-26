@@ -6,7 +6,7 @@ Toàn bộ tài liệu được build thành site tại **https://docs.classail.
 - `brd/` — Đặc tả yêu cầu nghiệp vụ (BRD). Bản hiện tại: `IAP_BRD_MVP_v1.0.md` cho bản phát hành v1.0 và công cụ lớp học, phòng thi của v1.1 (mục 7.7), đã chốt Q01–Q13 (v0.3 đến v0.9 giữ lại để đối chiếu). `q01-q13-decision-review.md`: bảng chốt các lựa chọn Q01–Q13 với chủ sản phẩm.
 - `srs/` — Đặc tả yêu cầu phần mềm theo từng lát cắt (chưa viết).
 - `features/` — Danh mục tính năng, truy ngược về mã BRD.
-- `architecture/` — Tổng quan kiến trúc.
+- `architecture/` — Tổng quan kiến trúc; lượt rà soát kiến trúc và realtime 25/12/2026 (`review-realtime-2026-12-25.md`).
 - `patterns/` — Design pattern và quy ước code.
 - `adr/` — Architecture Decision Records: mỗi quyết định kỹ thuật có đánh đổi quan trọng ghi một file `NNNN-tieu-de.md`. Hiện có `0001-stack-do-an.md` (NestJS làm framework chính, Next.js, Nx), `0002-kien-truc-backend.md` (kiến trúc NestJS, Next.js và design pattern), `0003-realtime-live.md` (Socket.IO chỉ báo hiệu, REST trả dữ liệu) và `0004-docs-site-github-pages.md` (site tài liệu Astro Starlight trên GitHub Pages), đều đã chốt.
 - `design/` — Kế hoạch tái cấu trúc design cho MVP, bản dựng Design v2 trên canvas Claude Design, cách frontend `apps/web` dựng từ canvas và hướng dẫn AI sinh màn hình mới, quy trình thêm màn hình mới, kịch bản review Design v2. Foundations: `DESIGN.md` ở gốc repo.

@@ -116,7 +116,52 @@ export class ReportsPrismaRepository implements ReportsRepository {
     };
   }
 
+  /**
+   * Lượt đọc phiên kèm kết quả đang chạy và lượt đang xếp hàng, theo phiên. Lúc phiên kết thúc cả phòng (tới 120 máy
+   * và màn chiếu) gọi bảng xếp hạng gần như cùng lúc, mỗi lượt là một truy vấn kéo mọi người tham gia và mọi đáp án.
+   * Request tới khi đang có lượt đọc thì không dùng kết quả của lượt đó (nó bắt đầu trước khi request tới, có thể
+   * trước một lần chấm lại hay trước lúc phiên kết thúc) mà chờ nó xong rồi dùng chung MỘT lượt đọc kế tiếp. Cả đợt
+   * còn tối đa hai truy vấn, và mọi nơi gọi đều nhận dữ liệu đọc sau lúc mình gọi (RB-104, RB-28).
+   */
+  private readonly liveResultsLoading = new Map<
+    string,
+    {
+      running: Promise<LiveSessionWithResults | null>;
+      queued: Promise<LiveSessionWithResults | null> | null;
+    }
+  >();
+
   findLiveWithResults(
+    sessionId: string,
+  ): Promise<LiveSessionWithResults | null> {
+    const slot = this.liveResultsLoading.get(sessionId);
+    if (!slot) return this.runLiveResults(sessionId);
+    slot.queued ??= slot.running
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .then(() => this.runLiveResults(sessionId));
+    return slot.queued;
+  }
+
+  /** Chạy một lượt đọc và ghi nhận là lượt đang chạy của phiên cho tới khi xong. */
+  private runLiveResults(
+    sessionId: string,
+  ): Promise<LiveSessionWithResults | null> {
+    const running = this.loadLiveWithResults(sessionId);
+    const slot = { running, queued: null };
+    this.liveResultsLoading.set(sessionId, slot);
+    const clear = () => {
+      if (this.liveResultsLoading.get(sessionId) === slot)
+        this.liveResultsLoading.delete(sessionId);
+    };
+    running.then(clear, clear);
+    return running;
+  }
+
+  // async: bọc PrismaPromise (chỉ chạy truy vấn khi có nơi chờ) thành Promise thường, chạy đúng một lần.
+  private async loadLiveWithResults(
     sessionId: string,
   ): Promise<LiveSessionWithResults | null> {
     return this.prisma.db.liveSession.findUnique({

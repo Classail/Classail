@@ -43,6 +43,7 @@ Socket.IO 4 chạy trong NestJS (`@nestjs/websockets`, `@nestjs/platform-socket.
 - Máy khách **không emit** sự kiện nào. Mọi thao tác (vào phòng, đổi nhân vật, trả lời, chuyển câu, kết thúc) đi qua REST vốn đã idempotent và có kiểm thử (RB-09, RB-10, AC-03).
 - Nhiều tín hiệu đến trong 200 ms thì gọi REST một lần. Phản hồi REST về lệch thứ tự thì bỏ phản hồi có `serverTime` cũ hơn bản đang hiển thị.
 - Không dùng số thứ tự tín hiệu và không dùng tính năng tự khôi phục (connection state recovery) của Socket.IO. Trên một kết nối, Socket.IO giữ đúng thứ tự tin; tin chỉ mất khi đứt kết nối, và lúc nối lại máy khách luôn gọi REST lấy trạng thái đầy đủ (cách Figma làm). Tính năng tự khôi phục cũng không chạy với Redis adapter nếu sau này mở rộng.
+- Cập nhật 25/12/2026 ([ADR-0016](0016-tin-hieu-kem-trang-thai.md), đề xuất): tín hiệu cả phòng kèm `state` (trạng thái phiên, câu vừa mở ở dạng người chơi, mốc khoá câu) và `answer.received` kèm số đã trả lời cho chủ phiên. Máy khách đổi màn ngay khi nhận tín hiệu rồi đối chiếu lại bằng REST ở nền; REST vẫn là nguồn sự thật và mọi thao tác vẫn đi qua REST. Lịch gọi lại (thay con số 200 ms ở trên) xem ADR-0016 mục 5; preflight CORS xem mục 6.
 
 ### 3. Thời gian: máy chủ quyết định theo mốc, không hẹn giờ
 
@@ -93,6 +94,8 @@ Gateway nghe `EVENTS.liveChanged` (`@OnEvent`) và phát theo bảng:
 | `question.opened`       | Cả phòng               | Chuyển câu ở chế độ giáo viên                             | Như `session.started`                                                                                                      |
 | `session.ended`         | Cả phòng               | Kết thúc tay, hết câu cuối, hoặc mọi người xong (RB-39)   | `GET …/leaderboard` (người chơi: top 10 và hạng mình, RB-29)                                                               |
 
+Cột "Máy khách gọi lại" là đường REST gốc. Từ ADR-0016, ba lý do cả phòng `session.started`, `question.opened`, `session.ended` kèm `state` nên người chơi đổi màn ngay và chỉ đối chiếu REST ở nền; `answer.received` ở chế độ giáo viên kèm số đã trả lời nên chủ phiên không gọi lại.
+
 Đóng tab hay mất mạng không phải rời phòng: người tham gia vẫn còn và nối lại được (NFR-04). Rời phòng chỉ khi người tham gia bấm rời ở sảnh, qua REST `DELETE …/participants/me`. Không phát tín hiệu theo connect hoặc disconnect; MVP không hiển thị "đang trực tuyến".
 
 ### 5. Mất kết nối và dự phòng
@@ -101,6 +104,7 @@ Gateway nghe `EVENTS.liveChanged` (`@OnEvent`) và phát theo bảng:
 - Mỗi lần `connect`, kể cả lần đầu: gọi REST lấy trạng thái đầy đủ.
 - Mất kết nối quá 5 giây: gọi REST trạng thái mỗi 3 giây đến khi nối lại; giao diện hiện "Mất kết nối. Đang kết nối lại…" (`docs/design/02-mvp-design-restructure.md`).
 - Sau 30 giây mất mạng, khi có mạng lại thì lần nối lại hoặc lần gọi REST kế tiếp xảy ra trong khoảng 5 giây, dưới ngưỡng 15 giây của NFR-04. Không tạo người trùng vì danh tính là `participantToken` lưu ở máy khách, không gắn với kết nối socket.
+- Cập nhật 25/12/2026 (ADR-0016): heartbeat đặt `pingInterval` 10 giây và `pingTimeout` 10 giây (mặc định 25 và 20 giây), để kết nối chết ngầm (đổi Wi-Fi sang 4G, NAT hết hạn) bị phát hiện trong tối đa 20 giây thay vì 45 giây. Web làm đúng nhịp ở trên (trước đó hỏi lại mỗi 10 giây): rớt quá 5 giây mới báo mất kết nối và hỏi lại REST mỗi 3 giây; lượt REST lỗi tạm thời tự thử lại; máy chủ từ chối bắt tay vì lỗi tạm thời thì tự nối lại.
 
 ### 6. Triển khai và mở rộng
 
@@ -111,7 +115,7 @@ Gateway nghe `EVENTS.liveChanged` (`@OnEvent`) và phát theo bảng:
 
 ### 7. Bảo mật và kiểm thử
 
-- Không log token (NFR-06). Tín hiệu không chứa tên, email, đáp án hay điểm.
+- Không log token (NFR-06). Tín hiệu không chứa tên, email, đáp án hay điểm. Từ ADR-0016 tín hiệu cả phòng có câu hỏi ở dạng người chơi (đúng thứ mọi người trong phòng đọc được qua REST lúc đó) và tín hiệu cho chủ phiên có số người đã trả lời; ranh giới và test xem ADR-0016 mục 1.
 - Người ngoài phiên không nhận được tín hiệu vì phòng do máy chủ gán sau khi xác thực (RB-19).
 - Unit: Gateway gửi đúng phòng theo bảng ở mục 4.
 - E2E (`apps/api-e2e`): `socket.io-client` bắt tay bằng cả hai loại token; token sai, người bị loại, người của phiên khác bị từ chối; chuỗi vào phòng, bắt đầu, trả lời, kết thúc nhận đúng tín hiệu.

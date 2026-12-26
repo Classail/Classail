@@ -55,7 +55,7 @@ Bảy miền kỹ thuật, cộng kiểm thử chức năng theo mô-đun (mục
 
 ### 2.5. Realtime
 
-- Bắt tay Socket.IO từ chối người không có quyền; tín hiệu `live.changed` chỉ có `sessionId`, `reason`, `serverTime` và tới đúng người (`realtime/live-socket.spec.ts`).
+- Bắt tay Socket.IO từ chối người không có quyền; tín hiệu `live.changed` tới đúng người và chỉ kèm `state` (ba lý do cả phòng) hoặc `answered` (chỉ chủ phiên), không có đáp án (ADR-0016; `realtime/live-socket.spec.ts`).
 - Nối lại sau mất mạng và REST dự phòng (TC-LIV-026, TC-NFR-032, TC-NFR-033). Mất mạng và lệch đồng hồ trên thiết bị thật kiểm tay theo [network-and-clock.md](network-and-clock.md).
 - Hai instance qua Redis adapter và đo tải 1000 người kiểm tay trên staging (TC-NFR-035, TC-NFR-036).
 

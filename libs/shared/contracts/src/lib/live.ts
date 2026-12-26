@@ -355,6 +355,14 @@ export interface LiveAnswerResponse {
   /** Dạng khác SINGLE_CHOICE, TRUE_FALSE, POLL (F19); null với câu chọn một. */
   response?: AnswerValue | null;
   answeredAt: IsoDate;
+  /**
+   * Trạng thái của người chơi ngay sau khi ghi đáp án, cùng dạng GET …/participants/me, để máy khách không phải gọi
+   * thêm một lượt REST (ADR-0016): chế độ giáo viên là câu đang mở kèm lựa chọn đã ghi; chế độ tự động là câu kế
+   * tiếp (RB-38). Đúng sai chỉ có trong `lastResult`, theo đúng điều kiện của GET …/participants/me (câu đã khoá ở
+   * chế độ giáo viên, AC-58): lần ghi đầu luôn `lastResult: null`; gửi lặp (DUPLICATE) sau khi câu khoá thì có.
+   * Tuỳ chọn: thiếu thì máy khách gọi GET …/participants/me như trước.
+   */
+  state?: ParticipantStateView;
 }
 
 /**
@@ -422,11 +430,49 @@ export const LIVE_SIGNAL_REASONS = [
 ] as const;
 export type LiveSignalReason = (typeof LIVE_SIGNAL_REASONS)[number];
 
-/** Payload của sự kiện `live.changed`. Không mang dữ liệu nghiệp vụ: nhận xong thì gọi lại REST (RISK-04). */
+/**
+ * Phần trạng thái chung của cả phòng, gửi kèm tín hiệu cả phòng (session.started, question.opened, session.ended) để
+ * máy khách đổi màn ngay khi nhận tín hiệu, không chờ một lượt gọi lại REST (ADR-0016).
+ *
+ * Chỉ gồm thứ mọi kết nối trong phòng đều được thấy đúng lúc đó qua GET …/participants/me: trạng thái phiên, câu vừa
+ * mở ở dạng người chơi và mốc khoá câu. Không bao giờ có đáp án đúng, đúng sai, điểm, hạng, lựa chọn hay thông tin
+ * của người khác (RB-16, RB-29, RISK-04): máy chủ dựng `question` bằng đúng mapper của REST (toQuestionForPlayer).
+ */
+export interface LiveSignalState {
+  status: LiveSessionStatus;
+  /**
+   * Câu vừa mở cho cả phòng, không có đáp án (RB-16). Chế độ giáo viên: câu chung. Chế độ tự động: chỉ có ở
+   * session.started (mọi người cùng bắt đầu câu 0 một mốc, RB-38); sau đó mỗi người một nhịp nên không có tín hiệu
+   * cả phòng. null khi phiên đã kết thúc.
+   */
+  question: AnyQuestionForPlayer | null;
+  /** Mốc khoá câu theo giờ máy chủ (RB-26); null khi không có câu. */
+  questionEndsAt: IsoDate | null;
+}
+
+/** Số người chưa bị loại đã trả lời câu `questionIndex`, gửi kèm answer.received (chỉ chủ phiên nhận). */
+export interface LiveSignalAnswered {
+  questionIndex: number;
+  count: number;
+}
+
+/**
+ * Payload của sự kiện `live.changed`. REST vẫn là nguồn sự thật: `state` và `answered` chỉ là bản sao sớm của thứ
+ * người nhận đằng nào cũng đọc được qua REST ngay sau đó (ADR-0016, bổ sung ADR-0003 mục 2). Máy khách không hiểu hai
+ * trường này thì bỏ qua và gọi lại REST như trước.
+ */
 export interface LiveSignal {
   sessionId: Id;
   reason: LiveSignalReason;
+  /**
+   * Giờ máy chủ lúc phát, luôn sau lúc thay đổi đã ghi xong. So với serverTime của phản hồi REST để biết bên nào mới
+   * hơn: phản hồi REST có serverTime cũ hơn tín hiệu đã áp thì bỏ.
+   */
   serverTime: IsoDate;
+  /** Chỉ có ở session.started, question.opened, session.ended. */
+  state?: LiveSignalState;
+  /** Chỉ có ở answer.received của chế độ giáo viên chuyển câu; chỉ phòng của chủ phiên nhận. */
+  answered?: LiveSignalAnswered;
 }
 
 // ---------- Điểm theo tốc độ (BRD v1.0 RB-110, Q16) ----------

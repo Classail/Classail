@@ -20,7 +20,11 @@ import type {
 import { hashToken } from '../../common/auth/participant-token.decorator';
 import { SupabaseJwtGuard } from '../../common/auth/supabase-jwt.guard';
 import { AppError } from '../../common/errors/app-error';
-import { EVENTS, type LiveChangedEvent } from '../../common/events';
+import {
+  EVENTS,
+  type LiveChangedEvent,
+  type LiveParticipantTokenEvent,
+} from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { LivePolicy } from './live.policy';
 import { LIVE_REPOSITORY, type LiveRepository } from './live.repository';
@@ -31,7 +35,13 @@ const DEV_HEADER = 'x-dev-account-id';
 /** Kết nối đã qua bắt tay, lưu ở socket.data.live. */
 export type LiveConnection =
   | { sessionId: string; role: 'host'; accountId: string }
-  | { sessionId: string; role: 'participant'; participantId: string };
+  | {
+      sessionId: string;
+      role: 'participant';
+      participantId: string;
+      /** Bản băm của vé đã bắt tay (không phải vé, NFR-06): vé bị thay thì kết nối này phải rời phòng. */
+      tokenHash: string;
+    };
 
 type ServerEvents = Record<
   typeof LIVE_SOCKET.event,
@@ -100,8 +110,30 @@ export function signalRooms(event: LiveChangedEvent): string[] {
 }
 
 /**
- * Gateway Socket.IO của phiên live (SCRUM-99, ADR-0003). Chỉ báo hiệu: phát `live.changed` kèm
- * `{ sessionId, reason, serverTime }`, máy khách nhận xong thì gọi lại REST. Máy khách không emit gì.
+ * Phần dữ liệu đi kèm tín hiệu (ADR-0016), lọc lại theo lý do để một chỗ gọi nhầm ở service cũng không đưa được dữ
+ * liệu sai phòng (RISK-04):
+ * - `state` (trạng thái chung, câu hỏi dạng người chơi không có đáp án) chỉ đi với tín hiệu cả phòng.
+ * - `answered` (số người đã trả lời) chỉ đi với answer.received, lý do mà signalRooms chỉ gửi cho chủ phiên.
+ */
+export function signalExtras(
+  event: LiveChangedEvent,
+): Pick<LiveSignal, 'state' | 'answered'> {
+  switch (event.reason) {
+    case 'session.started':
+    case 'question.opened':
+    case 'session.ended':
+      return event.state ? { state: event.state } : {};
+    case 'answer.received':
+      return event.answered ? { answered: event.answered } : {};
+    default:
+      return {};
+  }
+}
+
+/**
+ * Gateway Socket.IO của phiên live (SCRUM-99, ADR-0003). Phát `live.changed` kèm `{ sessionId, reason, serverTime }`;
+ * tín hiệu cả phòng kèm thêm trạng thái chung và answer.received kèm số đã trả lời (signalExtras, ADR-0016). REST vẫn
+ * là nguồn sự thật: máy khách đối chiếu lại qua REST. Máy khách không emit gì.
  *
  * - Bắt tay (middleware của namespace `/live`, path `/api/socket.io`), trường `auth` theo `LiveSocketAuth`:
  *   - `{ sessionId, participantToken }`: token phải thuộc đúng phiên và chưa bị loại
@@ -113,6 +145,8 @@ export function signalRooms(event: LiveChangedEvent): string[] {
  *     theo ERROR_CODES.
  * - Gateway nghe EVENTS.liveChanged do LiveService phát (emitChanged) và gửi đúng phòng theo signalRooms.
  *   Người bị loại hoặc tự rời (participant.left kèm participantId) nhận tín hiệu rồi bị ngắt kết nối.
+ * - Quyền kiểm lúc bắt tay, kiểm lại ngay sau khi vào phòng (recheckParticipant), và kết nối dùng vé đã bị thay bị
+ *   ngắt theo EVENTS.liveParticipantToken: không kết nối hết quyền nào ở lại phòng để nhận nội dung câu hỏi.
  * - Không phát tín hiệu theo connect hoặc disconnect: đóng tab hay mất mạng không phải rời phòng (NFR-04).
  * - Không log token (NFR-06). Tín hiệu không chứa tên, email, đáp án hay điểm (RISK-04).
  */
@@ -150,6 +184,32 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection {
       return;
     }
     void socket.join(connectionRooms(conn));
+    if (conn.role === 'participant') void this.recheckParticipant(socket, conn);
+  }
+
+  /**
+   * Kiểm lại quyền sau khi kết nối đã vào phòng. Bắt tay kiểm quyền trước khi vào phòng, nên một lượt bắt tay đang
+   * dở đúng lúc người đó bị loại hay bị thay vé có thể vào phòng sau khi lệnh ngắt đã chạy xong. Vào phòng rồi mới
+   * kiểm thì hoặc lệnh ngắt thấy kết nối này, hoặc lượt kiểm này thấy thay đổi: không còn khe nào để một kết nối hết
+   * quyền ở lại phòng và nhận nội dung câu hỏi kèm tín hiệu (ADR-0016, RB-19, RB-41).
+   */
+  private async recheckParticipant(
+    socket: LiveSocket,
+    conn: Extract<LiveConnection, { role: 'participant' }>,
+  ): Promise<void> {
+    try {
+      const me = await this.repo.findParticipant(
+        conn.sessionId,
+        conn.participantId,
+      );
+      if (!me || me.kickedAt || me.tokenHash !== conn.tokenHash)
+        socket.disconnect(true);
+    } catch (e) {
+      // Vừa bắt tay xong nên lỗi đọc ở đây là lỗi tạm thời của database: giữ kết nối, lần ngắt theo sự kiện vẫn chạy.
+      this.logger.warn(
+        `Không kiểm lại được người tham gia sau khi vào phòng: ${e instanceof Error ? e.name : typeof e}`,
+      );
+    }
   }
 
   @OnEvent(EVENTS.liveChanged)
@@ -158,14 +218,48 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection {
       sessionId: event.sessionId,
       reason: event.reason,
       serverTime: this.clock.now().toISOString(),
+      ...signalExtras(event),
     };
     this.server.to(signalRooms(event)).emit(LIVE_SOCKET.event, signal);
 
     // RB-41: tín hiệu đi trước gói ngắt kết nối trên cùng đường truyền nên người bị loại vẫn nhận được.
-    if (event.reason === 'participant.left' && event.participantId)
-      this.server
-        .in(liveRooms.participant(event.sessionId, event.participantId))
-        .disconnectSockets();
+    if (event.reason === 'participant.left' && event.participantId) {
+      const room = liveRooms.participant(event.sessionId, event.participantId);
+      // Ngắt ngay kết nối nằm ở instance này: lệnh ngắt toàn cụm của Redis adapter chỉ chạy sau khi đi một vòng qua
+      // Redis, trong lúc đó người vừa bị loại còn ở phòng chung và có thể nhận tín hiệu kèm câu hỏi (ADR-0016).
+      this.server.local.in(room).disconnectSockets();
+      this.server.in(room).disconnectSockets();
+    }
+  }
+
+  /**
+   * Vé của một người tham gia vừa được cấp hoặc thay (live lớp vào lại từ thiết bị khác, cùng tài khoản vào lại):
+   * ngắt mọi kết nối của người đó đã bắt tay bằng vé khác. Kết nối của thiết bị mới (đúng vé) được giữ. Ngắt ngay
+   * các kết nối ở instance này, rồi hỏi các instance khác qua adapter.
+   */
+  @OnEvent(EVENTS.liveParticipantToken)
+  handleParticipantToken(event: LiveParticipantTokenEvent): void {
+    const room = liveRooms.participant(event.sessionId, event.participantId);
+    const outdated = (data: SocketData) =>
+      data.live?.role === 'participant' &&
+      data.live.tokenHash !== event.tokenHash;
+    for (const id of this.server.adapter.rooms.get(room) ?? []) {
+      const socket = this.server.sockets.get(id);
+      if (socket && outdated(socket.data)) socket.disconnect(true);
+    }
+    this.server
+      .in(room)
+      .fetchSockets()
+      .then(
+        (sockets) => {
+          for (const socket of sockets)
+            if (outdated(socket.data)) socket.disconnect(true);
+        },
+        (e: unknown) =>
+          this.logger.warn(
+            `Không hỏi được các instance khác để ngắt kết nối dùng vé cũ: ${e instanceof Error ? e.name : typeof e}`,
+          ),
+      );
   }
 
   private async authenticate(socket: LiveSocket): Promise<LiveConnection> {
@@ -175,12 +269,16 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection {
     const participantToken = text(auth['participantToken']);
     if (participantToken) {
       // Không tra phiên trước: token sai hay của phiên khác đều là PARTICIPANT_NOT_FOUND (AC-08).
-      const me = await this.repo.findParticipantByTokenHash(
-        hashToken(participantToken),
-      );
+      const tokenHash = hashToken(participantToken);
+      const me = await this.repo.findParticipantByTokenHash(tokenHash);
       this.policy.assertParticipantOf(me, sessionId);
       this.policy.assertNotKicked(me);
-      return { sessionId, role: 'participant', participantId: me.id };
+      return {
+        sessionId,
+        role: 'participant',
+        participantId: me.id,
+        tokenHash,
+      };
     }
 
     const token = text(auth['token']);

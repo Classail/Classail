@@ -3,7 +3,9 @@
 import type {
   AuditAction,
   Id,
+  LiveSignalAnswered,
   LiveSignalReason,
+  LiveSignalState,
   OrgRole,
 } from '@classail/contracts';
 
@@ -14,6 +16,8 @@ export const EVENTS = {
   assignmentClosed: 'assignment.closed',
   /** live phát mỗi khi trạng thái phiên đổi; live.gateway.ts (SCRUM-99, ADR-0003) đẩy tín hiệu cho trình duyệt. */
   liveChanged: 'live.changed',
+  /** live phát khi vé của một người tham gia vừa được cấp hoặc thay; live.gateway.ts ngắt kết nối còn dùng vé cũ. */
+  liveParticipantToken: 'live.participant-token',
   /** Mọi mô-đun phát sau thao tác quan trọng (RB-69); infrastructure/audit/audit.listener.ts ghi audit_logs (F38). */
   auditAction: 'audit.action',
   /** essay-exams phát khi chạm hạn mức chi phí AI (RB-81); notifications báo chủ bài. */
@@ -69,6 +73,25 @@ export interface LiveChangedEvent {
   reason: LiveSignalReason;
   /** Chỉ có ở participant.left khi chủ phiên loại một người: Gateway báo riêng người đó rồi ngắt kết nối (RB-41). */
   participantId?: Id;
+  /**
+   * Trạng thái chung của cả phòng ngay sau thay đổi (ADR-0016), chỉ với session.started, question.opened,
+   * session.ended. Không có đáp án hay dữ liệu của riêng ai (RB-16, RISK-04).
+   */
+  state?: LiveSignalState;
+  /** Số người đã trả lời câu đang mở, chỉ với answer.received ở chế độ giáo viên; Gateway chỉ gửi cho chủ phiên. */
+  answered?: LiveSignalAnswered;
+}
+
+/**
+ * Vé (participantToken) của một người tham gia vừa được cấp hoặc thay: vào lại từ thiết bị khác ở live lớp, hoặc cùng
+ * tài khoản vào lại phòng. Gateway ngắt mọi kết nối của người đó đã bắt tay bằng vé khác, vì tín hiệu cả phòng mang
+ * nội dung câu hỏi (ADR-0016) và vé cũ không còn quyền đọc. Chỉ mang bản băm, không mang vé (NFR-06).
+ */
+export interface LiveParticipantTokenEvent {
+  sessionId: Id;
+  participantId: Id;
+  /** Bản băm của vé đang có hiệu lực. */
+  tokenHash: string;
 }
 
 /** Phát sau khi thao tác đã ghi thành công vào database, không phát khi thao tác lỗi. Không kèm email, tên, đáp án. */

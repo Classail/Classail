@@ -1942,6 +1942,121 @@ describe('ReportsService', () => {
       expect(withoutAntiCheat?.attempts[0]?.violations).toBeUndefined();
     });
 
+    describe('ReportsPrismaRepository.findLiveWithResults: gộp đợt gọi bảng xếp hạng lúc phiên kết thúc', () => {
+      const LIVE = '44444444-4444-4444-8444-444444444444';
+      /** Database giả: mỗi lượt đọc chờ tới khi test gọi `release` của lượt đó. */
+      function setup() {
+        const releases: ((row: unknown) => void)[] = [];
+        const findUnique = jest.fn(
+          () => new Promise((resolve) => releases.push(resolve)),
+        );
+        const repository = new ReportsPrismaRepository({
+          db: { liveSession: { findUnique } },
+        } as unknown as PrismaService);
+        return { repository, findUnique, releases };
+      }
+      const flush = async () => {
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      };
+
+      it('121 request cùng lúc chỉ còn hai lượt đọc database: lượt đang chạy và một lượt dùng chung', async () => {
+        const { repository, findUnique, releases } = setup();
+        const first = repository.findLiveWithResults(LIVE);
+        const rest = Array.from({ length: 120 }, () =>
+          repository.findLiveWithResults(LIVE),
+        );
+        await flush();
+        expect(findUnique).toHaveBeenCalledTimes(1);
+
+        const older = { id: LIVE, status: 'ENDED', participants: [], n: 1 };
+        releases[0](older);
+        await expect(first).resolves.toBe(older);
+        await flush();
+        // Lượt dùng chung chỉ bắt đầu sau khi lượt đang chạy xong.
+        expect(findUnique).toHaveBeenCalledTimes(2);
+        const newer = { id: LIVE, status: 'ENDED', participants: [], n: 2 };
+        releases[1](newer);
+        const results: unknown[] = await Promise.all(rest);
+        expect(results.every((row) => row === newer)).toBe(true);
+
+        // Đọc xong thì không giữ lại: request sau đó đọc database lần nữa.
+        const later = repository.findLiveWithResults(LIVE);
+        await flush();
+        expect(findUnique).toHaveBeenCalledTimes(3);
+        releases[2](newer);
+        await expect(later).resolves.toBe(newer);
+      });
+
+      it('request tới sau một lần ghi không nhận kết quả của lượt đọc bắt đầu trước lần ghi đó (RB-104, RB-28)', async () => {
+        const { repository, releases } = setup();
+        // Lượt đọc A bắt đầu; sau đó chủ phiên chấm lại (hoặc phiên kết thúc); rồi request B tới.
+        const before = repository.findLiveWithResults(LIVE);
+        const after = repository.findLiveWithResults(LIVE);
+        await flush();
+        releases[0]({ id: LIVE, status: 'RUNNING', score: 100 });
+        await expect(before).resolves.toMatchObject({ score: 100 });
+        await flush();
+        releases[1]({ id: LIVE, status: 'ENDED', score: 200 });
+        await expect(after).resolves.toMatchObject({
+          status: 'ENDED',
+          score: 200,
+        });
+      });
+
+      it('lượt dùng chung lỗi thì mọi request chờ nó nhận cùng lỗi, không giữ gì lại, request sau đọc được', async () => {
+        const ended = { id: LIVE, status: 'ENDED', participants: [] };
+        const findUnique = jest
+          .fn()
+          .mockResolvedValueOnce(ended)
+          .mockRejectedValueOnce(new Error('P2024'))
+          .mockResolvedValue(ended);
+        const repository = new ReportsPrismaRepository({
+          db: { liveSession: { findUnique } },
+        } as unknown as PrismaService);
+        const first = repository.findLiveWithResults(LIVE);
+        const queued = Array.from({ length: 120 }, () =>
+          repository.findLiveWithResults(LIVE),
+        );
+        await expect(first).resolves.toBe(ended);
+        const settled = await Promise.allSettled(queued);
+        expect(
+          settled.every(
+            (result) =>
+              result.status === 'rejected' &&
+              (result.reason as Error).message === 'P2024',
+          ),
+        ).toBe(true);
+        expect(findUnique).toHaveBeenCalledTimes(2);
+        expect(
+          (
+            repository as unknown as {
+              liveResultsLoading: Map<string, unknown>;
+            }
+          ).liveResultsLoading.size,
+        ).toBe(0);
+        await expect(repository.findLiveWithResults(LIVE)).resolves.toBe(ended);
+        expect(findUnique).toHaveBeenCalledTimes(3);
+      });
+
+      it('lượt đọc lỗi không kẹt lại: request đang xếp hàng và request sau đó vẫn đọc được', async () => {
+        const failing = jest
+          .fn()
+          .mockRejectedValueOnce(new Error('P1001'))
+          .mockResolvedValue({ id: LIVE, status: 'ENDED', participants: [] });
+        const repository = new ReportsPrismaRepository({
+          db: { liveSession: { findUnique: failing } },
+        } as unknown as PrismaService);
+        const first = repository.findLiveWithResults(LIVE);
+        const queued = repository.findLiveWithResults(LIVE);
+        await expect(first).rejects.toThrow('P1001');
+        await expect(queued).resolves.toMatchObject({ status: 'ENDED' });
+        await expect(
+          repository.findLiveWithResults(LIVE),
+        ).resolves.toMatchObject({ status: 'ENDED' });
+        expect(failing).toHaveBeenCalledTimes(3);
+      });
+    });
+
     it('CSV có BOM UTF-8, ô trong ngoặc kép, dấu " nhân đôi, chặn ô bắt đầu bằng = + - @ tab CR', () => {
       const csv = toCsv([
         ['Người tham gia', 'Điểm'],

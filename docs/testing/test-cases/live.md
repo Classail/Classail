@@ -478,7 +478,7 @@ Phạm vi: mở phiên live mở và live lớp, PIN, link và mã QR, khách v�
   3. Một khách trả lời câu 1; Hà xem `GET /live-sessions/{id}`.
 - Kết quả mong đợi:
   1. 200, `currentIndex` = 1, `questionEndsAt` tính từ lúc máy chủ mở câu 1.
-  2. Mỗi khách thấy `question.index` = 1 trong 3 giây (NFR-01); tín hiệu chỉ chứa `sessionId`, `reason`, `serverTime`.
+  2. Mỗi khách thấy `question.index` = 1 trong 3 giây (NFR-01); tín hiệu `question.opened` chỉ thêm `state` (câu vừa mở ở dạng người chơi, không có đáp án, và mốc khoá câu; ADR-0016).
   3. `answeredCount` = 1; hết giờ không tự chuyển câu.
 
 ## TC-LIV-023: Bấm chuyển câu lặp không bỏ câu

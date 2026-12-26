@@ -56,6 +56,31 @@ describe('liveApi qua lớp gọi REST chung (SCRUM-289)', () => {
     expect(sentHeaders().get('Authorization')).toBeNull();
   });
 
+  it('request live có hạn chờ: treo quá hạn thì báo lỗi mạng thay vì đứng mãi', async () => {
+    fetchMock.mockResolvedValue(json(200, { sessionId: 's-1' }));
+    await liveApi.me('s-1', 'tok-an');
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.signal?.aborted).toBe(false);
+
+    // Tra PIN, vào phòng, tạo phiên không có hạn chờ: máy chủ đang khởi động lại trả lời chậm, và huỷ một POST vào
+    // phòng đã tới máy chủ rồi bấm lại sẽ tạo người trùng.
+    fetchMock.mockResolvedValue(json(200, { sessionId: 's-1' }));
+    await liveApi.lookup('123456');
+    await liveApi.join('s-1', { name: 'Minh Anh' });
+    expect(fetchMock.mock.calls[1][1].signal).toBeUndefined();
+    expect(fetchMock.mock.calls[2][1].signal).toBeUndefined();
+
+    // fetch bị huỷ vì quá hạn ném TimeoutError: nơi gọi nhận ApiError NETWORK như khi mất mạng.
+    fetchMock.mockRejectedValueOnce(
+      new DOMException('The operation timed out.', 'TimeoutError'),
+    );
+    await expect(liveApi.me('s-1', 'tok-an')).rejects.toMatchObject({
+      status: 0,
+      code: 'NETWORK',
+    });
+  });
+
   it('chủ phiên gửi Bearer; chưa đăng nhập thì báo 401 mà không gọi máy chủ', async () => {
     await expect(liveApi.host('s-1')).rejects.toMatchObject({
       status: 401,
