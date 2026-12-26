@@ -78,7 +78,7 @@ export const gHelp = defineMessages(
       },
       joinClass: {
         title: 'Vào lớp bằng mã',
-        s1: 'Ở mục Nhóm, bấm Vào bằng mã, nhập Mã lớp 6 ký tự giảng viên đưa (ví dụ K7P2QX) rồi bấm Vào lớp.',
+        s1: 'Ở mục Nhóm, bấm Vào bằng mã, nhập Mã nhóm 6 ký tự giảng viên đưa (ví dụ K7P2QX) rồi bấm Vào nhóm.',
         s2: 'Hoặc quét mã QR giảng viên chiếu trên lớp: mã được điền sẵn.',
         s3: 'Bài giảng viên giao hiện ở Trang chủ, mục Bài cần làm, và trong trang của nhóm.',
       },
@@ -199,7 +199,7 @@ export const gHelp = defineMessages(
       },
       joinClass: {
         title: 'Join a class with a code',
-        s1: 'Under Groups, select Join with a code, enter the 6-character class code from your teacher (for example K7P2QX), then select Join class.',
+        s1: 'Under Groups, select Join with a code, enter the 6-character group code from your teacher (for example K7P2QX), then select Join group.',
         s2: 'Or scan the QR code your teacher shows in class: the code is filled in for you.',
         s3: 'Assignments appear on Home under To do, and on the group page.',
       },

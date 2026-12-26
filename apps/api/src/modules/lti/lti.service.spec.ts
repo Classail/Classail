@@ -494,7 +494,11 @@ async function expectCode(p: Promise<unknown>, code = 'UNAUTHENTICATED') {
 }
 
 const ticketOf = (url: string) => new URL(url).hash.replace('#t=', '');
-const user = (id: string) => ({ id }) as AuthUser;
+const user = (id: string) =>
+  ({
+    id,
+    email: id === HA ? 'ha.nt@hcmus.edu.vn' : 'minh.tran@hcmus.edu.vn',
+  }) as AuthUser;
 
 /** Trần Minh (sub 5) và Nguyễn Thu Hà (sub 3) đã nối tài khoản với Moodle từ trước. */
 function remember({ repo }: { repo: FakeRepo }) {
@@ -1219,6 +1223,36 @@ describe('LMS Đã xác minh, tài khoản có sẵn (SCRUM-396, SCRUM-397)', ()
     );
     ctx.repo.userLinks.set('p-moodle 5', MINH);
     await expectCode(launch(ctx), 'REGULAR_ACCOUNT_ONLY');
+  });
+
+  it('tên miền đã bỏ khỏi LMS: tài khoản đã nối không được cấp phiên (SCRUM-405)', async () => {
+    const ctx = makeService({ supabase: true });
+    ctx.repo.accounts[0].email = 'minh.tran@student.hcmus.edu.vn';
+    ctx.repo.userLinks.set('p-moodle 5', MINH);
+    expect(await launch(ctx)).toContain('/lti/launch#t=');
+
+    // Kiểm theo email của tài khoản Classail, không theo email LMS gửi.
+    ctx.repo.platforms[0] = platform({ emailDomains: ['fit.hcmus.edu.vn'] });
+    for (const email of [undefined, 'minh.tran@fit.hcmus.edu.vn'])
+      await expect(launch(ctx, { email })).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+        detail: expect.stringContaining('fit.hcmus.edu.vn'),
+      });
+
+    // Thêm lại tên miền thì dùng tiếp được, không phải nối lại.
+    ctx.repo.platforms[0] = platform();
+    expect(await launch(ctx)).toContain('/lti/launch#t=');
+  });
+
+  it('tên miền bị bỏ giữa lúc mở và lúc xác nhận: không nối được (SCRUM-405)', async () => {
+    const ctx = makeService();
+    const code = codeOf(await launch(ctx));
+    ctx.repo.platforms[0] = platform({ emailDomains: ['fit.hcmus.edu.vn'] });
+    await expectCode(
+      ctx.service.openLaunch(user(MINH), { launch: code, confirm: true }),
+      'NOT_FOUND',
+    );
+    expect(ctx.repo.userLinks.size).toBe(0);
   });
 
   it('không tạo được tài khoản mới vì email vừa có người đăng ký: không nối vào tài khoản đó', async () => {

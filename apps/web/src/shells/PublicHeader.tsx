@@ -134,7 +134,7 @@ export function PublicHeader({ title }: { title?: React.ReactNode } = {}) {
                   </Button>
                 )}
                 <Bell_ />
-                <AccountMenu compact noRole />
+                <AccountMenu compact showName noRole />
               </>
             ) : (
               <>

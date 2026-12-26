@@ -66,9 +66,19 @@ Hai bên trao đổi giá trị: quản trị LMS dán địa chỉ của Classa
 
 Giá trị Canvas và Blackboard ở đây lấy từ tài liệu công khai của hai hãng, chưa thử trên hệ thống thật; luôn kiểm lại theo trang cấu hình của LMS.
 
-- **Tên miền email**: chỉ email thuộc các tên miền này (kể cả tên miền con) được ghép hoặc tạo tài khoản; ví dụ `hcmus.edu.vn` nhận cả `fit.hcmus.edu.vn`, `student.hcmus.edu.vn`.
+- **Tên miền email**: chỉ email thuộc các tên miền này (kể cả tên miền con) được ghép hoặc tạo tài khoản; ví dụ `hcmus.edu.vn` nhận cả `fit.hcmus.edu.vn`, `student.hcmus.edu.vn`. Danh sách này áp cho mọi lần mở: bỏ một tên miền thì tài khoản Classail có email thuộc tên miền đó không vào được từ LMS nữa, kể cả đã ghép từ trước; thêm lại thì dùng tiếp.
 
 Một LMS dùng nhiều Client ID (ví dụ hai tool trên cùng Moodle) thì khai báo hai dòng; cặp (Platform ID, Client ID) là duy nhất.
+
+**Sửa một LMS đang có người dùng.** Mã người dùng và mã hoạt động chỉ có nghĩa trong một LMS, nên Classail xoá liên kết cũ khi đội vận hành đổi nơi cấp chúng; trang quản trị báo trước khi lưu:
+
+| Đổi                                                 | Ghép người dùng                | Liên kết hoạt động |
+| --------------------------------------------------- | ------------------------------ | ------------------ |
+| Platform ID                                         | Xoá                            | Xoá                |
+| Client ID, Public keyset URL                        | Xoá, ghép lại ở lần mở kế tiếp | Giữ                |
+| Tên, loại, Deployment ID, tên miền, hai URL còn lại | Giữ                            | Giữ                |
+
+LMS được cài lại từ đầu mà giữ nguyên địa chỉ thì Classail không tự biết: xoá LMS rồi khai báo lại, không dùng tiếp dòng cũ.
 
 **LMS tự khai báo** (`/lti/platforms`) thêm các ràng buộc sau; sai thì báo lỗi ngay ở ô đó:
 

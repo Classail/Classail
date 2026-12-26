@@ -75,21 +75,11 @@ export function PublicQuizCard({
           <h3 className="h3" style={{ overflowWrap: 'anywhere' }}>
             {quiz.title}
           </h3>
-          <p className="sm muted">
+          <p className="sm muted quiz-card-author">
             {quiz.authorName} ·{' '}
             {t('quizzes.questions', { count: quiz.questionCount })}
           </p>
-          <div
-            style={{
-              marginTop: 'auto',
-              paddingTop: 6,
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '4px 12px',
-            }}
-          >
+          <div className="quiz-card-stats">
             <span
               className="sm muted"
               style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}
@@ -192,6 +182,7 @@ function PublicQuizSearch() {
     <form
       role="search"
       aria-label={t('quizzes.search')}
+      className="quiz-search"
       onSubmit={(e) => {
         e.preventDefault();
         nav(P.exploreSearch(term.trim()));

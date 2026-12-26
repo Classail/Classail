@@ -63,9 +63,10 @@ describe('PublicHeader: máy tính', () => {
         ['Hoạt động', '/activities'],
       ]);
       expect(screen.queryByRole('link', { name: 'Vào làm việc' })).toBeNull();
-      expect(
-        screen.getByRole('button', { name: 'Tài khoản: Trần Minh Anh' }),
-      ).toBeTruthy();
+      const account = screen.getByRole('button', {
+        name: 'Tài khoản: Trần Minh Anh',
+      });
+      expect(within(account).getByText('Trần Minh Anh')).toBeTruthy();
     },
   );
 
