@@ -67,7 +67,7 @@ export function JoinClass() {
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (res?.kind === 'joined') {
-      nav(P.learnerHome);
+      nav(P.joinedGroup(res.joined.classId));
       return;
     }
     if (busy || !code.trim()) return;
@@ -119,7 +119,7 @@ export function JoinClass() {
           onClick={() => void submit()}
           disabled={busy || (!code.trim() && !res)}
         >
-          {res?.kind === 'joined' ? t('common.backHome') : t('join.submit')}
+          {res?.kind === 'joined' ? t('join.openGroup') : t('join.submit')}
         </Button>
       }
     >

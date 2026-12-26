@@ -50,9 +50,10 @@ function modeLabel(mode: Mode) {
  * `compact` dùng ở thanh trên: chỉ ảnh đại diện, mở xuống dưới, canh phải. `rail` dùng khi thanh bên thu gọn: chỉ ảnh
  * đại diện, mở lên trên, canh trái.
  *
- * Ảnh đại diện mang màu và biểu tượng của vai trò đang dùng (`role`, mặc định theo giao diện đang dùng); nút đọc
- * "Tài khoản: <tên>, <vai trò>". `roleAvatar={false}` giữ ảnh đại diện màu cát khi đầu trang đã có ô vai trò (RoleDot).
- * `noRole`: trang ngoài khu làm việc (PublicHeader), nơi tài khoản không mang vai trò: ảnh màu cát, nút chỉ đọc tên.
+ * Tài khoản thường không mang vai trò (vai trò tính theo từng nhóm, RB-149): ảnh đại diện màu cát, nút đọc
+ * "Tài khoản: <tên>". Chỉ tài khoản quản trị tổ chức (`role="admin"`) có màu, biểu tượng và tên vai trò;
+ * `roleAvatar={false}` giữ ảnh màu cát khi đầu trang đã có ô vai trò (RoleDot).
+ * `noRole`: đầu trang có tab (PublicHeader): không vai trò, không có mục đổi giao diện vì mọi trang nằm sẵn ở tab.
  * `onNavigate` chạy trước khi mục nào đó mở trang khác: drawer của trang ngoài đóng mình cả khi mục trỏ về trang đang mở.
  * `onSettings` thay cách mở hộp Cài đặt: drawer mobile đóng mình trước để focus vào được hộp Cài đặt.
  */
@@ -88,17 +89,15 @@ export function AccountMenu({
   const t = useT(aShell);
   const th = useT(gHelp);
   if (!me) return null;
-  const role: Role =
-    roleProp ??
-    (mode === 'admin' ? 'admin' : mode === 'learner' ? 'learner' : 'teacher');
-  const roleName = tu(`role.${role}`);
-  const accountLabel = noRole
-    ? t('menu.openPlain', { name: me.name })
-    : t('menu.open', { name: me.name, role: roleName });
-  const roleTitle = noRole ? undefined : tu('roleMark', { role: roleName });
+  const admin = !noRole && (roleProp ?? mode) === 'admin';
+  const roleName = tu('role.admin');
+  const accountLabel = admin
+    ? t('menu.open', { name: me.name, role: roleName })
+    : t('menu.openPlain', { name: me.name });
+  const roleTitle = admin ? tu('roleMark', { role: roleName }) : undefined;
   const avatar =
-    roleAvatar && !noRole ? (
-      <RoleAvatar role={role} initials={initials(me.name)} />
+    admin && roleAvatar ? (
+      <RoleAvatar role="admin" initials={initials(me.name)} />
     ) : (
       <span className="avatar" aria-hidden="true">
         {initials(me.name)}
@@ -111,11 +110,17 @@ export function AccountMenu({
       </MenuItem>
       <MenuItem
         icon={LifeBuoy}
-        onAction={() => nav(P.help(mode === 'learner' ? 'learner' : 'teacher'))}
+        onAction={() =>
+          nav(
+            P.help(
+              noRole ? undefined : mode === 'learner' ? 'learner' : 'teacher',
+            ),
+          )
+        }
       >
         {th('menu')}
       </MenuItem>
-      {me.modes
+      {(noRole ? [] : me.modes)
         .filter((m) => m !== mode)
         .map((m) => (
           <MenuItem

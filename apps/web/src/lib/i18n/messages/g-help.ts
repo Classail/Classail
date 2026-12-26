@@ -22,10 +22,10 @@ export const gHelp = defineMessages(
     version: 'Phiên bản {version}',
     teacher: {
       noteTitle: 'Gói Miễn phí và Cá nhân Pro',
-      note: 'Gói nào cũng soạn quiz, tổ chức live bằng mã PIN, tạo lớp hoặc nhóm và giao bài. Bảng điểm, nhập danh sách, live lớp, môn học và chống gian lận có trong gói Cá nhân Pro. Xem gói của bạn ở Cài đặt, mục Gói.',
+      note: 'Gói nào cũng soạn quiz, tổ chức live bằng mã PIN, tạo nhóm và giao bài. Bảng điểm, nhập danh sách, live lớp, môn học và chống gian lận có trong gói Cá nhân Pro. Xem gói của bạn ở Cài đặt, mục Gói.',
       quiz: {
         title: 'Soạn quiz',
-        s1: 'Mở Quiz ở thanh bên, bấm Tạo quiz. Có sẵn câu hỏi trong file thì bấm Nhập từ file (JSON, CSV UTF-8 hoặc .xlsx).',
+        s1: 'Mở mục Quiz, bấm Tạo quiz. Có sẵn câu hỏi trong file thì bấm Nhập từ file (JSON, CSV UTF-8 hoặc .xlsx).',
         s2: 'Đặt tên quiz, bấm Thêm slide rồi chọn dạng câu: Một đáp án, Nhiều đáp án, Đúng / Sai, Điền đáp án, Sắp xếp, Ghép cặp, Khảo sát, Trả lời mở. Bản nháp tự lưu.',
         s3: 'Bấm Kiểm tra & xuất bản, sửa các mục còn thiếu rồi bấm Xuất bản. Bật Công khai nếu muốn mọi người tìm thấy quiz; quiz hiện ở Cộng đồng sau khi quản trị nền tảng duyệt.',
         s4: 'Quiz đã xuất bản chỉ đọc. Muốn sửa thì bấm Tạo bản sửa rồi xuất bản lại; hoạt động đang mở vẫn dùng bản cũ.',
@@ -33,7 +33,7 @@ export const gHelp = defineMessages(
       },
       subject: {
         title: 'Môn học và lớp',
-        s1: 'Mở Môn học, bấm Tạo môn, nhập Mã môn (ví dụ CSC10003) và Tên môn.',
+        s1: 'Ở mục Nhóm, bấm Môn học rồi Tạo môn, nhập Mã môn (ví dụ CSC10003) và Tên môn.',
         s2: 'Trong môn, ở mục Lớp theo học kỳ, bấm Tạo lớp rồi chọn học kỳ và năm học. Lớp cũ chưa thuộc môn nào nằm ở Chưa phân loại; bấm Xếp vào môn để chuyển.',
         s3: 'Ở mục Kho quiz, bấm Thêm quiz để gom quiz dùng cho môn. Một quiz dùng được cho nhiều lớp.',
         s4: 'Ở mục Dùng quiz cho lớp, chọn quiz và lớp rồi bấm Giao bài hoặc Mở live.',
@@ -41,7 +41,7 @@ export const gHelp = defineMessages(
       },
       students: {
         title: 'Nhập sinh viên vào lớp',
-        s1: 'Mở lớp ở mục Lớp, bấm Nhập danh sách. Bấm Tải file mẫu để lấy file .csv có ba cột MSSV, Họ và tên, Email.',
+        s1: 'Mở nhóm ở mục Nhóm, bấm Nhập danh sách. Bấm Tải file mẫu để lấy file .csv có ba cột MSSV, Họ và tên, Email.',
         s2: 'Chọn file .csv hoặc .xlsx, tối đa 500 dòng. Bảng xem trước đánh dấu từng dòng: hợp lệ, đã có tài khoản, đã ở trong lớp, hoặc lỗi như thiếu MSSV, email không hợp lệ, MSSV trùng.',
         s3: 'Bấm nút Nhập sinh viên ở cuối hộp thoại để xác nhận. Sinh viên chưa có tài khoản nhận email kích hoạt; ai đã có tài khoản được thêm vào lớp ngay.',
         s4: 'Nhãn Chưa kích hoạt nằm cạnh tên trong danh sách. Bấm Gửi lại kích hoạt cho từng người, hoặc Gửi lại tất cả chưa kích hoạt.',
@@ -78,14 +78,14 @@ export const gHelp = defineMessages(
       },
       joinClass: {
         title: 'Vào lớp bằng mã',
-        s1: 'Ở Trang chính, bấm Vào lớp bằng mã, nhập Mã lớp 6 ký tự giảng viên đưa (ví dụ K7P2QX) rồi bấm Vào lớp.',
+        s1: 'Ở mục Nhóm, bấm Vào bằng mã, nhập Mã lớp 6 ký tự giảng viên đưa (ví dụ K7P2QX) rồi bấm Vào lớp.',
         s2: 'Hoặc quét mã QR giảng viên chiếu trên lớp: mã được điền sẵn.',
-        s3: 'Bài giảng viên giao cho lớp hiện ở Trang chính.',
+        s3: 'Bài giảng viên giao hiện ở Trang chủ, mục Bài cần làm, và trong trang của nhóm.',
       },
       homework: {
         title: 'Làm bài về nhà',
-        s1: 'Ở Trang chính, bấm Bắt đầu làm bài trên thẻ bài.',
-        s2: 'Mỗi câu trả lời được lưu ngay. Bạn có thể dừng rồi bấm Tiếp tục làm bài sau, kể cả trên máy khác. Bấm Câu trước, Câu tiếp để chuyển câu.',
+        s1: 'Ở Trang chủ, mục Bài cần làm, bấm Làm bài rồi bấm Bắt đầu. Bấm Mọi bài để xem cả bài đã nộp và đã chốt.',
+        s2: 'Mỗi câu trả lời được lưu ngay. Bạn có thể dừng rồi bấm Làm tiếp sau, kể cả trên máy khác. Bấm Câu trước, Câu tiếp để chuyển câu.',
         s3: 'Bấm Nộp bài. Hộp thoại nhắc các câu chưa trả lời; đã nộp thì không sửa được.',
         tip: 'Mỗi tài khoản làm một lượt, không giới hạn giờ. Giảng viên đóng bài trước khi bạn nộp thì bài được chốt với các câu đã lưu.',
       },
@@ -97,15 +97,15 @@ export const gHelp = defineMessages(
       },
       grades: {
         title: 'Xem điểm',
-        s1: 'Điểm bài về nhà hiện khi giảng viên đóng bài. Mở bài đã nộp ở Lịch sử để xem điểm và Xem lại từng câu.',
-        s2: 'Mở Điểm của tôi để xem điểm từng lớp theo thang 10 và điểm trung bình. Mục chưa làm ghi Chưa tham gia.',
+        s1: 'Điểm bài về nhà hiện khi giảng viên đóng bài. Ở mục Hoạt động, bấm Lịch sử của tôi rồi mở bài đã nộp để xem điểm và Xem lại từng câu.',
+        s2: 'Ở Trang chủ, bấm Mọi bài rồi Điểm của tôi để xem điểm từng lớp theo thang 10 và điểm trung bình. Mục chưa làm ghi Chưa tham gia.',
         s3: 'Điểm live hiện khi phiên kết thúc.',
       },
     },
     account: {
       settings: {
         title: 'Cài đặt',
-        s1: 'Mở menu tài khoản (tên của bạn ở góc màn hình) và chọn Cài đặt. Trên điện thoại, Người học bấm Cài đặt ở thanh dưới.',
+        s1: 'Mở menu tài khoản (tên của bạn ở góc màn hình) và chọn Cài đặt. Trên điện thoại, bấm ☰ rồi Cài đặt.',
         s2: 'Ở mục Tài khoản, đổi Tên hiển thị trong Hồ sơ. Mục Giao diện chọn Sáng, Tối hoặc Theo máy; mục Ngôn ngữ chọn Tiếng Việt hoặc English.',
         s3: 'Bấm Đổi mật khẩu để nhận mã và liên kết đặt lại qua email (hiệu lực 1 giờ). Quên mật khẩu thì bấm Quên mật khẩu? ở trang đăng nhập.',
         s4: 'Ở mục Quyền riêng tư, bấm Tải dữ liệu của tôi để tải bản JSON, hoặc Xoá tài khoản của tôi. Xoá tài khoản không hoàn tác được; tên và email được ẩn danh, kết quả học tập vẫn giữ cho lớp.',
@@ -143,10 +143,10 @@ export const gHelp = defineMessages(
     version: 'Version {version}',
     teacher: {
       noteTitle: 'Free and Personal Pro plans',
-      note: 'Every plan lets you create quizzes, host live sessions with a PIN, create classes or groups and assign work. The gradebook, list import, class live, courses and anti-cheating are part of Personal Pro. See your plan under Settings, Plan.',
+      note: 'Every plan lets you create quizzes, host live sessions with a PIN, create groups and assign work. The gradebook, list import, class live, courses and anti-cheating are part of Personal Pro. See your plan under Settings, Plan.',
       quiz: {
         title: 'Create a quiz',
-        s1: 'Open Quizzes in the sidebar and select Create quiz. If your questions are in a file, select Import from file (JSON, UTF-8 CSV or .xlsx).',
+        s1: 'Open the Quiz tab and select Create quiz. If your questions are in a file, select Import from file (JSON, UTF-8 CSV or .xlsx).',
         s2: 'Name the quiz, select Add slide and pick a question type: Single choice, Multiple choice, True / False, Fill in the blank, Ordering, Matching, Poll, Open-ended. The draft saves automatically.',
         s3: 'Select Check & publish, fix anything missing, then select Publish. Turn on Public if you want everyone to find the quiz; it appears in Community once a platform admin approves it.',
         s4: 'A published quiz is read-only. To change it, select Create revision and publish again; open activities keep using the old version.',
@@ -154,7 +154,7 @@ export const gHelp = defineMessages(
       },
       subject: {
         title: 'Courses and classes',
-        s1: 'Open Courses, select Create course, and enter the course code (for example CSC10003) and course name.',
+        s1: 'Under Groups, select Courses, then Create course, and enter the course code (for example CSC10003) and course name.',
         s2: 'In the course, under Classes by semester, select Create class and pick the semester and school year. Older classes without a course are under Unsorted; select Add to course to move them.',
         s3: 'Under Quiz bank, select Add quiz to collect the quizzes for the course. One quiz can be used with many classes.',
         s4: 'Under Use a quiz with a class, pick a quiz and a class, then select Assign or Start live.',
@@ -162,7 +162,7 @@ export const gHelp = defineMessages(
       },
       students: {
         title: 'Import students into a class',
-        s1: 'Open the class under Classes and select Import students. Select Download template to get a .csv file with three columns: student ID (MSSV), full name (Họ và tên) and Email.',
+        s1: 'Open the group under Groups and select Import students. Select Download template to get a .csv file with three columns: student ID (MSSV), full name (Họ và tên) and Email.',
         s2: 'Choose a .csv or .xlsx file with up to 500 rows. The preview marks each row as valid, already has an account, already in the class, or an error such as a missing student ID, an invalid email or a duplicate student ID.',
         s3: 'Select the Import students button at the bottom of the dialog to confirm. Students without an account get an activation email; students who already have one are added right away.',
         s4: 'The Status column shows who is Not activated. Select Resend activation for one person, or Resend to all not activated.',
@@ -199,14 +199,14 @@ export const gHelp = defineMessages(
       },
       joinClass: {
         title: 'Join a class with a code',
-        s1: 'On Home, select Join class with code, enter the 6-character class code from your teacher (for example K7P2QX), then select Join class.',
+        s1: 'Under Groups, select Join with a code, enter the 6-character class code from your teacher (for example K7P2QX), then select Join class.',
         s2: 'Or scan the QR code your teacher shows in class: the code is filled in for you.',
-        s3: 'Assignments for the class appear on Home.',
+        s3: 'Assignments appear on Home under To do, and on the group page.',
       },
       homework: {
         title: 'Do an assignment',
-        s1: 'On Home, select Start assignment on the assignment card.',
-        s2: 'Each answer is saved right away. You can stop and select Continue assignment later, even on another device. Use Previous and Next to move between questions.',
+        s1: 'On Home, under To do, select Start, then start the assignment. All assignments also lists the ones you submitted.',
+        s2: 'Each answer is saved right away. You can stop and select Continue later, even on another device. Use Previous and Next to move between questions.',
         s3: 'Select Submit. The dialog reminds you of unanswered questions; once submitted, answers cannot change.',
         tip: 'Each account gets one attempt with no time limit. If your teacher closes the assignment before you submit, it is locked with the answers you saved.',
       },
@@ -218,15 +218,15 @@ export const gHelp = defineMessages(
       },
       grades: {
         title: 'See your grades',
-        s1: 'Homework scores appear when your teacher closes the assignment. Open a submitted assignment under History to see the score and Review each question.',
-        s2: 'Open My grades to see your scores for each class out of 10 and your average. Items you did not take show Not taken.',
+        s1: 'Homework scores appear when your teacher closes the assignment. Under Activities, select My history and open a submitted assignment to see the score and Review each question.',
+        s2: 'On Home, select All assignments, then My grades to see your scores for each class out of 10 and your average. Items you did not take show Not taken.',
         s3: 'Live scores appear when the session ends.',
       },
     },
     account: {
       settings: {
         title: 'Settings',
-        s1: 'Open the account menu (your name in the corner of the screen) and choose Settings. On a phone, learners tap Settings in the bottom bar.',
+        s1: 'Open the account menu (your name in the corner of the screen) and choose Settings. On a phone, tap ☰ and then Settings.',
         s2: 'Under Account, change your display name in Profile. Under Appearance, choose Light, Dark or System; under Language, choose Tiếng Việt or English.',
         s3: 'Select Change password to get a reset code and link by email (valid for 1 hour). If you forgot your password, select Forgot password? on the sign-in page.',
         s4: 'Under Privacy, select Download my data to get a JSON copy, or Delete my account. Deleting cannot be undone; your name and email are anonymized and your results stay with the class.',

@@ -462,6 +462,376 @@
   .mhead.public-mhead {
     background: var(--bg);
   }
+  /* Khối tài khoản ở đáy drawer ☰: chỉ để xem, không bấm được. */
+  .mdrawer-account {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 14px 6px 4px;
+    border-top: 1px solid var(--side-border);
+  }
+  .mdrawer-account > span:last-child {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+  }
+  .mdrawer-name {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 500;
+  }
+
+  /*
+   * Trang có đầu trang năm tab (PageShell, Trang chủ đã đăng nhập): một cột tối đa 1280, các khối cách nhau 24.
+   */
+  .page-main {
+    box-sizing: border-box;
+    flex: 1;
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 36px 40px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .page-head-text {
+    flex: 1 1 320px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-muted);
+  }
+  .page-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  .page-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+  }
+  .page-section-head > a {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  @media (max-width: 1023.98px) {
+    .page-main {
+      padding: 24px 16px 40px;
+    }
+  }
+  @media (max-width: 767.98px) {
+    .page-main {
+      padding-top: 16px;
+    }
+    .page-actions {
+      width: 100%;
+    }
+    /* Nút chính ở đầu trang: đứng cuối ở máy tính, lên trên cùng ở điện thoại. */
+    .page-head > .page-actions {
+      flex-direction: column-reverse;
+    }
+    .page-actions > .btn {
+      width: 100%;
+    }
+    /* Bảng danh sách trên điện thoại: mỗi dòng xếp thành khối tên, thông tin, nút; không phải cuộn ngang mới thấy nút. */
+    .table.table-stack,
+    .table.table-stack tbody {
+      display: block;
+    }
+    .table.table-stack thead {
+      display: none;
+    }
+    .table.table-stack tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      height: auto;
+      padding: 14px 16px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .table.table-stack tbody tr:last-child {
+      border-bottom: 0;
+    }
+    .table.table-stack tbody td {
+      flex: none;
+      max-width: 100%;
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+    .table.table-stack tbody td:first-child,
+    .table.table-stack tbody td:last-child {
+      flex: 1 0 100%;
+    }
+    .table.table-stack tbody td:last-child > div {
+      justify-content: flex-start !important;
+      flex-wrap: wrap;
+    }
+  }
+
+  /* Dòng danh sách ở Trang chủ (việc cần làm, việc đang quản lý, nhóm của bạn): kẻ trên, chữ co giãn, nút hoặc nhãn bên phải. */
+  .home-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 32px 48px;
+    align-items: start;
+  }
+  .rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .rows.two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    column-gap: 48px;
+    border-bottom: 0;
+  }
+  .row,
+  .aq a.row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 44px;
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .aq a.row:hover .row-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-wrap: anywhere;
+  }
+  .row-title {
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+  }
+  .home-main {
+    flex: none;
+    gap: 40px;
+    padding-top: 0;
+  }
+  .section-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .filter-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+    max-width: 560px;
+  }
+  .row-end {
+    flex: none;
+    color: var(--text-muted);
+  }
+
+  /* Cờ nhóm (GroupFlag): hình vuông bo 22%, hoạ tiết theo id nhóm; chỉ trang trí. */
+  .group-flag {
+    display: block;
+    flex: none;
+    border-radius: 22%;
+    overflow: hidden;
+  }
+  .group-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 20px;
+  }
+  .group-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .group-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .group-card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .group-card-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .todo-note {
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .quota {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-muted);
+  }
+  .quota strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .chip-owner {
+    background: var(--side-active-bg);
+    color: var(--side-active-ink);
+  }
+  .chip-member {
+    background: transparent;
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  /* Ô tìm một dòng (SearchBox): kính lúp nằm trong ô. */
+  .search-box {
+    position: relative;
+    display: block;
+    flex: 0 1 380px;
+    width: 100%;
+    max-width: 380px;
+    color: var(--text-muted);
+  }
+  .search-box > svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+  .search-box > .input {
+    padding-left: 38px;
+  }
+  /* Điện thoại: nằm trong cột dọc, chiếm hết chiều ngang. */
+  @media (max-width: 767.98px) {
+    .search-box {
+      flex: none;
+      max-width: none;
+    }
+  }
+
+  /* Ô chọn lớn dạng thẻ (loại nhóm, ai vào được nhóm): cả ô là nhãn của nút radio. */
+  .option-card-field {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .option-card-field > legend {
+    padding: 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .option-card-field > legend + .option-card-list {
+    margin-top: 12px;
+  }
+  .option-card-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+  }
+  .option-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
+    cursor: pointer;
+  }
+  .option-card > input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 3px 0 0;
+    accent-color: var(--primary);
+  }
+  .option-card > span {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .option-card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .option-card:has(input:checked) {
+    background: var(--info-bg);
+    box-shadow: inset 0 0 0 2px var(--primary);
+  }
+  .option-card:has(input:focus-visible) {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .option-card:has(input:disabled) {
+    background: var(--muted);
+    box-shadow: none;
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+  .option-card:has(input:disabled) .badge {
+    margin-top: 4px;
+    background: var(--surface);
+  }
   .public-main {
     padding: 16px 16px 48px;
   }
@@ -808,8 +1178,8 @@
 }
 
 /*
- * Dải sóng (ui/WaveBand.tsx, DESIGN.md §2b): nền xanh biển cố định ở mọi theme, chữ trắng và xanh bọt. Chỉ ở T-01,
- * S-01, C-01 trên máy tính. Tương phản: trắng 8,3:1; --sea-shallow 6,9:1; --sea-foam 6,1:1 trên #0B5471.
+ * Dải sóng (ui/WaveBand.tsx, DESIGN.md §2b): nền xanh biển cố định ở mọi theme, chữ trắng và xanh bọt. Chỉ ở
+ * Trang chủ (C-01) trên máy tính. Tương phản: trắng 8,3:1; --sea-shallow 6,9:1; --sea-foam 6,1:1 trên #0B5471.
  */
 @layer components {
   .wave-band {
@@ -828,12 +1198,7 @@
   .wave-band-body {
     position: relative;
   }
-  .wave-hello {
-    font-size: 14px;
-    line-height: 20px;
-    color: var(--sea-foam);
-  }
-  /* Tiêu đề trên dải sóng: Be Vietnam Pro 700, chữ khít −2% (§3); cỡ đặt ở từng màn (T-01 34, S-01 32, C-01 56) */
+  /* Tiêu đề trên dải sóng: Be Vietnam Pro 700, chữ khít −2% (§3); cỡ đặt ở màn dùng nó (C-01 56) */
   .wave-title {
     margin: 0;
     font-family: var(--font);
@@ -846,19 +1211,6 @@
     line-height: 23px;
     color: var(--sea-shallow);
     max-width: 68ch;
-  }
-  /* Nút đặt thẳng trên nền biển: vòng focus trắng; chuông là nút tròn trắng chữ mực */
-  .wave-on-sea {
-    --ring: rgba(255, 255, 255, 0.75);
-    --focus: #ffffff;
-  }
-  .wave-on-sea .btn-ghost.btn-icon {
-    background: #ffffff;
-    color: var(--sea-ink);
-    border-radius: 999px;
-  }
-  .wave-on-sea .btn-ghost.btn-icon:hover {
-    background: var(--sea-shallow);
   }
 }
 
@@ -1309,24 +1661,6 @@
     }
   }
 
-  .class-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-    gap: 16px;
-  }
-  .class-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 20px;
-    color: var(--text);
-    text-decoration: none;
-  }
-  .class-card-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
   .kind-field {
     display: flex;
     flex-direction: column;

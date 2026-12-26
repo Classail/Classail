@@ -64,7 +64,7 @@ export function Intro() {
 
   const home = (
     <Button
-      to={tournamentId ? P.tournament(tournamentId) : P.learnerHome}
+      to={tournamentId ? P.tournament(tournamentId) : P.enter}
       variant="secondary"
       full
     >
@@ -178,10 +178,7 @@ export function Intro() {
           })}
         </Notice>
       </>,
-      <Button
-        to={tournamentId ? P.tournament(tournamentId) : P.learnerHome}
-        full
-      >
+      <Button to={tournamentId ? P.tournament(tournamentId) : P.enter} full>
         {tournamentId ? t('common.backToTournament') : t('common.backHome')}
       </Button>,
     );

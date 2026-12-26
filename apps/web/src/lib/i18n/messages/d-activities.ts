@@ -14,6 +14,8 @@ export const dActivities = defineMessages(
     submitted: '{done}/{total} đã nộp',
     filterGroup: 'Lọc theo loại hoạt động',
     title: 'Hoạt động',
+    lead: 'Phiên trực tiếp và bài giao do bạn mở.',
+    history: 'Lịch sử của tôi',
     hostQuiz: 'Tổ chức quiz',
     loadFailed: 'Không tải được danh sách hoạt động',
     col: {
@@ -46,6 +48,8 @@ export const dActivities = defineMessages(
     submitted: '{done}/{total} submitted',
     filterGroup: 'Filter by activity type',
     title: 'Activities',
+    lead: 'Live sessions and assignments you opened.',
+    history: 'My history',
     hostQuiz: 'Host quiz',
     loadFailed: "Couldn't load activities",
     col: {

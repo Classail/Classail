@@ -46,7 +46,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
 | TC-ASG-038 | Đóng lại sau khi mở lại thì công bố lại                            | AC-44, RB-105, RB-16                             | P2      | API e2e  | Ứng viên |
 | TC-ASG-039 | Nhật ký giao, sửa, mở lại, đóng bài                                | RB-69, NFR-07                                    | P2      | API e2e  | Ứng viên |
 | TC-ASG-040 | Trang theo dõi: trạng thái từng người và tỷ lệ hoàn tất            | AC-12, RB-30, BR-TEA-07, BR-10, BR-CLS-04        | P1      | Unit     | Đã có    |
-| TC-ASG-041 | Trang chính và Lịch sử của người học                               | BR-LRN-06, BR-LRN-07, RB-16, RB-30               | P2      | Unit     | Đã có    |
+| TC-ASG-041 | Bài được giao và Lịch sử của người học                             | BR-LRN-06, BR-LRN-07, RB-16, RB-30               | P2      | Unit     | Đã có    |
 | TC-ASG-042 | Hoạt động và danh sách bài đã giao                                 | BR-TEA-08, BR-TEA-07, RB-30                      | P2      | Unit     | Đã có    |
 | TC-ASG-043 | Báo cáo và CSV bài giao chỉ sau khi đóng                           | BR-TEA-08, BR-06, RB-30, AC-12                   | P1      | API e2e  | Đã có    |
 | TC-ASG-044 | Thời gian lưu và nộp dưới tải                                      | NFR-01, NFR-17                                   | P2      | Kiểm tay | Kiểm tay |
@@ -371,7 +371,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
 - Bước:
   1. Linh gọi `GET /attempts/{id}/result`.
   2. Mạnh gọi `GET /attempts/{id}/result`.
-  3. Linh gọi `GET /me/assignments` và mở Trang chính `/learn`.
+  3. Linh gọi `GET /me/assignments` và mở Bài được giao `/learn`.
 - Kết quả mong đợi:
   - Bước 1, 2: 409 `RESULT_NOT_PUBLISHED`.
   - Bước 3: thẻ bài có `attemptStatus` "SUBMITTED", `correctCount` null; thẻ hiện "Chờ công bố", không có số câu đúng.
@@ -761,7 +761,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
   - Bước 2: 15 "SUBMITTED", 5 "AUTO_CLOSED", 10 "NOT_STARTED"; `submittedCount` 20, `completionRate` 66.67; trang hiện "Tỷ lệ hoàn tất 66,67%".
   - Bài giao bằng link chưa ai bắt đầu có `completionRate` 0, trang hiện "Chưa có ai bắt đầu làm bài".
 
-## TC-ASG-041: Trang chính và Lịch sử của người học
+## TC-ASG-041: Bài được giao và Lịch sử của người học
 
 - Đối chiếu: BR-LRN-06, BR-LRN-07, RB-16, RB-30
 - Ưu tiên: P2

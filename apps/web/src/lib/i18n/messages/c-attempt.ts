@@ -77,7 +77,7 @@ export const cAttempt = defineMessages(
     closed: {
       title: 'Bài đã đóng',
       viewResult: 'Xem kết quả',
-      text: 'Giáo viên đã đóng bài. Lượt của bạn được chốt với {answered}/{total} câu đã trả lời. Kết quả hiện ở Trang chính.',
+      text: 'Giáo viên đã đóng bài. Lượt của bạn được chốt với {answered}/{total} câu đã trả lời. Kết quả hiện ở Trang chủ.',
     },
     result: {
       title: 'Kết quả',
@@ -88,7 +88,7 @@ export const cAttempt = defineMessages(
         'Kết quả chỉ hiện cho người đã làm bài này. Nếu bạn nghĩ đây là nhầm lẫn, hỏi giáo viên của lớp.',
       submittedTitle: 'Đã nộp bài',
       submittedText:
-        'Chờ giáo viên đóng bài để xem điểm và đáp án. Bạn sẽ thấy kết quả ở Trang chính.',
+        'Chờ giáo viên đóng bài để xem điểm và đáp án. Bạn sẽ thấy kết quả ở Trang chủ.',
       rowAssignment: 'Bài',
       rowSubmittedAt: 'Nộp lúc',
       rowAttempt: 'Lượt làm',

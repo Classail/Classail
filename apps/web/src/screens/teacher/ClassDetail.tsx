@@ -39,6 +39,7 @@ import {
   IllNoMembers,
   Notice,
   QrCard,
+  Radio,
   SkelTable,
   StatusBadge,
   TextField,
@@ -55,7 +56,6 @@ import {
 import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { Forbidden } from './Gate';
 import { dayShort, dmy } from './format';
-import { KindField } from './Classes';
 import { ProChip } from '../../components/ProChip';
 import { refreshPlan, usePlan, usePlanDialog } from '../../lib/plan';
 import { useSettingsDialog } from '../../lib/settingsDialog';
@@ -1181,5 +1181,32 @@ function Roster({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Chọn tên gọi Lớp học hay Nhóm học; chỉ đổi chữ trên giao diện (RB-127). */
+function KindField({
+  value,
+  onChange,
+}: {
+  value: ClassKind;
+  onChange: (kind: ClassKind) => void;
+}) {
+  const t = useT(eClass);
+  return (
+    <fieldset className="kind-field">
+      <legend className="label">{t('kind.legend')}</legend>
+      {(['GROUP', 'CLASS'] as const).map((kind) => (
+        <Radio
+          key={kind}
+          name="class-kind"
+          label={t(`kind.${kind}`)}
+          sub={t(`kind.${kind}Hint`)}
+          checked={value === kind}
+          onChange={() => onChange(kind)}
+        />
+      ))}
+      <p className="sm muted">{t('kind.hint')}</p>
+    </fieldset>
   );
 }

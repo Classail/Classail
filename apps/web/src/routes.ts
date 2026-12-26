@@ -68,7 +68,8 @@ export const P = {
 
   // Quiz và Hoạt động: mọi tài khoản thường (Giảng viên, Người học, tài khoản cá nhân) đều soạn quiz và mở live,
   // nên không nằm dưới /teacher. Đường dẫn /teacher/quizzes, /teacher/activities cũ chuyển hướng ở next.config.js.
-  quizzes: '/quizzes', // T-01
+  quizzes: '/quizzes', // NH-16: Quiz, tab Của tôi
+  quizLibrary: '/quizzes?tab=library', // NH-15: Quiz, tab Thư viện (quiz công khai)
   quizEdit: (id: string) => `/quizzes/${id}`, // T-02
   quizPublish: (id: string) => `/quizzes/${id}/publish`, // T-03
   quizHost: (id: string) => `/quizzes/${id}/host`, // T-04
@@ -76,9 +77,15 @@ export const P = {
   activities: '/activities', // T-10
   report: (id: string) => `/activities/${id}/report`, // T-09 (live_* hoặc asg_*)
 
+  // Nhóm (BRD mục 7.12): nhóm mình quản lý và nhóm mình tham gia trong một trang. Địa chỉ cũ /teacher/classes và
+  // /learn/classes chuyển hướng về đây (next.config.js).
+  groups: '/groups', // NH-07
+  groupNew: '/groups/new', // NH-08
+  /** Một nhóm mình tham gia; địa chỉ tạm cho tới khi có trang nhóm chung cho mọi vai trò. */
+  joinedGroup: (id: string) => `/learn/classes?id=${id}`,
+
   // Giáo viên trong tổ chức
   assignment: (id: string) => `/teacher/assignments/${id}`, // T-08
-  classes: '/teacher/classes', // T-11
   classDetail: (id: string) => `/teacher/classes/${id}`, // T-12
   subjects: '/teacher/subjects', // F10
   subjectDetail: (id: string) => `/teacher/subjects/${id}`,
@@ -134,8 +141,7 @@ export const P = {
   classLive: '/learn/live', // S-10
 
   // Người học
-  learnerHome: '/learn', // S-01
-  myClasses: '/learn/classes', // S-11
+  myAssignments: '/learn', // Bài được giao của mọi nhóm (S-01 cũ)
   joinClass: (code?: string) =>
     code ? `/learn/join-class?code=${code}` : '/learn/join-class', // S-02
   attempt: (aid: string, tournamentId?: string) =>
@@ -163,14 +169,14 @@ export const P = {
 } as const;
 
 /**
- * Trang đầu của từng giao diện (Giáo viên, Người học, Quản trị). Chỉ dùng khi người dùng chủ động chọn
- * giao diện; trang mặc định sau đăng nhập và các nút "Về trang chính" là trang vào P.enter (người chơi thường).
+ * Trang đầu của từng giao diện, dùng ở mục đổi giao diện của thanh bên cũ và nút Vào làm việc của tài khoản quản trị tổ
+ * chức. Trang mặc định sau đăng nhập và các nút "Về Trang chủ" là P.enter.
  */
 export const homeFor = (mode: Mode) =>
   mode === 'admin'
     ? P.orgMembers
     : mode === 'learner'
-      ? P.learnerHome
+      ? P.myAssignments
       : P.quizzes;
 
 export const BASE_URL =

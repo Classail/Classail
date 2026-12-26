@@ -180,10 +180,10 @@ export function ActivatePage() {
         { method: 'POST', body, auth: false },
       );
       // Điều hướng theo trạng thái dòng sau kích hoạt (SCRUM-294): đã JOINED (sinh viên do giảng viên nhập qua lớp,
-      // RB-56) vào thẳng trang chủ người học; còn PENDING (quản trị viên mời, BR-ORG-04, RB-33) sang I-01 để người
+      // RB-56) vào thẳng Trang chủ; còn PENDING (quản trị viên mời, BR-ORG-04, RB-33) sang I-01 để người
       // nhận chấp nhận hay từ chối.
       const next =
-        inv.status === 'JOINED' ? P.learnerHome : P.invitation(inv.memberId);
+        inv.status === 'JOINED' ? P.enter : P.invitation(inv.memberId);
 
       // Tự đăng nhập bằng mật khẩu vừa đặt. Supabase bật CAPTCHA thì đăng nhập phải kèm token Turnstile
       // (SCRUM-384). Chưa có token hoặc đăng nhập bị từ chối: tài khoản vẫn đã kích hoạt, nên báo rồi sang trang

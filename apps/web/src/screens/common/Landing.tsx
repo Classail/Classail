@@ -2,14 +2,22 @@
 
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@classail/web-core/router';
-import { ArrowRight, TriangleAlert } from 'lucide-react';
+import { ArrowRight, KeyRound, TriangleAlert } from 'lucide-react';
 import { Button, Ic, WaveBand } from '@classail/ui';
 import { useIsMobile } from '../../lib/useIsMobile';
 import type { LiveRoomLookup } from '@classail/contracts';
 import { api, errorMessage, isApiError } from '@classail/web-core/api';
-import { canRegisterOrg, useMe, useSession } from '@classail/web-core/session';
+import {
+  canRegisterOrg,
+  isAdminAccount,
+  useMe,
+  useSession,
+} from '@classail/web-core/session';
 import { P, homeFor } from '../../routes';
 import { PublicFooter, PublicHeader } from '../../shells';
+import { PlanBanner } from '../../components/PlanBanner';
+import { eGroups } from '../../lib/i18n/messages/e-groups';
+import { HomeWork } from './HomeWork';
 import { PublicQuizSection } from './PublicQuizzes';
 import { tr, useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
@@ -19,15 +27,20 @@ import { FEATURES } from '../../lib/features';
 /**
  * C-01 Trang chủ: đầu trang có tab (PublicHeader), ô PIN 6 số rất lớn; mobile 360 và web 1280 trong cùng một trang. Máy
  * tính: dải sóng ngay dưới header (DESIGN.md §2b), thẻ nhập mã viền mực bóng cứng đè mép bờ, lấn xuống phần cát 112px;
- * điện thoại chưa có dải sóng.
+ * điện thoại chưa có dải sóng. Dưới ô PIN: khách xem quiz công khai, người đã đăng nhập thấy việc và nhóm của mình
+ * (HomeWork, NH-01); trên điện thoại ô PIN khi đó rút thành một nút mở trang nhập mã.
  */
 export function Landing() {
   const mobile = useIsMobile();
   const nav = useNavigate();
   const me = useMe();
   const mode = useSession((s) => s.mode);
+  const loading = useSession((s) => s.status === 'loading');
+  // Tài khoản quản trị tổ chức không có nhóm, quiz: xem Trang chủ như khách, kèm nút Vào làm việc.
+  const working = !!me && !isAdminAccount(me);
   const t = useT(bPublic);
   const ts = useT(aShell);
+  const tg = useT(eGroups);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
@@ -144,6 +157,29 @@ export function Landing() {
     </div>
   ) : null;
 
+  if (mobile && working)
+    return (
+      <div
+        className="aq m page-bg"
+        style={{
+          minHeight: '100dvh',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <PublicHeader />
+        <main className="page-main">
+          <h1 className="sr-only">{ts('publicNav.home')}</h1>
+          <PlanBanner onClasses={false} />
+          <Button to={P.joinRoom()} size="lg" icon={KeyRound} full>
+            {tg('home.enterPin')}
+          </Button>
+          <HomeWork />
+        </main>
+        <PublicFooter />
+      </div>
+    );
+
   if (mobile) {
     return (
       <div
@@ -185,7 +221,7 @@ export function Landing() {
           )}
         </form>
         <div style={{ flex: 1, padding: '8px 16px 32px' }}>
-          <PublicQuizSection limit={3} />
+          {!loading && <PublicQuizSection limit={3} />}
         </div>
         {orgLine && <div style={{ padding: '0 16px 32px' }}>{orgLine}</div>}
         <PublicFooter />
@@ -252,7 +288,7 @@ export function Landing() {
                 zIndex: 2,
                 marginBottom: -112,
                 width: '100%',
-                maxWidth: 560,
+                maxWidth: working ? 480 : 560,
                 padding: 32,
                 display: 'flex',
                 flexDirection: 'column',
@@ -267,15 +303,30 @@ export function Landing() {
               <Button type="submit" full size="lg" disabled={checking}>
                 {t('landing.join')}
               </Button>
+              {!me && !loading && (
+                <p className="sm muted" style={{ textAlign: 'center' }}>
+                  {t('landing.noAccount')}
+                </p>
+              )}
             </form>
           </div>
         </WaveBand>
         {/* Chừa chỗ cho phần thẻ nhập mã lấn xuống (112px) cộng khoảng thở. */}
-        <div aria-hidden="true" style={{ flex: 1, minHeight: 188 }} />
+        <div
+          aria-hidden="true"
+          style={{ flex: 1, minHeight: working ? 148 : 188 }}
+        />
       </main>
-      <div className="topnav-page" style={{ paddingBottom: 48 }}>
-        <PublicQuizSection limit={4} />
-      </div>
+      {working ? (
+        <div className="page-main home-main">
+          <PlanBanner onClasses={false} />
+          <HomeWork />
+        </div>
+      ) : (
+        <div className="topnav-page" style={{ paddingBottom: 48 }}>
+          {!loading && <PublicQuizSection limit={4} />}
+        </div>
+      )}
       {orgLine && <div style={{ padding: '0 40px 24px' }}>{orgLine}</div>}
       <PublicFooter />
     </div>

@@ -704,7 +704,7 @@ Từ 23/12/2026 web ẩn đăng ký tổ chức, thẻ Tổ chức trong Cài đ
 - Bước:
   1. Mở `/quizzes`.
   2. Mở `/quizzes/{id quiz của Hà}/host`.
-  3. Mở `/teacher/classes`.
+  3. Mở `/groups`.
   4. Mở `/learn` và `/learn/join-class`.
 - Kết quả mong đợi:
   - Mỗi trang chuyển sang `/forbidden?type=role`, tiêu đề "Trang này thuộc giao diện khác", chữ "Quản trị tổ chức dùng tài khoản riêng, tách khỏi Giảng viên và Người học...".

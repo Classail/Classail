@@ -2,14 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@classail/web-core/router';
-import { Copy, FileDown, Plus, Search, Trash2 } from 'lucide-react';
+import { Copy, FileDown, Plus, Trash2 } from 'lucide-react';
 import type { QuizSummary } from '@classail/contracts';
 import {
   Button,
   Card,
   Dialog,
   EmptyState,
-  Ic,
   SkelTable,
   StatusBadge,
   TextField,
@@ -63,7 +62,7 @@ function useQuizCreate() {
   };
 }
 
-/** Nút Nhập từ file và Tạo quiz, đặt ở đầu trang T-01 (dải sóng) thay vì trên thanh tìm kiếm. */
+/** Nút Nhập từ file và Tạo quiz ở đầu trang Quiz. */
 export function QuizCreateActions() {
   const t = useT(dQuizLibrary);
   const c = useQuizCreate();
@@ -80,17 +79,9 @@ export function QuizCreateActions() {
   );
 }
 
-/**
- * Danh sách quiz của tôi (T-01): GET /quizzes, tạo, nhập từ file, nhân bản, xoá, mở, mở live. `createInHeader`: nút
- * Nhập từ file, Tạo quiz đã nằm ở đầu trang (`QuizCreateActions`) nên thanh tìm kiếm không vẽ lại.
- */
-export function MyQuizzes({
-  createInHeader = false,
-}: {
-  createInHeader?: boolean;
-}) {
+/** Quiz của tôi (NH-16): GET /quizzes, lọc theo `term`, nhân bản, xuất, xoá, sửa, mở live. */
+export function MyQuizzes({ term }: { term: string }) {
   const nav = useNavigate();
-  const [term, setTerm] = useState('');
   const [dup, setDup] = useState<QuizSummary | null>(null);
   const [dupName, setDupName] = useState('');
   const [del, setDel] = useState<QuizSummary | null>(null);
@@ -148,52 +139,22 @@ export function MyQuizzes({
     }
   };
 
-  const toolbar = (count?: number) => (
-    <div
-      style={{
-        display: 'flex',
-        gap: 12,
-        alignItems: 'center',
-        flexWrap: 'wrap',
-      }}
-    >
-      <SearchBox term={term} setTerm={setTerm} />
-      {count !== undefined && (
-        <span className="sm muted">{t('quizCount', { count })}</span>
-      )}
-      {!createInHeader && (
-        <>
-          <span style={{ flex: 1 }} />
-          <Button variant="secondary" onClick={openImport}>
-            {t('importFromFile')}
-          </Button>
-          <Button icon={Plus} onClick={() => void create()} disabled={creating}>
-            {t('createQuiz')}
-          </Button>
-        </>
-      )}
-    </div>
-  );
-
-  /** Nút chính: Mở live, Mở. */
-  const mainActions = (quiz: QuizSummary) => {
-    const published = quiz.status === 'PUBLISHED';
-    return (
+  /** Quiz đã xuất bản: Tổ chức, Sửa. Bản nháp chưa tổ chức được nên chỉ có Soạn tiếp. */
+  const mainActions = (quiz: QuizSummary) =>
+    quiz.status === 'PUBLISHED' ? (
       <>
-        <Button
-          size="sm"
-          variant="secondary"
-          to={P.quizHost(quiz.id)}
-          disabled={!published}
-        >
+        <Button size="sm" variant="secondary" to={P.quizHost(quiz.id)}>
           {t('host')}
         </Button>
-        <Button size="sm" variant="secondary" to={P.quizEdit(quiz.id)}>
-          {tc('action.open')}
+        <Button size="sm" variant="ghost" to={P.quizEdit(quiz.id)}>
+          {tc('action.edit')}
         </Button>
       </>
+    ) : (
+      <Button size="sm" variant="secondary" to={P.quizEdit(quiz.id)}>
+        {t('resume')}
+      </Button>
     );
-  };
 
   /** Nút phụ chỉ có biểu tượng: Sao chép, Xoá. */
   const extraActions = (quiz: QuizSummary) => (
@@ -249,19 +210,16 @@ export function MyQuizzes({
           text: t('loadFailed.text'),
         }}
         loading={
-          <>
-            {toolbar()}
-            <SkelTable
-              heads={[
-                t('col.name'),
-                t('col.status'),
-                t('col.questions'),
-                t('col.updated'),
-                '',
-              ]}
-              rows={4}
-            />
-          </>
+          <SkelTable
+            heads={[
+              t('col.name'),
+              t('col.status'),
+              t('col.questions'),
+              t('col.updated'),
+              '',
+            ]}
+            rows={4}
+          />
         }
         empty={
           <>
@@ -273,7 +231,7 @@ export function MyQuizzes({
                 action={
                   <span style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                     <Button
-                      variant={createInHeader ? 'secondary' : 'primary'}
+                      variant="secondary"
                       icon={Plus}
                       onClick={() => void create()}
                       disabled={creating}
@@ -290,9 +248,8 @@ export function MyQuizzes({
           </>
         }
       >
-        {toolbar(shown.length)}
         <Card style={{ overflowX: 'auto' }}>
-          <table className="table">
+          <table className="table table-stack">
             <thead>
               <tr>
                 <th>{t('col.name')}</th>
@@ -465,42 +422,5 @@ function QuizBadges({ quiz }: { quiz: QuizSummary }) {
         </span>
       )}
     </span>
-  );
-}
-
-function SearchBox({
-  term,
-  setTerm,
-}: {
-  term: string;
-  setTerm: (v: string) => void;
-}) {
-  const t = useT(dQuizLibrary);
-  return (
-    <label
-      htmlFor="q"
-      style={{ position: 'relative', flex: '1 1 220px', maxWidth: 360 }}
-    >
-      <span
-        style={{
-          position: 'absolute',
-          left: 12,
-          top: 10,
-          color: 'var(--muted-foreground)',
-        }}
-      >
-        <Ic i={Search} size={18} />
-      </span>
-      <input
-        id="q"
-        className="input"
-        type="text"
-        placeholder={t('search')}
-        aria-label={t('search')}
-        style={{ paddingLeft: 36 }}
-        value={term}
-        onChange={(e) => setTerm(e.target.value)}
-      />
-    </label>
   );
 }

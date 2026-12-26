@@ -18,7 +18,6 @@ import {
   updatePassword,
   verifyEmailCode,
 } from '@classail/web-core/supabase';
-import type { MeResponse } from '@classail/contracts';
 import { RefreshCw } from 'lucide-react';
 import {
   Button,
@@ -72,14 +71,6 @@ function codeError(err: unknown) {
   )
     return tr(aAuth, 'code.invalid');
   return authError(err, tr(aAuth, 'code.failed'));
-}
-
-/** Trang sau đăng nhập khi không có returnTo: người chỉ là Người học thì về trang học, còn lại về trang vào. */
-function landingFor(me: MeResponse) {
-  return me.memberships.length > 0 &&
-    me.memberships.every((m) => m.role === 'LEARNER')
-    ? P.learnerHome
-    : home();
 }
 
 /** Đếm ngược tới lúc được gửi lại email; `restart` đặt lại từ đầu. */
@@ -269,7 +260,7 @@ export function LoginPage() {
       setError(ended || failed || tr(aAuth, 'login.loadFailed'));
       return false;
     }
-    nav(returnTo ?? landingFor(me), { replace: true });
+    nav(returnTo ?? home(), { replace: true });
     return true;
   };
 
@@ -604,7 +595,7 @@ export function OAuthCallbackPage() {
           await signOut('local');
           throw new Error(t('callback.adminOnly'));
         }
-        nav(returnTo ?? landingFor(me), { replace: true });
+        nav(returnTo ?? home(), { replace: true });
       } catch (cause) {
         if (active) {
           setError(
@@ -716,7 +707,7 @@ export function VerifyEmailPage() {
     try {
       const profile = await load();
       toast(tr(aAuth, 'verify.verified'));
-      nav(profile ? (returnTo ?? landingFor(profile)) : P.login(returnTo), {
+      nav(profile ? (returnTo ?? home()) : P.login(returnTo), {
         replace: true,
       });
     } finally {

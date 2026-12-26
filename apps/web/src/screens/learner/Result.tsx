@@ -97,7 +97,7 @@ export function Result() {
   const asg = d && d.kind !== 'none' ? d.row : undefined;
 
   const home = (
-    <Button to={tournamentId ? P.tournament(tournamentId) : P.learnerHome} full>
+    <Button to={tournamentId ? P.tournament(tournamentId) : P.enter} full>
       {tournamentId ? tl('common.backToTournament') : tl('common.backHome')}
     </Button>
   );

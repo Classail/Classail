@@ -236,7 +236,7 @@ describe('VerifyEmailPage: nhập mã xác minh đăng ký', () => {
     expect(load).toHaveBeenCalled();
   });
 
-  it('người chỉ là Người học thì vào trang học', async () => {
+  it('người chỉ là Người học cũng vào Trang chủ', async () => {
     const user = userEvent.setup();
     verifyEmailCode.mockResolvedValue({});
     load.mockResolvedValue({
@@ -250,7 +250,7 @@ describe('VerifyEmailPage: nhập mã xác minh đăng ký', () => {
     );
 
     await waitFor(() =>
-      expect(nav).toHaveBeenCalledWith(P.learnerHome, { replace: true }),
+      expect(nav).toHaveBeenCalledWith(P.enter, { replace: true }),
     );
   });
 
