@@ -163,21 +163,28 @@ test('trang chủ trên máy tính: thẻ quiz và ô tìm thẳng hàng', async
   near(input.height, button.height);
 });
 
-test('đầu trang trên máy tính: tên người dùng, mũi tên chạm mép phải, không bị đè', async ({
+test('đầu trang trên máy tính: tên người dùng, trải sát hai lề, không bị đè', async ({
   context,
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAs(context, 'ha');
   await page.goto('/groups');
-  // Tên người dùng hiện cạnh ảnh đại diện; mũi tên chạm mép phải của nội dung.
+  // Tên người dùng hiện cạnh ảnh đại diện.
   const account = page
     .getByRole('banner')
     .getByRole('button', { name: 'Tài khoản: Nguyễn Thu Hà' });
   await expect(account.getByText('Nguyễn Thu Hà')).toBeVisible();
-  const arrow = await box(account.locator('svg path'));
-  const create = await box(page.getByRole('link', { name: 'Tạo nhóm' }));
-  near(arrow.x + arrow.width, create.x + create.width);
+
+  // Logo và mũi tên tài khoản cách hai mép màn 40px, kể cả màn rộng hơn nội dung (1280px).
+  const banner = page.getByRole('banner');
+  for (const width of [1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const bar = await box(banner);
+    near((await box(banner.getByRole('link').first())).x, bar.x + 40);
+    const arrow = await box(account.locator('svg path'));
+    near(arrow.x + arrow.width, bar.x + bar.width - 40);
+  }
 
   // Màn hẹp dần: thanh đầu trang không tràn, tab không bị các nút bên phải đè.
   for (const width of [1024, 900, 768]) {
