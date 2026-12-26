@@ -1,30 +1,71 @@
 'use client';
 
-import { TeacherShell } from '../../shells';
-import { useMe } from '@classail/web-core/session';
+import { useState } from 'react';
+import { Tabs } from '@classail/ui';
+import { useSearchParams } from '@classail/web-core/router';
 import { useT } from '@classail/web-core/i18n';
+import { PageShell } from '../../shells';
+import { SearchBox } from '../../components/SearchBox';
+import { useIsMobile } from '../../lib/useIsMobile';
+import { bPublic } from '../../lib/i18n/messages/b-public';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
+import { PublicQuizList, usePublicQuizList } from '../common/PublicQuizzes';
 import { MyQuizzes, QuizCreateActions } from './MyQuizzes';
 
+type QuizTab = 'mine' | 'library';
+
 /**
- * T-01 Thư viện quiz của tôi, cho mọi tài khoản thường (RB-46).
- * Đầu trang là dải sóng (DESIGN.md §2b) có dòng chào, lời dẫn và nút Nhập từ file, Tạo quiz; dải giữ nguyên ở mọi
- * trạng thái của danh sách (đang tải, rỗng, lỗi).
+ * Quiz, cho mọi tài khoản thường (RB-46, RB-149): tab Của tôi (NH-16) và Thư viện quiz công khai (NH-15,
+ * `?tab=library`). Mỗi tab giữ từ khoá tìm riêng.
  */
 export default function QuizLibrary() {
-  const me = useMe();
   const t = useT(dQuizLibrary);
+  const tp = useT(bPublic);
+  const phone = useIsMobile(768);
+  const [params, setParams] = useSearchParams();
+  const tab: QuizTab = params.get('tab') === 'library' ? 'library' : 'mine';
+  const [terms, setTerms] = useState({ mine: '', library: '' });
+  const mine = tab === 'mine';
+  const search = (
+    <SearchBox
+      key={tab}
+      value={terms[tab]}
+      onChange={(value) => setTerms({ ...terms, [tab]: value })}
+      label={t(mine ? 'searchMine' : 'searchLibrary')}
+      placeholder={mine ? t('searchMine') : tp('quizzes.searchPlaceholder')}
+    />
+  );
   return (
-    <TeacherShell
-      active="quiz"
-      title={t('title')}
-      sub={t('lead')}
-      wave={{
-        greeting: me?.name ? t('greeting', { name: me.name }) : undefined,
-      }}
+    <PageShell
+      title={t('page')}
+      sub={t(mine ? 'lead' : 'libraryLead')}
       actions={<QuizCreateActions />}
     >
-      <MyQuizzes createInHeader />
-    </TeacherShell>
+      <Tabs
+        label={t('page')}
+        tabs={[
+          { id: 'mine', label: t('tabMine') },
+          { id: 'library', label: t('tabLibrary') },
+        ]}
+        value={tab}
+        onChange={(next: QuizTab) =>
+          setParams(next === 'library' ? { tab: next } : {}, { replace: true })
+        }
+        aside={phone ? undefined : search}
+        gap={20}
+      >
+        {phone && search}
+        {mine ? (
+          <MyQuizzes term={terms.mine} />
+        ) : (
+          <Library term={terms.library} />
+        )}
+      </Tabs>
+    </PageShell>
   );
+}
+
+/** Tách riêng để chỉ gọi GET /public-quizzes khi mở tab Thư viện. */
+function Library({ term }: { term: string }) {
+  return <PublicQuizList list={usePublicQuizList(term)} />;
 }

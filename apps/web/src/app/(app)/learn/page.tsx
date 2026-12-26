@@ -1,6 +1,6 @@
 /** Cần đăng nhập (xem (app)/layout.tsx). */
-import { Home } from '@/screens/learner/Home';
+import { MyAssignments } from '@/screens/learner/MyAssignments';
 
 export default function Page() {
-  return <Home />;
+  return <MyAssignments />;
 }

@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { useNavigate } from '@classail/web-core/router';
-import { Plus, Play } from 'lucide-react';
+import { History, Plus, Play } from 'lucide-react';
 import type {
   ActivityType,
   ActivityView,
   Paginated,
 } from '@classail/contracts';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -132,13 +132,18 @@ export default function Activities() {
   );
 
   return (
-    <TeacherShell
-      active="activities"
+    <PageShell
       title={t('title')}
+      sub={t('lead')}
       actions={
-        <Button icon={Plus} to={P.quizzes}>
-          {t('hostQuiz')}
-        </Button>
+        <>
+          <Button variant="secondary" icon={History} to={P.history}>
+            {t('history')}
+          </Button>
+          <Button icon={Plus} to={P.quizzes}>
+            {t('hostQuiz')}
+          </Button>
+        </>
       }
     >
       {chips}
@@ -177,7 +182,7 @@ export default function Activities() {
         }
       >
         <Card style={{ overflowX: 'auto' }}>
-          <table className="table">
+          <table className="table table-stack">
             <thead>
               <tr>
                 <th>{t('col.quiz')}</th>
@@ -276,6 +281,6 @@ export default function Activities() {
           )}
         </Card>
       </Gate>
-    </TeacherShell>
+    </PageShell>
   );
 }

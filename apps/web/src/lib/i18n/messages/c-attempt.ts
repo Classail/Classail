@@ -77,7 +77,7 @@ export const cAttempt = defineMessages(
     closed: {
       title: 'Bài đã đóng',
       viewResult: 'Xem kết quả',
-      text: 'Giáo viên đã đóng bài. Lượt của bạn được chốt với {answered}/{total} câu đã trả lời. Kết quả hiện ở Trang chính.',
+      text: 'Giáo viên đã đóng bài. Lượt của bạn được chốt với {answered}/{total} câu đã trả lời. Kết quả hiện ở Trang chủ, mục Mọi bài.',
     },
     result: {
       title: 'Kết quả',
@@ -88,7 +88,7 @@ export const cAttempt = defineMessages(
         'Kết quả chỉ hiện cho người đã làm bài này. Nếu bạn nghĩ đây là nhầm lẫn, hỏi giáo viên của lớp.',
       submittedTitle: 'Đã nộp bài',
       submittedText:
-        'Chờ giáo viên đóng bài để xem điểm và đáp án. Bạn sẽ thấy kết quả ở Trang chính.',
+        'Chờ giáo viên đóng bài để xem điểm và đáp án. Bạn sẽ thấy kết quả ở Trang chủ, mục Mọi bài.',
       rowAssignment: 'Bài',
       rowSubmittedAt: 'Nộp lúc',
       rowAttempt: 'Lượt làm',
@@ -192,7 +192,7 @@ export const cAttempt = defineMessages(
     closed: {
       title: 'Assignment closed',
       viewResult: 'View result',
-      text: 'Your teacher closed the assignment. Your attempt was locked with {answered}/{total, plural, one {# question} other {# questions}} answered. Results will appear on Home.',
+      text: 'Your teacher closed the assignment. Your attempt was locked with {answered}/{total, plural, one {# question} other {# questions}} answered. Results will appear on Home, under All assignments.',
     },
     result: {
       title: 'Result',
@@ -204,7 +204,7 @@ export const cAttempt = defineMessages(
         "Results are only shown to people who took this assignment. If you think this is a mistake, ask the class's teacher.",
       submittedTitle: 'Submitted',
       submittedText:
-        'Wait for your teacher to close the assignment to see your score and answers. Your result will appear on Home.',
+        'Wait for your teacher to close the assignment to see your score and answers. Your result will appear on Home, under All assignments.',
       rowAssignment: 'Assignment',
       rowSubmittedAt: 'Submitted at',
       rowAttempt: 'Attempt',

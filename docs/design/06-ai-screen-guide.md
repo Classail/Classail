@@ -89,15 +89,16 @@ Màn hình mẫu dựng trước khi có §7, nên có thể còn chỗ chưa đ
 
 ## 4. Chọn khung, mẫu và thành phần
 
-| Loại màn hình                                | Khung                              | Màn hình mẫu                                    |
-| -------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
-| Danh sách, bảng, chi tiết của giáo viên      | `TeacherShell` (`active` đúng mục) | `teacher/Classes.tsx`, `teacher/Activities.tsx` |
-| Form dài, soạn thảo                          | `TeacherShell`                     | `teacher/QuizEditor.tsx`                        |
-| Quản trị tổ chức                             | `TeacherShell role="admin"`        | `admin/Members.tsx`                             |
-| Người học (mobile 360, desktop có thanh bên) | `LearnerShell`                     | `learner/Home.tsx`, `learner/Attempt.tsx`       |
-| Khách live, live lớp                         | `GuestShell`                       | `live/Room.tsx`                                 |
-| Chiếu cho cả phòng                           | `HostShell` (nền tối)              | `live/HostLive.tsx`                             |
-| Đăng nhập, lỗi, trang đơn                    | `PublicShell`                      | `common/AuthPages.tsx`                          |
+| Loại màn hình                                | Khung                              | Màn hình mẫu                                 |
+| -------------------------------------------- | ---------------------------------- | -------------------------------------------- |
+| Trang của một trong năm tab, biểu mẫu ngắn   | `PageShell`                        | `groups/Groups.tsx`, `groups/GroupNew.tsx`   |
+| Chi tiết của giáo viên (khung cũ)            | `TeacherShell` (`active` đúng mục) | `teacher/ClassDetail.tsx`                    |
+| Form dài, soạn thảo                          | `TeacherShell`                     | `teacher/QuizEditor.tsx`                     |
+| Quản trị tổ chức                             | `TeacherShell role="admin"`        | `admin/Members.tsx`                          |
+| Màn học bên trong (mobile 360, có thanh bên) | `LearnerShell`                     | `learner/History.tsx`, `learner/Attempt.tsx` |
+| Khách live, live lớp                         | `GuestShell`                       | `live/Room.tsx`                              |
+| Chiếu cho cả phòng                           | `HostShell` (nền tối)              | `live/HostLive.tsx`                          |
+| Đăng nhập, lỗi, trang đơn                    | `PublicShell`                      | `common/AuthPages.tsx`                       |
 
 Thành phần ở `libs/shared/ui` (import từ `@classail/ui`): `Button` (primary, secondary, ghost, danger, success, purple, info; `size` sm/md/lg; `icon`; `to`), `TextField`, `TextArea`, `SelectField`, `Radio`, `Switch`, `StatusBadge`, `RoleBadge`, `Notice`, `OfflineBanner`, `SaveIndicator`, `EmptyState`, `ErrorState`, `Skel*`, `Card`, `Stat`, `Tabs`, `Chip`, `ProgressBar`, `Dialog`, `Choice` (A–D), `HostChoice`, `QrCard`, `Avatar`/`AvatarFace`, `toast`. Icon: `lucide-react` qua `Ic`. Màu: biến CSS (`var(--ink)`, `var(--c-primary)`…) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`).
 
@@ -108,8 +109,8 @@ Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời h
 ## 6. Đăng ký màn hình
 
 1. Thêm đường dẫn vào `apps/web/src/routes.ts` (hàm khi có tham số, kèm chú thích mã màn hình). URL và tham số truy vấn viết tiếng Anh, chữ thường, nối bằng gạch ngang, ví dụ `/teacher/classes/[classId]`, `/learn/join-class?code=`.
-2. Tạo tệp trong `apps/web/src/screens/<nhóm>/` (common, teacher, live, learner, admin), dòng đầu là `'use client';`.
-3. Gắn route: tạo `apps/web/src/app/(public)/<đường-dẫn>/page.tsx` cho trang công khai hoặc `apps/web/src/app/(app)/<đường-dẫn>/page.tsx` cho trang cần đăng nhập (nhóm `(app)` đã bọc `RequireAuth`). Màn của một giao diện đặt dưới thư mục giao diện đó để được `RequireMode` chặn đúng: `teacher/` (Giáo viên), `learn/` (Người học), `org/members`, `org/invite` (Quản trị; tài khoản Quản trị không mở được màn Giáo viên hay Người học). Màn quản trị nền tảng không đặt ở web mà ở `apps/admin/src/app/(admin)/platform/` (`apps/admin/README.md`); tham số động đặt tên đúng như màn hình đọc, ví dụ `[classId]`. `page.tsx` chỉ import và render màn hình, ví dụ `import Classes from '@/screens/teacher/Classes'; export default function Page() { return <Classes />; }`.
+2. Tạo tệp trong `apps/web/src/screens/<nhóm>/` (common, groups, teacher, live, learner, admin), dòng đầu là `'use client';`.
+3. Gắn route: tạo `apps/web/src/app/(public)/<đường-dẫn>/page.tsx` cho trang công khai hoặc `apps/web/src/app/(app)/<đường-dẫn>/page.tsx` cho trang cần đăng nhập (nhóm `(app)` đã bọc `RequireAuth`). Màn của một giao diện đặt dưới thư mục giao diện đó để được `RequireMode` chặn đúng: `teacher/` (Giáo viên), `learn/` (Người học), `org/members`, `org/invite` (Quản trị; tài khoản Quản trị không mở được màn Giáo viên hay Người học). Màn quản trị nền tảng không đặt ở web mà ở `apps/admin/src/app/(admin)/platform/` (`apps/admin/README.md`); tham số động đặt tên đúng như màn hình đọc, ví dụ `[classId]`. `page.tsx` chỉ import và render màn hình, ví dụ `import Groups from '@/screens/groups/Groups'; export default function Page() { return <Groups />; }`.
 4. Dữ liệu thiếu thì thêm vào `mock/types.ts`, `mock/seed.ts`, `mock/store.ts` (hành động nhỏ, có tên động từ). Quy tắc nghiệp vụ nằm trong hành động của store, không rải trong giao diện: khi có API NestJS, thân hành động đó được thay bằng lời gọi `fetch`.
 5. Liên kết từ màn hình khác dùng `P.xxx`, không viết chuỗi cứng.
 6. Điều hướng và tham số dùng `@classail/web-core/router` (`Link to=…`, `useNavigate`, `useParams`, `useSearchParams`, `Navigate`), không import trực tiếp `next/navigation`: tệp này là bộ chuyển giữa API quen thuộc và Next.js App Router.

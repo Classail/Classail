@@ -228,11 +228,11 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   1. Mở `/learn/assignments/<aid>`.
   2. Quan sát địa chỉ và trang đăng nhập.
   3. Đăng nhập bằng `minh.tran@hcmus.edu.vn`.
-  4. Lặp lại với `/teacher/classes?tab=archived` và tài khoản `ha.nt@hcmus.edu.vn`.
+  4. Lặp lại với `/quizzes?tab=library` và tài khoản `ha.nt@hcmus.edu.vn`.
 - Kết quả mong đợi:
   - Bước 2: chuyển tới `/login?returnTo=%2Flearn%2Fassignments%2F<aid>`, hiện "Sau khi đăng nhập bạn sẽ quay về trang bạn đang mở.".
   - Bước 3: về đúng `/learn/assignments/<aid>`, không về `/learn`.
-  - Bước 4: về đúng đường dẫn, giữ cả phần `?tab=archived`.
+  - Bước 4: về đúng đường dẫn, giữ cả phần `?tab=library`.
 
 ## TC-ACC-011: returnTo trỏ ra ngoài bị bỏ qua
 
@@ -685,7 +685,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Tiền điều kiện: `minh.tran@hcmus.edu.vn` đang dùng tiếng Việt. Hà có quiz tên tiếng Việt và một bài giao cho Minh.
 - Bước:
   1. Mở `/?settings=language`, chọn "English".
-  2. Xem khung trang (thanh bên, tiêu đề), `/learn`, trang làm bài, màn vào live `/join`.
+  2. Xem khung trang (đầu trang, tiêu đề), `/groups`, `/learn`, trang làm bài, màn vào live `/join`.
   3. Đăng xuất, xem trang `/login`.
   4. Đăng nhập Minh ở một trình duyệt khác chưa từng mở Classail.
 - Kết quả mong đợi:

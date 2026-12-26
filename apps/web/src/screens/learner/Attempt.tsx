@@ -735,7 +735,7 @@ export function Attempt() {
   }, [att?.deadlineAt, att?.serverTime, watching]);
 
   const back = (
-    <Button to={P.learnerHome} variant="secondary" full>
+    <Button to={P.enter} variant="secondary" full>
       {tl('common.backHome')}
     </Button>
   );

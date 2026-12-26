@@ -1,6 +1,6 @@
 'use client';
 
-import { Link, useLocation } from '@classail/web-core/router';
+import { Link } from '@classail/web-core/router';
 import {
   BookOpen,
   ChevronsLeft,
@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { Ic } from '@classail/ui';
 import { RoleDot, type Role } from '@classail/ui';
-import { WaveBand } from '@classail/ui';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
 import { canTeachClasses, useMe, useSession } from '@classail/web-core/session';
@@ -45,13 +44,12 @@ export type TeacherNav = TeacherNavId;
 const navId = (n: TeacherNav): TeacherNavId => n;
 
 /**
- * Teacher workspace (≥1024): thanh bên 256px, nội dung một cột rộng tối đa 1120px. Thanh bên có nhóm "Lớp của tôi"
+ * Teacher workspace (≥1024): thanh bên 256px, nội dung một cột rộng tối đa 1120px. Thanh bên có mục "Nhóm của bạn"
  * (từng lớp đang dùng) và thu gọn được thành dải icon 76px, nhớ lựa chọn trên máy.
  * `role="admin"` là khung Quản trị tổ chức: màu tím, menu chỉ có quản lý thành viên.
  * Bỏ trống `role` thì theo giao diện đang dùng (màn chung như Thông báo). Bỏ trống `active` khi trang
  * không ứng với mục nào của thanh bên (Thông báo).
- * `wave` (chỉ T-01): đầu trang thành dải sóng tràn sát mép vùng nội dung, có dòng chào; dưới 1024px giữ đầu trang
- * thường vì dải sóng trên điện thoại chưa có thiết kế.
+ * Chỉ còn dùng ở màn bên trong (một lớp, soạn quiz, báo cáo…); các trang chính dùng PageShell có đầu trang năm tab.
  */
 export function TeacherShell({
   title,
@@ -61,12 +59,9 @@ export function TeacherShell({
   role: roleProp,
   children,
   banner,
-  wave,
 }: {
   title: React.ReactNode;
   sub?: React.ReactNode;
-  /** Đầu trang dạng dải sóng (DESIGN.md §2b); `greeting` là dòng chào nhỏ trên tiêu đề. */
-  wave?: { greeting?: React.ReactNode };
   actions?: React.ReactNode;
   active?: TeacherNav;
   role?: Extract<Role, 'teacher' | 'admin'>;
@@ -84,7 +79,6 @@ export function TeacherShell({
   // Dưới 1024px thanh bên 256px chiếm chỗ và đè lên nội dung khi xuống dòng: đổi sang thanh trên gọn.
   const narrow = useIsMobile();
   const [collapsed, toggleCollapsed] = useSideCollapsed();
-  const { pathname } = useLocation();
   const activeId = active && navId(active);
   const items: { id: TeacherNavId; icon: typeof User; to: string }[] =
     role === 'admin'
@@ -108,7 +102,7 @@ export function TeacherShell({
           ...(canTeach
             ? [
                 { id: 'subjects' as const, icon: BookOpen, to: P.subjects },
-                { id: 'classes' as const, icon: Users, to: P.classes },
+                { id: 'classes' as const, icon: Users, to: P.groups },
                 // Trò chơi, Phòng thi ẩn ở v1.0 (lib/features.ts).
                 ...(FEATURES.games
                   ? [{ id: 'games' as const, icon: Gamepad2, to: P.games }]
@@ -152,12 +146,9 @@ export function TeacherShell({
       {locked(it.id) && !collapsed && <ProChip />}
     </Link>
   );
-  // Thanh bên rộng: lớp nằm trong nhóm "Lớp của tôi" nên bỏ mục Lớp ở nhóm Làm việc. Mục đang chọn của trang lớp
-  // (`classes`) được tô ở nhóm đó: trang danh sách tô "Tất cả lớp", trang một lớp tô đúng lớp.
+  // Thanh bên rộng: lớp nằm trong mục "Nhóm của bạn" nên bỏ mục Nhóm ở phần Làm việc; trang một lớp tô đúng lớp đó.
   const sideItems = items.filter((it) => it.id !== 'classes');
   const classGroup = role !== 'admin' && canTeach;
-  const onClassList =
-    activeId === 'classes' && /^\/teacher\/classes\/?$/.test(pathname ?? '');
   const planBanner = role !== 'admin' && (
     <PlanBanner onClasses={activeId === 'classes' || activeId === 'subjects'} />
   );
@@ -167,86 +158,33 @@ export function TeacherShell({
       {actions}
     </>
   );
-  const header =
-    wave && !narrow ? (
-      // Lề âm bằng đệm của khối nội dung (28) để dải tràn sát mép; đệm đáy 118 chừa chỗ cho sóng.
-      <WaveBand
-        aria-labelledby="shell-title"
-        boats={[{ size: 84, right: 84, bottom: 30, rotate: -6 }]}
-        style={{ margin: '-28px -28px 0', padding: '30px 28px 118px' }}
-      >
-        <header
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 16,
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              flex: '1 1 300px',
-              minWidth: 0,
-            }}
-          >
-            {wave.greeting && <p className="wave-hello">{wave.greeting}</p>}
-            <h1
-              id="shell-title"
-              className="wave-title"
-              style={{
-                fontSize: 34,
-                lineHeight: '40px',
-              }}
-            >
-              {title}
-            </h1>
-            {sub && <p className="wave-lead">{sub}</p>}
-          </div>
-          <div
-            className="shell-actions wave-on-sea"
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 12,
-              alignItems: 'center',
-              paddingTop: 2,
-            }}
-          >
-            {headerActions}
-          </div>
-        </header>
-      </WaveBand>
-    ) : (
-      <header
+  const header = (
+    <header
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 16,
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+      }}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <h1 className="h1">{title}</h1>
+        {sub && <p className="sm muted">{sub}</p>}
+      </div>
+      <div
+        className="shell-actions"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: 16,
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
+          gap: 10,
+          alignItems: 'center',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <h1 className="h1">{title}</h1>
-          {sub && <p className="sm muted">{sub}</p>}
-        </div>
-        <div
-          className="shell-actions"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 10,
-            alignItems: 'center',
-          }}
-        >
-          {headerActions}
-        </div>
-      </header>
-    );
+        {headerActions}
+      </div>
+    </header>
+  );
   const content = (
     <div
       style={{
@@ -262,7 +200,6 @@ export function TeacherShell({
       {children}
     </div>
   );
-  const roleMark = <RoleDot role={userRole} />;
   if (narrow) {
     const compactItem: React.CSSProperties = {
       flex: 'none',
@@ -302,7 +239,7 @@ export function TeacherShell({
             >
               <LogoMark size={32} wordmark />
             </Link>
-            {roleMark}
+            {role === 'admin' && <RoleDot role="admin" />}
             <span style={{ flex: 1 }} />
             <AccountMenu compact role={userRole} roleAvatar={false} />
           </div>
@@ -329,7 +266,7 @@ export function TeacherShell({
               </Link>
             ))}
             {role !== 'admin' && (
-              <Link to={P.enter} className="navitem" style={compactItem}>
+              <Link to={P.joinRoom()} className="navitem" style={compactItem}>
                 <Ic i={KeyRound} size={18} />
                 {t('join.enterCode')}
               </Link>
@@ -415,9 +352,7 @@ export function TeacherShell({
           </span>
         </span>
         {(classGroup ? sideItems : items).map(link)}
-        {classGroup && (
-          <ClassNavGroup collapsed={collapsed} allActive={onClassList} />
-        )}
+        {classGroup && <ClassNavGroup collapsed={collapsed} />}
         <div style={{ flex: 1 }} />
         <AccountMenu rail={collapsed} role={userRole} />
       </nav>

@@ -232,16 +232,10 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /**
- * Cộng đồng: quiz công khai, tìm trên máy chủ theo tên quiz, mô tả, tác giả (không phân biệt dấu,
- * GET /public-quizzes?q=), Tải thêm theo trang. Đổi từ khoá thì tải lại từ trang 1.
+ * Danh sách quiz công khai theo từ khoá, dùng ở Cộng đồng và Quiz › Thư viện: tìm trên máy chủ theo tên quiz, mô tả,
+ * tác giả (không phân biệt dấu, GET /public-quizzes?q=), Tải thêm theo trang. Đổi từ khoá thì tải lại từ trang 1.
  */
-export function ExplorePage() {
-  const tl = useT(bPublic);
-  const phone = useIsMobile(768);
-  const me = useMe();
-  // Từ khoá gửi từ ô tìm ở trang vào (`/explore?q=`).
-  const [sp] = useSearchParams();
-  const [term, setTerm] = useState(() => sp.get('q') ?? '');
+export function usePublicQuizList(term: string) {
   const search = useDebounced(term.trim(), SEARCH_DEBOUNCE_MS);
   const q = useApiQuery(['public-quizzes', 'explore', search], () =>
     fetchPublicQuizzes({
@@ -259,44 +253,150 @@ export function ExplorePage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const extra = more.search === search ? more : { items: [], page: 1 };
-  const shown = [...(q.data?.data ?? []), ...extra.items];
-  const total = q.data?.meta.total ?? 0;
 
-  /** Quiz vừa thôi công khai (bấm Chơi nhận QUIZ_NOT_PUBLIC): bỏ các trang đã tải thêm, tải lại từ trang 1. */
-  function reload() {
-    setMore({ search, items: [], page: 1 });
-    q.retry();
-  }
+  return {
+    search,
+    state: q.state,
+    retry: q.retry,
+    shown: [...(q.data?.data ?? []), ...extra.items],
+    total: q.data?.meta.total ?? 0,
+    loadingMore,
+    moreFailed,
+    /** Quiz vừa thôi công khai (bấm Chơi nhận QUIZ_NOT_PUBLIC): bỏ các trang đã tải thêm, tải lại từ trang 1. */
+    reload() {
+      setMore({ search, items: [], page: 1 });
+      q.retry();
+    },
+    async loadMore() {
+      setLoadingMore(true);
+      setMoreFailed(false);
+      try {
+        const next = await fetchPublicQuizzes({
+          q: search || undefined,
+          page: extra.page + 1,
+          pageSize: EXPLORE_PAGE_SIZE,
+        });
+        setMore({
+          search,
+          items: [...extra.items, ...next.data],
+          page: extra.page + 1,
+        });
+      } catch {
+        setMoreFailed(true);
+      } finally {
+        setLoadingMore(false);
+      }
+    },
+  };
+}
 
-  async function loadMore() {
-    setLoadingMore(true);
-    setMoreFailed(false);
-    try {
-      const next = await fetchPublicQuizzes({
-        q: search || undefined,
-        page: extra.page + 1,
-        pageSize: EXPLORE_PAGE_SIZE,
-      });
-      setMore({
-        search,
-        items: [...extra.items, ...next.data],
-        page: extra.page + 1,
-      });
-    } catch {
-      setMoreFailed(true);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+/** Lưới thẻ của `usePublicQuizList`, gồm trạng thái đang tải, lỗi, rỗng và nút Tải thêm. */
+export function PublicQuizList({
+  list,
+}: {
+  list: ReturnType<typeof usePublicQuizList>;
+}) {
+  const t = useT(bPublic);
+  const phone = useIsMobile(768);
+  const { search, shown, total } = list;
+  if (list.state === 'loading')
+    return (
+      <div aria-busy="true" aria-label={t('quizzes.loading')} style={grid}>
+        {[180, 150, 200].map((w, i) => (
+          <Card
+            key={i}
+            style={{
+              padding: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <Skel w={w} />
+            <Skel w="60%" />
+            <Skel w="90%" />
+          </Card>
+        ))}
+      </div>
+    );
+  if (list.state === 'error')
+    return (
+      <ErrorState
+        title={t('quizzes.loadFailed')}
+        text={t('quizzes.serverDown')}
+        onRetry={list.retry}
+      />
+    );
+  if (shown.length === 0)
+    return (
+      <EmptyState
+        illustration={<IllNoResults size={120} />}
+        icon={Search}
+        title={search ? t('quizzes.noMatch') : t('quizzes.none')}
+        text={search ? t('quizzes.noMatchText') : t('quizzes.noneText')}
+      />
+    );
+  return (
+    <>
+      {search && (
+        <p className="sm muted" aria-live="polite">
+          {t('quizzes.found', { total })}
+        </p>
+      )}
+      <div style={phone ? phoneList : grid}>
+        {shown.map((quiz) => (
+          <PublicQuizCard key={quiz.id} quiz={quiz} onGone={list.reload} />
+        ))}
+      </div>
+      {shown.length < total && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          {list.moreFailed && (
+            <p className="sm" role="alert">
+              {t('quizzes.loadMoreFailed')}
+            </p>
+          )}
+          <Button
+            variant="secondary"
+            full={phone}
+            onClick={() => void list.loadMore()}
+            disabled={list.loadingMore}
+            aria-busy={list.loadingMore}
+          >
+            {list.loadingMore
+              ? t('quizzes.loadingMore')
+              : t('quizzes.loadMore', { shown: shown.length, total })}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Cộng đồng: quiz công khai cho mọi người, kể cả khách. */
+export function ExplorePage() {
+  const tl = useT(bPublic);
+  const phone = useIsMobile(768);
+  const me = useMe();
+  // Từ khoá gửi từ ô tìm ở trang vào (`/explore?q=`).
+  const [sp] = useSearchParams();
+  const [term, setTerm] = useState(() => sp.get('q') ?? '');
+  const list = usePublicQuizList(term);
 
   return (
     <PublicShell width={1200}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <h1 className="h1">{tl('quizzes.title')}</h1>
         <p className="muted" style={{ fontWeight: 600 }}>
-          {q.state === 'loading' || q.state === 'error' || search
+          {list.state === 'loading' || list.state === 'error' || list.search
             ? tl('quizzes.shared')
-            : tl('quizzes.sharedCount', { total })}{' '}
+            : tl('quizzes.sharedCount', { total: list.total })}{' '}
           {tl('quizzes.howTo')}
         </p>
       </div>
@@ -310,81 +410,7 @@ export function ExplorePage() {
           onChange={(e) => setTerm(e.target.value)}
         />
       </div>
-      {q.state === 'loading' ? (
-        <div aria-busy="true" aria-label={tl('quizzes.loading')} style={grid}>
-          {[180, 150, 200].map((w, i) => (
-            <Card
-              key={i}
-              style={{
-                padding: 20,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-              }}
-            >
-              <Skel w={w} />
-              <Skel w="60%" />
-              <Skel w="90%" />
-            </Card>
-          ))}
-        </div>
-      ) : q.state === 'error' ? (
-        <ErrorState
-          title={tl('quizzes.loadFailed')}
-          text={tl('quizzes.serverDown')}
-          onRetry={q.retry}
-        />
-      ) : shown.length === 0 ? (
-        <EmptyState
-          illustration={<IllNoResults size={120} />}
-          icon={Search}
-          title={search ? tl('quizzes.noMatch') : tl('quizzes.none')}
-          text={search ? tl('quizzes.noMatchText') : tl('quizzes.noneText')}
-        />
-      ) : (
-        <>
-          {search && (
-            <p className="sm muted" aria-live="polite">
-              {tl('quizzes.found', { total })}
-            </p>
-          )}
-          <div style={phone ? phoneList : grid}>
-            {shown.map((quiz) => (
-              <PublicQuizCard key={quiz.id} quiz={quiz} onGone={reload} />
-            ))}
-          </div>
-          {shown.length < total && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              {moreFailed && (
-                <p className="sm" role="alert">
-                  {tl('quizzes.loadMoreFailed')}
-                </p>
-              )}
-              <Button
-                variant="secondary"
-                full={phone}
-                onClick={loadMore}
-                disabled={loadingMore}
-                aria-busy={loadingMore}
-              >
-                {loadingMore
-                  ? tl('quizzes.loadingMore')
-                  : tl('quizzes.loadMore', {
-                      shown: shown.length,
-                      total,
-                    })}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+      <PublicQuizList list={list} />
       {/* Điện thoại: lối đăng nhập trong ☰ không quay lại trang này, nên khách có thêm một lối ở cuối danh sách. */}
       {phone && !me && (
         <p className="sm muted" style={{ textAlign: 'center' }}>

@@ -104,19 +104,11 @@ function classMark(name: string): string {
 }
 
 /**
- * Nhóm "Lớp của tôi": từng lớp đang dùng (lớp đang mở được tô), "Tất cả lớp" (kể cả lớp lưu trữ) và "Tạo lớp".
- * `allActive` tô mục Tất cả lớp khi đang ở trang danh sách lớp.
+ * Mục "Nhóm của bạn": từng lớp mình quản lý đang dùng (lớp đang mở được tô), "Tất cả nhóm" (trang Nhóm) và "Tạo nhóm".
  */
-export function ClassNavGroup({
-  collapsed,
-  allActive,
-}: {
-  collapsed: boolean;
-  allActive: boolean;
-}) {
+export function ClassNavGroup({ collapsed }: { collapsed: boolean }) {
   const t = useT(aShell);
   const { pathname } = useLocation();
-  const newLabel = t('teacherNav.newClass');
   const classes = useTeacherClasses(true);
   const current = /^\/teacher\/classes\/([^/]+)/.exec(pathname ?? '')?.[1];
 
@@ -143,21 +135,20 @@ export function ClassNavGroup({
         );
       })}
       <Link
-        to={P.classes}
-        className={`navitem ${allActive ? 'navitem-active' : ''}`}
-        aria-current={allActive ? 'page' : undefined}
+        to={P.groups}
+        className="navitem"
         title={collapsed ? t('teacherNav.allClasses') : undefined}
       >
         <Ic i={Users} size={18} />
         <span className="navtext">{t('teacherNav.allClasses')}</span>
       </Link>
       <Link
-        to={`${P.classes}?new=1`}
+        to={P.groupNew}
         className="navitem"
-        title={collapsed ? newLabel : undefined}
+        title={collapsed ? t('teacherNav.newClass') : undefined}
       >
         <Ic i={Plus} size={18} />
-        <span className="navtext">{newLabel}</span>
+        <span className="navtext">{t('teacherNav.newClass')}</span>
       </Link>
     </>
   );

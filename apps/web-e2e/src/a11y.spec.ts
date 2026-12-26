@@ -33,7 +33,13 @@ const PAGES: { path: string; who: Who | null }[] = [
   { path: '/join', who: null },
   { path: '/explore', who: null },
   { path: '/quizzes', who: 'ha' },
-  { path: '/teacher/classes', who: 'ha' },
+  { path: '/', who: 'ha' },
+  { path: '/', who: 'trang' },
+  { path: '/groups', who: 'ha' },
+  { path: '/groups', who: 'trang' },
+  { path: '/groups/new', who: 'ha' },
+  { path: '/quizzes?tab=library', who: 'ha' },
+  { path: '/activities', who: 'ha' },
   { path: '/learn', who: 'trang' },
 ];
 
@@ -162,7 +168,7 @@ test.describe('bàn phím: menu, tab và drawer', () => {
     const drawer = page.getByRole('dialog', { name: 'Menu' });
     await expect(drawer).toBeVisible();
     await expect(
-      drawer.getByRole('link', { name: 'Trang chính' }),
+      drawer.getByRole('link', { name: 'Trang chủ' }),
     ).toHaveAttribute('aria-current', 'page');
     // Chờ drawer trượt vào xong: giữa chừng chữ còn mờ, axe báo sai tương phản.
     await page.waitForFunction(`document

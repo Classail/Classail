@@ -319,7 +319,7 @@ export function NotificationsPage() {
           // Điện thoại: hai nút xếp dọc, trải ngang; nút chính "Về trang chính" ở trên (chốt 18/12).
           mobile && (
             <>
-              <Button to={P.learnerHome} full>
+              <Button to={P.enter} full>
                 {t('notifications.home')}
               </Button>
               {unread > 0 && (

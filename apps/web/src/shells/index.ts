@@ -3,6 +3,7 @@ export { refreshTeacherClasses } from './TeacherClassNav';
 export { LearnerShell, GuestShell } from './LearnerShell';
 export { HostShell } from './HostShell';
 export { PublicShell } from './PublicShell';
+export { PageShell } from './PageShell';
 export { PublicHeader } from './PublicHeader';
 export { PublicFooter } from './PublicFooter';
 export { Bell_, Brand, JoinPinButton, LogoMark } from './parts';

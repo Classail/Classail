@@ -1,6 +1,6 @@
 import { defineMessages } from '@classail/web-core/i18n';
 
-/** T-01 Thư viện quiz (QuizLibrary.tsx). */
+/** Trang Quiz: tab Của tôi và Thư viện (QuizLibrary.tsx, MyQuizzes.tsx). */
 export const dQuizLibrary = defineMessages(
   {
     createFailed: 'Chưa tạo được quiz. Hãy thử lại.',
@@ -10,9 +10,14 @@ export const dQuizLibrary = defineMessages(
     deleted: 'Đã xoá quiz',
     deleteFailed: 'Chưa xoá được quiz. Hãy thử lại.',
     title: 'Quiz của tôi',
-    /** Dải sóng đầu trang T-01: dòng chào và lời dẫn (không đoán xưng hô cô/thầy). */
-    greeting: 'Chào {name}, chúc một ngày dạy nhẹ nhàng',
-    lead: 'Soạn quiz, xuất bản rồi tổ chức live hoặc giao bài.',
+    page: 'Quiz',
+    tabMine: 'Của tôi',
+    tabLibrary: 'Thư viện',
+    lead: 'Soạn quiz, xuất bản rồi mở live hoặc giao cho nhóm.',
+    libraryLead: 'Quiz công khai để luyện, chơi cùng bạn bè hoặc nhân bản về.',
+    searchMine: 'Tìm trong quiz của tôi',
+    searchLibrary: 'Tìm quiz trong Thư viện',
+    resume: 'Soạn tiếp',
     importFromFile: 'Nhập từ file',
     createQuiz: 'Tạo quiz',
     loadFailed: {
@@ -51,8 +56,6 @@ export const dQuizLibrary = defineMessages(
         'Quiz này đã có hoạt động (live hoặc bài giao), máy chủ sẽ không cho xoá để giữ báo cáo. Bạn vẫn nhân bản hoặc tạo bản sửa được.',
       noRuns: 'Quiz và mọi câu hỏi trong đó sẽ bị xoá, không khôi phục được.',
     },
-    search: 'Tìm quiz',
-    quizCount: '{count} quiz',
   },
   {
     createFailed: "Couldn't create the quiz. Try again.",
@@ -62,8 +65,15 @@ export const dQuizLibrary = defineMessages(
     deleted: 'Quiz deleted',
     deleteFailed: "Couldn't delete the quiz. Try again.",
     title: 'My quizzes',
-    greeting: 'Hi {name}, have a calm day of teaching',
-    lead: 'Create quizzes, publish them, then host live or assign them.',
+    page: 'Quizzes',
+    tabMine: 'Mine',
+    tabLibrary: 'Library',
+    lead: 'Create quizzes, publish them, then host live or assign them to a group.',
+    libraryLead:
+      'Public quizzes to practise, play with friends or duplicate to your own.',
+    searchMine: 'Search my quizzes',
+    searchLibrary: 'Search the library',
+    resume: 'Keep editing',
     importFromFile: 'Import from file',
     createQuiz: 'Create quiz',
     loadFailed: {
@@ -103,7 +113,5 @@ export const dQuizLibrary = defineMessages(
       noRuns:
         "The quiz and all its questions will be deleted. This can't be undone.",
     },
-    search: 'Search quizzes',
-    quizCount: '{count, plural, one {# quiz} other {# quizzes}}',
   },
 );

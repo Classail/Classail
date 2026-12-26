@@ -66,13 +66,13 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tự động: Đã có: `apps/api/src/modules/classes/classes.service.spec.ts` (create › "tạo lớp trong activeOrgId, chủ lớp là người gọi (BR-09)"; create › "sinh lại mã khi trùng, tối đa 5 lần (RB-21)"; newClassCode › "sinh đúng 6 ký tự, chỉ trong ABCDEFGHJKLMNPQRSTUVWXYZ23456789 (RB-21)")
 - Tiền điều kiện: đăng nhập `ha.nt@hcmus.edu.vn`, tổ chức đang làm việc là HCMUS.
 - Bước:
-  1. Mở `/teacher/classes`, bấm "Tạo lớp".
-  2. Nhập Tên lớp "CSC10004 · Nhóm 3", xác nhận (gọi `POST /api/v1/classes` với `{ "name": "CSC10004 · Nhóm 3" }`).
-  3. Mở chi tiết lớp vừa tạo.
+  1. Mở `/groups`, bấm "Tạo nhóm".
+  2. Giữ loại Lớp học, nhập Tên nhóm "CSC10004 · Nhóm 3", bấm "Tạo nhóm" (gọi `POST /api/v1/classes` với `{ "name": "CSC10004 · Nhóm 3", "kind": "CLASS" }`).
+  3. Xem trang chi tiết lớp vừa mở, rồi quay lại `/groups`.
 - Kết quả mong đợi:
   - API trả `201` với chi tiết lớp; chủ lớp là Hà, tổ chức là HCMUS.
   - Mã tham gia gồm đúng 6 ký tự trong bảng `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (không có 0, O, 1, I).
-  - Toast "Đã tạo lớp"; lớp hiện trong danh sách với 0 người học.
+  - Toast "Đã tạo nhóm"; nhóm hiện ở phần Bạn quản lý với 0 thành viên.
   - Nhật ký có dòng `class.create`.
 
 ## TC-CLS-002: Tên lớp rỗng hoặc quá dài bị từ chối
@@ -104,11 +104,11 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tiền điều kiện: tài khoản `vinh.lq@hcmus.edu.vn`, `canhan@hcmus.edu.vn`, `minh.tran@hcmus.edu.vn`.
 - Bước:
   1. Với từng tài khoản, gọi `GET /api/v1/classes` và `POST /api/v1/classes` với `{ "name": "CSC10004 · Nhóm 9", "kind": "CLASS" }`.
-  2. Đăng nhập web bằng `canhan@hcmus.edu.vn`, xem thanh bên, rồi mở thẳng `/teacher/classes`.
+  2. Đăng nhập web bằng `canhan@hcmus.edu.vn`, xem đầu trang, rồi mở thẳng `/teacher/classes`.
   3. Đăng nhập web bằng `minh.tran@hcmus.edu.vn`, mở `/teacher/classes`.
 - Kết quả mong đợi:
   - Bước 1: Vinh nhận `403 REGULAR_ACCOUNT_ONLY`, không có lớp nào được tạo. Tài khoản cá nhân và Minh nhận `200` rồi `201`; lớp có `kind: "CLASS"`, `orgName: null`.
-  - Bước 2, 3: thanh bên có mục Lớp; trang hiện lớp của người đó.
+  - Bước 2, 3: đầu trang có tab Nhóm; địa chỉ cũ chuyển về `/groups` và hiện nhóm của người đó.
   - Trang quản trị `vinh.lq@hcmus.edu.vn` không có lối vào lớp.
 
 ## TC-CLS-004: Đổi tên lớp
@@ -274,7 +274,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tiền điều kiện: `outside@hcmus.edu.vn` (Người học HCMUS, chưa ở lớp nào); lớp mã `K7M2QX`.
 - Bước:
   1. Đăng nhập, mở `/learn/join-class`, nhập "k7m2qx", bấm "Vào lớp".
-  2. Mở `/learn/classes` (Lớp của tôi), mở lớp vừa vào.
+  2. Mở `/groups`, ở phần Bạn tham gia mở nhóm vừa vào.
   3. Xem response `GET /api/v1/me/classes`.
   4. Gọi `GET /api/v1/classes/{id lớp}/members`.
 - Kết quả mong đợi:
@@ -329,7 +329,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   3. Trên web, `canhan@hcmus.edu.vn` mở `/learn/join-class?code=K7M2QX`, bấm "Vào lớp".
 - Kết quả mong đợi:
   - Bước 1, 2: Yến, tài khoản cá nhân và Huy nhận `200`, có trong roster với MSSV trống. Vinh nhận `403 REGULAR_ACCOUNT_ONLY`; chủ lớp nhận `400 VALIDATION_FAILED`.
-  - Bước 3: vào lớp được, thấy lớp ở "Lớp của tôi".
+  - Bước 3: vào lớp được, thấy lớp ở mục Nhóm, phần "Bạn tham gia".
 
 ## TC-CLS-016: Giảng viên khác, người học không đọc hay sửa lớp và roster
 
@@ -379,10 +379,10 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tiền điều kiện: `outside@hcmus.edu.vn` đã kích hoạt, là Người học HCMUS, chưa có MSSV, chưa ở lớp của Hà.
 - Bước:
   1. Hà `POST /api/v1/classes/{id}/members` với `{ "studentId": "22120099", "name": "Nguyễn Minh Anh", "email": "outside@hcmus.edu.vn" }`.
-  2. `outside@hcmus.edu.vn` mở `/notifications` và `/learn/classes`.
+  2. `outside@hcmus.edu.vn` mở `/notifications` và `/groups`.
 - Kết quả mong đợi:
   - Bước 1: `201`, `accountCreated: false`, `member.status` là `JOINED`; không tạo tài khoản Supabase mới; không có email gửi đi.
-  - Bước 2: có thông báo "được thêm vào lớp" CSC10004 · Nhóm 2; lớp hiện trong Lớp của tôi.
+  - Bước 2: có thông báo "được thêm vào lớp" CSC10004 · Nhóm 2; lớp hiện ở mục Nhóm, phần Bạn tham gia.
 - Ghi chú: code hiện endpoint trả `501` (`TODO(SCRUM-252)`).
 
 ## TC-CLS-019: Từ chối thêm sinh viên sai hoặc trùng
@@ -512,7 +512,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   4. Từ trang môn, giao cùng quiz cho cả hai lớp.
   5. Sinh viên 22120101 mở link kích hoạt (`POST /activations/{token}`), đặt mật khẩu, đồng ý điều khoản.
   6. Mở lại đúng link đó lần hai.
-  7. Sinh viên 22120101 đăng nhập, mở `/learn/classes` và `/learn`.
+  7. Sinh viên 22120101 đăng nhập, mở `/groups` và `/learn`.
   8. Huy `GET /subjects/{id}` và `GET /classes/{id 24CLC01}`.
 - Kết quả mong đợi:
   - Bước 3: lần đầu `totalAdded: 100`, `newAccountsCreated: 100`; lần hai `totalAdded: 0`, `alreadyInClass: 100`; vào 24CLC02 thì `newAccountsCreated: 0`, cùng tài khoản được thêm.
@@ -732,7 +732,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   1. Ở trang môn bấm "Lưu trữ".
   2. Mở `/teacher/subjects` ở "Môn đang dùng" và "Đã lưu trữ".
   3. `POST /subjects/{id}/quizzes` và `POST /subjects/{id}/classes`.
-  4. Mở `/teacher/classes` và `/quizzes`.
+  4. Mở `/groups` và `/quizzes`.
   5. Bấm "Bỏ lưu trữ".
 - Kết quả mong đợi:
   - Bước 1: toast "Đã lưu trữ môn".
@@ -928,7 +928,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Tự động: Kiểm tay
 - Tiền điều kiện: lớp "CSC10004 · Nhóm 2" có roster 30 người và bảng điểm có 3 cột; Minh có điểm.
 - Bước:
-  1. Đặt bề ngang 360px, Minh mở `/learn/join-class`, `/learn/classes`, `/learn/grades`.
+  1. Đặt bề ngang 360px, Minh mở `/learn/join-class`, `/groups`, `/learn/grades`.
   2. Đặt bề ngang 1024px, Hà mở chi tiết lớp, chỉ dùng phím Tab, Enter, Esc để: đổi tên, mở hộp mã QR, đóng hộp, mở hộp "Nhập sinh viên".
   3. Bật trình đọc màn hình (VoiceOver), đọc bảng điểm.
 - Kết quả mong đợi:

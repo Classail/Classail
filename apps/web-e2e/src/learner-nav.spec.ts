@@ -1,17 +1,18 @@
-// Điều hướng Người học (SCRUM-346, DESIGN.md §3b): điện thoại không có thanh tab dưới, mọi mục nằm trong drawer mở
-// bằng nút ☰ ở đầu trang; máy tính dùng thanh bên có Trang chính, Lớp của tôi, Điểm của tôi, Lịch sử.
+// Điều hướng ở các màn học bên trong (Lịch sử, Điểm của tôi, kết quả bài) còn giữ khung cũ (DESIGN.md §3b): điện thoại
+// không có thanh tab dưới, mọi mục nằm trong drawer mở bằng ☰; máy tính dùng thanh bên. Các trang chính dùng đầu trang
+// năm tab, xem public-nav.spec.ts.
 import { expect, test } from '@playwright/test';
 import { loginAs } from './support/fixtures';
 
 test.describe('điện thoại: drawer ☰', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('mở drawer rồi vào Lịch sử; mục đang mở được đánh dấu', async ({
+  test('mở drawer rồi vào Điểm của tôi; mục đang mở được đánh dấu', async ({
     context,
     page,
   }) => {
     await loginAs(context, 'trang');
-    await page.goto('/learn');
+    await page.goto('/learn/history');
     await expect(page.getByRole('navigation')).toHaveCount(0);
 
     const burger = page.getByRole('button', { name: 'Mở menu' });
@@ -21,19 +22,20 @@ test.describe('điện thoại: drawer ☰', () => {
     const drawer = page.getByRole('dialog', { name: 'Menu' });
     await expect(drawer).toBeVisible();
     await expect(burger).toHaveAttribute('aria-expanded', 'true');
-    await expect(
-      drawer.getByRole('link', { name: 'Trang chính' }),
-    ).toHaveAttribute('aria-current', 'page');
+    await expect(drawer.getByRole('link', { name: 'Lịch sử' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
 
-    await drawer.getByRole('link', { name: 'Lịch sử' }).click();
-    await expect(page).toHaveURL(/\/learn\/history$/);
+    await drawer.getByRole('link', { name: 'Điểm của tôi' }).click();
+    await expect(page).toHaveURL(/\/learn\/grades$/);
     await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden();
 
     await page.getByRole('button', { name: 'Mở menu' }).click();
     await expect(
       page
         .getByRole('dialog', { name: 'Menu' })
-        .getByRole('link', { name: 'Lịch sử' }),
+        .getByRole('link', { name: 'Điểm của tôi' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 
@@ -48,10 +50,8 @@ test.describe('điện thoại: drawer ☰', () => {
       .getByRole('dialog', { name: 'Menu' })
       .getByRole('link', { name: 'Nhập mã PIN tham gia' })
       .click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(
-      page.getByRole('group', { name: 'Mã PIN 6 số' }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/join$/);
+    await expect(page.getByLabel('Mã PIN')).toBeVisible();
   });
 
   test('bàn phím: focus trong drawer, Esc, lớp phủ, nút Đóng trả focus về ☰', async ({
@@ -59,7 +59,7 @@ test.describe('điện thoại: drawer ☰', () => {
     page,
   }) => {
     await loginAs(context, 'trang');
-    await page.goto('/learn');
+    await page.goto('/learn/history');
     const burger = page.getByRole('button', { name: 'Mở menu' });
     const drawer = page.getByRole('dialog', { name: 'Menu' });
 
@@ -92,7 +92,7 @@ test.describe('điện thoại: drawer ☰', () => {
     page,
   }) => {
     await loginAs(context, 'trang');
-    await page.goto('/learn');
+    await page.goto('/learn/history');
     await page.getByRole('button', { name: 'Mở menu' }).click();
     await page
       .getByRole('dialog', { name: 'Menu' })
@@ -125,24 +125,19 @@ test.describe('điện thoại: drawer ☰', () => {
   });
 });
 
-test('máy tính: thanh bên có Lớp của tôi, bấm thì tới /learn/classes và mục đó sáng', async ({
+test('máy tính: thanh bên của màn Lịch sử dẫn về Trang chủ và Nhóm', async ({
   context,
   page,
 }) => {
   await loginAs(context, 'trang');
-  await page.goto('/learn');
+  await page.goto('/learn/history');
   await expect(page.getByRole('button', { name: 'Mở menu' })).toHaveCount(0);
   const side = page.getByRole('navigation', { name: 'Điều hướng' });
   await expect(
     side.getByRole('link', {
-      name: /^(Trang chính|Lớp của tôi|Điểm của tôi|Lịch sử)$/,
+      name: /^(Trang chủ|Nhóm|Điểm của tôi|Lịch sử)$/,
     }),
-  ).toHaveText(['Trang chính', 'Lớp của tôi', 'Điểm của tôi', 'Lịch sử']);
-  await side.getByRole('link', { name: 'Lớp của tôi' }).click();
-  await expect(page).toHaveURL(/\/learn\/classes$/);
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Điều hướng' })
-      .getByRole('link', { name: 'Lớp của tôi' }),
-  ).toHaveAttribute('aria-current', 'page');
+  ).toHaveText(['Trang chủ', 'Nhóm', 'Điểm của tôi', 'Lịch sử']);
+  await side.getByRole('link', { name: 'Nhóm' }).click();
+  await expect(page).toHaveURL(/\/groups$/);
 });

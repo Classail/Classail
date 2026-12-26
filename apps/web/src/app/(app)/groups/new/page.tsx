@@ -1,6 +1,6 @@
 /** Cần đăng nhập (xem (app)/layout.tsx). */
-import Classes from '@/screens/teacher/Classes';
+import GroupNew from '@/screens/groups/GroupNew';
 
 export default function Page() {
-  return <Classes />;
+  return <GroupNew />;
 }

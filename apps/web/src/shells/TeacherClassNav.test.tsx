@@ -37,22 +37,20 @@ describe('ClassNavGroup: danh sách lớp ở thanh bên theo tài khoản (SCRU
     apiFn.mockResolvedValue(
       page([{ id: 'class-ha', name: 'CSC10004 · Nhóm 1', archived: false }]),
     );
-    const first = render(<ClassNavGroup collapsed={false} allActive={false} />);
+    const first = render(<ClassNavGroup collapsed={false} />);
     expect(await screen.findByText('CSC10004 · Nhóm 1')).toBeInTheDocument();
     first.unmount();
 
     // Đăng xuất: thanh bên không còn lớp của người vừa thoát.
     me = null;
-    const signedOut = render(
-      <ClassNavGroup collapsed={false} allActive={false} />,
-    );
+    const signedOut = render(<ClassNavGroup collapsed={false} />);
     expect(screen.queryByText('CSC10004 · Nhóm 1')).not.toBeInTheDocument();
     signedOut.unmount();
 
     // Tài khoản khác đăng nhập, danh sách của họ chưa tải xong.
     me = { id: 'acc-binh' };
     apiFn.mockReturnValue(new Promise(() => undefined));
-    render(<ClassNavGroup collapsed={false} allActive={false} />);
+    render(<ClassNavGroup collapsed={false} />);
     expect(screen.queryByText('CSC10004 · Nhóm 1')).not.toBeInTheDocument();
   });
 
@@ -61,13 +59,13 @@ describe('ClassNavGroup: danh sách lớp ở thanh bên theo tài khoản (SCRU
     apiFn.mockResolvedValueOnce(
       page([{ id: 'class-ha', name: 'CSC10004 · Nhóm 2', archived: false }]),
     );
-    const first = render(<ClassNavGroup collapsed={false} allActive={false} />);
+    const first = render(<ClassNavGroup collapsed={false} />);
     expect(await screen.findByText('CSC10004 · Nhóm 2')).toBeInTheDocument();
     first.unmount();
 
     // Vào lại trang: danh sách mới chưa tải xong nhưng bản đã giữ hiện ngay, không nhấp nháy.
     apiFn.mockReturnValueOnce(new Promise(() => undefined));
-    render(<ClassNavGroup collapsed={false} allActive={false} />);
+    render(<ClassNavGroup collapsed={false} />);
     expect(screen.getByText('CSC10004 · Nhóm 2')).toBeInTheDocument();
   });
 });

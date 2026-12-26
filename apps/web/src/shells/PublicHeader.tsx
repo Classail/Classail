@@ -4,15 +4,25 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   ArrowRight,
+  BookOpen,
   Globe,
   House,
   LifeBuoy,
+  LogOut,
+  Play,
+  Settings,
+  Users,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { Button, Drawer, Ic } from '@classail/ui';
-import { Link } from '@classail/web-core/router';
-import { useMe, useSession } from '@classail/web-core/session';
+import { Link, useNavigate } from '@classail/web-core/router';
+import {
+  initials,
+  isAdminAccount,
+  useMe,
+  useSession,
+} from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { P, homeFor } from '../routes';
@@ -22,40 +32,72 @@ import { gHelp } from '../lib/i18n/messages/g-help';
 import { AccountMenu } from './AccountMenu';
 import { Bell_, LogoMark } from './parts';
 
-type TabId = 'home' | 'community';
+type TabId = 'home' | 'community' | 'groups' | 'quiz' | 'activities';
+type TabItem = { id: TabId; to: string; icon: LucideIcon };
 
-const TABS: { id: TabId; to: string; icon: LucideIcon }[] = [
+const PUBLIC_TABS: TabItem[] = [
   { id: 'home', to: P.enter, icon: House },
   { id: 'community', to: P.explore, icon: Globe },
 ];
+/** Mọi tài khoản thường có cùng năm mục (RB-149), không chia theo vai trò. */
+const TABS: TabItem[] = [
+  ...PUBLIC_TABS,
+  { id: 'groups', to: P.groups, icon: Users },
+  { id: 'quiz', to: P.quizzes, icon: BookOpen },
+  { id: 'activities', to: P.activities, icon: Play },
+];
 
-/** Tab của trang đang mở; Tự chơi và mở phòng từ quiz công khai thuộc Cộng đồng. Trang khác không chọn tab nào. */
+/**
+ * Tab của trang đang mở. Tự chơi và mở phòng từ quiz công khai thuộc Cộng đồng; danh sách bài được giao (`/learn`) mở
+ * từ Trang chủ nên thuộc Trang chủ. Trang khác (Trợ giúp, đăng nhập…) không chọn tab nào.
+ */
 function activeTab(path: string): TabId | null {
-  if (path === P.enter) return 'home';
-  return /^\/(explore|practice|play)(\/|$)/.test(path) ? 'community' : null;
+  if (path === P.enter || path === P.myAssignments) return 'home';
+  const top = /^\/([a-z]+)(?:\/([a-z]+))?/.exec(path);
+  switch (top?.[1]) {
+    case 'explore':
+    case 'practice':
+    case 'play':
+      return 'community';
+    case 'groups':
+      return 'groups';
+    case 'learn':
+    case 'teacher':
+      return top[2] === 'classes' ? 'groups' : null;
+    case 'quizzes':
+      return 'quiz';
+    case 'activities':
+      return 'activities';
+    default:
+      return null;
+  }
+}
+
+/** Mục của đầu trang: tài khoản thường đủ năm mục; khách và quản trị tổ chức chỉ Trang chủ, Cộng đồng. */
+function useTabs() {
+  const me = useMe();
+  return me && !isAdminAccount(me) ? TABS : PUBLIC_TABS;
 }
 
 /**
- * Đầu trang của các trang ngoài khu làm việc: trang vào và mọi trang dùng PublicShell (màn MG-03, MG-12). Tab Trang chủ,
- * Cộng đồng; khách có Đăng nhập, Đăng ký; người đã đăng nhập có một nút Vào làm việc mở giao diện dùng gần nhất, chuông
- * và menu tài khoản. Ở đây tài khoản không mang vai trò: mọi tài khoản thường vừa dạy vừa học được (RB-46). Điện thoại:
- * các mục nằm trong drawer mở bằng ☰.
+ * Đầu trang chung của web (RB-149, DESIGN.md §3b): năm tab Trang chủ, Cộng đồng, Nhóm, Quiz, Hoạt động, chuông và menu
+ * tài khoản. Khách thấy Trang chủ, Cộng đồng và Đăng nhập, Đăng ký. Tài khoản quản trị tổ chức không có nhóm, quiz nên
+ * giữ nút Vào làm việc sang trang Thành viên. Điện thoại: các mục nằm trong drawer mở bằng ☰, `title` thay logo ở giữa.
  */
-export function PublicHeader() {
+export function PublicHeader({ title }: { title?: React.ReactNode } = {}) {
   const phone = useIsMobile(768);
   const me = useMe();
   const loading = useSession((s) => s.status === 'loading');
   const mode = useSession((s) => s.mode);
   const t = useT(aShell);
   const active = activeTab(usePathname());
+  const tabs = useTabs();
 
   if (phone)
     return (
       <header className="m mhead has-menu public-mhead">
         <PublicDrawer active={active} />
-        <span className="mhead-title">
-          <HomeLogo size={28} />
-        </span>
+        <span className="mhead-title">{title ?? <HomeLogo size={28} />}</span>
         {me && (
           <span className="mhead-end">
             <Bell_ mobile />
@@ -69,7 +111,7 @@ export function PublicHeader() {
       <div className="topnav-in">
         <HomeLogo size={32} />
         <nav className="topnav-tabs" aria-label={t('navigation')}>
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <Link
               key={tab.id}
               to={tab.to}
@@ -85,10 +127,12 @@ export function PublicHeader() {
           <div className="topnav-end">
             {me ? (
               <>
-                <Button to={homeFor(mode)} variant="secondary" size="sm">
-                  {t('publicNav.work')}
-                  <Ic i={ArrowRight} size={16} />
-                </Button>
+                {isAdminAccount(me) && (
+                  <Button to={homeFor(mode)} variant="secondary" size="sm">
+                    {t('publicNav.work')}
+                    <Ic i={ArrowRight} size={16} />
+                  </Button>
+                )}
                 <Bell_ />
                 <AccountMenu compact showName noRole />
               </>
@@ -122,13 +166,19 @@ function HomeLogo({ size }: { size: number }) {
   );
 }
 
-/** Drawer ☰ của trang ngoài trên điện thoại; hộp Cài đặt mở thì drawer đóng (như drawer của Người học). */
+/**
+ * Drawer ☰ trên điện thoại: các mục của đầu trang; đáy là Trợ giúp, Cài đặt, Đăng xuất và khối tài khoản (chỉ để xem
+ * đang đăng nhập bằng ai). Hộp Cài đặt mở thì drawer đóng, để focus vào được hộp.
+ */
 function PublicDrawer({ active }: { active: TabId | null }) {
   const me = useMe();
   const loading = useSession((s) => s.status === 'loading');
   const mode = useSession((s) => s.mode);
+  const signOut = useSession((s) => s.signOut);
+  const nav = useNavigate();
   const t = useT(aShell);
   const th = useT(gHelp);
+  const tabs = useTabs();
   const [open, setOpen] = useState(false);
   const openSettings = useSettingsDialog((s) => s.open);
   const settingsOpen = useSettingsDialog((s) => s.section !== null);
@@ -159,9 +209,9 @@ function PublicDrawer({ active }: { active: TabId | null }) {
           </div>
           <nav
             aria-label={t('navigation')}
-            style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
           >
-            {TABS.map((tab) => (
+            {tabs.map((tab) => (
               <Link
                 key={tab.id}
                 to={tab.to}
@@ -169,50 +219,74 @@ function PublicDrawer({ active }: { active: TabId | null }) {
                 aria-current={tab.id === active ? 'page' : undefined}
                 onClick={close}
               >
-                <Ic i={tab.icon} size={18} />
+                <Ic i={tab.icon} size={20} />
                 {t(`publicNav.${tab.id}`)}
               </Link>
             ))}
-            {me && (
+            {me && isAdminAccount(me) && (
               <Link to={homeFor(mode)} className="navitem" onClick={close}>
-                <Ic i={ArrowRight} size={18} />
+                <Ic i={ArrowRight} size={20} />
                 {t('publicNav.work')}
               </Link>
             )}
           </nav>
           <div style={{ flex: 1, minHeight: 16 }} />
+          <Link to={P.help()} className="navitem" onClick={close}>
+            <Ic i={LifeBuoy} size={20} />
+            {th('menu')}
+          </Link>
           {me ? (
-            <AccountMenu
-              noRole
-              onNavigate={close}
-              onSettings={() => {
-                close();
-                openSettings();
-              }}
-            />
+            <>
+              <button
+                type="button"
+                className="navitem"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  close();
+                  openSettings();
+                }}
+              >
+                <Ic i={Settings} size={20} />
+                {t('menu.settings')}
+              </button>
+              <button
+                type="button"
+                className="navitem"
+                onClick={() => {
+                  close();
+                  void signOut('local').then(() => nav(P.login()));
+                }}
+              >
+                <Ic i={LogOut} size={20} />
+                {t('menu.signOut')}
+              </button>
+              <div className="mdrawer-account">
+                <span className="avatar" aria-hidden="true">
+                  {initials(me.name)}
+                </span>
+                <span>
+                  <span className="mdrawer-name">{me.name}</span>
+                  <span className="cap muted">{me.email}</span>
+                </span>
+              </div>
+            </>
           ) : (
             !loading && (
-              <>
-                <Link to={P.help()} className="navitem" onClick={close}>
-                  <Ic i={LifeBuoy} size={18} />
-                  {th('menu')}
-                </Link>
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 10,
-                    padding: '12px 6px 6px',
-                  }}
-                >
-                  <Button to={P.login()} variant="secondary" onClick={close}>
-                    {t('public.signIn')}
-                  </Button>
-                  <Button to={P.register} variant="secondary" onClick={close}>
-                    {t('public.signUp')}
-                  </Button>
-                </div>
-              </>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  padding: '12px 6px 6px',
+                }}
+              >
+                <Button to={P.login()} variant="secondary" onClick={close}>
+                  {t('public.signIn')}
+                </Button>
+                <Button to={P.register} variant="secondary" onClick={close}>
+                  {t('public.signUp')}
+                </Button>
+              </div>
             )
           )}
         </>

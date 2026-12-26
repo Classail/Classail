@@ -125,9 +125,9 @@ describe('ActivatePage: điều hướng sau kích hoạt theo trạng thái (SC
     expect(nav).toHaveBeenCalledWith(P.invitation('m1'), { replace: true });
   });
 
-  it('dòng đã JOINED (sinh viên nhập qua lớp, RB-56) vào thẳng trang chủ người học', async () => {
+  it('dòng đã JOINED (sinh viên nhập qua lớp, RB-56) vào thẳng Trang chủ', async () => {
     await activate('JOINED');
-    expect(nav).toHaveBeenCalledWith(P.learnerHome, { replace: true });
+    expect(nav).toHaveBeenCalledWith(P.enter, { replace: true });
   });
 });
 
@@ -144,7 +144,7 @@ describe('ActivatePage: tự đăng nhập sau kích hoạt khi Supabase bật C
 
   afterAll(() => mockSupabaseConfigured.mockReturnValue(false));
 
-  it('gửi token CAPTCHA khi tự đăng nhập rồi vào thẳng trang chủ người học', async () => {
+  it('gửi token CAPTCHA khi tự đăng nhập rồi vào thẳng Trang chủ', async () => {
     mockSignIn.mockResolvedValue({});
     await activate('JOINED');
     expect(mockSignIn).toHaveBeenCalledWith(
@@ -152,7 +152,7 @@ describe('ActivatePage: tự đăng nhập sau kích hoạt khi Supabase bật C
       'password123',
       'captcha-tok',
     );
-    expect(nav).toHaveBeenCalledWith(P.learnerHome, { replace: true });
+    expect(nav).toHaveBeenCalledWith(P.enter, { replace: true });
   });
 
   it('Supabase từ chối tự đăng nhập: báo đã kích hoạt và sang trang đăng nhập, đăng nhập xong về đúng trang', async () => {
@@ -175,7 +175,7 @@ describe('ActivatePage: tự đăng nhập sau kích hoạt khi Supabase bật C
       expect.objectContaining({ method: 'POST' }),
     );
     expect(mockSignIn).not.toHaveBeenCalled();
-    expect(nav).toHaveBeenCalledWith(P.login(P.learnerHome), {
+    expect(nav).toHaveBeenCalledWith(P.login(P.enter), {
       replace: true,
     });
   });

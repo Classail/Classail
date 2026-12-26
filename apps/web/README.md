@@ -21,13 +21,14 @@ src/
     (app)/        trang cần đăng nhập (layout.tsx bọc RequireAuth): /account · /notifications · /invitations/[memberId]
       quizzes/    quiz của tôi, soạn, xuất bản, mở live (/quizzes/[quizId]…), RequireAuthor: mọi tài khoản thường, không đổi giao diện
       activities/ Hoạt động và báo cáo (/activities, /activities/[id]/report), RequireAuthor; host/ cũng vậy
-      teacher/    giao diện Giảng viên trong tổ chức (/teacher/classes, /teacher/subjects…), layout.tsx bọc RequireMode teacher
-      learn/      giao diện Người học (/learn, /learn/assignments/[aid]…), RequireMode learner
+      groups/     Nhóm: nhóm mình quản lý và tham gia, tạo nhóm (/groups, /groups/new), RequireAuthor
+      teacher/    chi tiết lớp, môn học, bài giao (/teacher/classes/[classId], /teacher/subjects…), layout.tsx bọc RequireMode teacher
+      learn/      bài được giao, làm bài, kết quả, lịch sử, điểm (/learn, /learn/assignments/[aid]…), RequireMode learner
       org/        Quản trị tổ chức (/org/members, /org/invite: RequireMode admin; /org/new: đăng ký tổ chức, ẩn sau cờ NEXT_PUBLIC_ORGANIZATIONS)
     layout.tsx    font Be Vietnam Pro và Bricolage Grotesque (Fontsource, đóng gói cục bộ), metadata, Providers; icon.svg, apple-icon.png, opengraph-image.png
     not-found.tsx 404 (C-06)
-  screens/        màn hình theo nhóm: common · teacher · live (host + khách + live lớp) · learner · admin
-  shells/         khung theo vai trò: TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
+  screens/        màn hình theo nhóm: common · groups · teacher · live (host + khách + live lớp) · learner · admin
+  shells/         khung trang: PageShell (đầu trang năm tab), TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
   components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
   lib/            gradebook, features (cờ tính năng), i18n/messages của riêng web, sound/ (bộ phát âm thanh quiz live); gọi API, phiên, Supabase, i18n, điều hướng nằm ở @classail/web-core
   mock/           bản đặc tả hành vi cũ (store, scoring) để đối chiếu và vài hàm tiện ích (useIsMobile, fmtClock); màn hình không đọc dữ liệu từ đây nữa
@@ -58,7 +59,7 @@ Tài khoản tự đăng ký (chưa thuộc tổ chức) chỉ có giao diện *
 
 Quiz công khai (BRD RB-45): bật ở trang xuất bản; hiện ở trang vào `/` và `/explore`; ô tìm ở trang vào mở `/explore?q=<từ khoá>` (BR-GST-06); thẻ quiz có hai nút: **Tự chơi** tới `/practice/[quizId]` (không lưu kết quả, chỉ tăng lượt chơi), **Chơi** mở phòng live mở từ quiz đó rồi vào sảnh chờ `/host/[sid]` (BR-42, RB-129; chưa đăng nhập thì popup nhắc Đăng nhập, Đăng ký hoặc tự chơi với tư cách khách, đăng nhập xong về `/play/[quizId]` để mở phòng). Sảnh chờ của mọi phiên live (`HostLobby`) có khung tham gia, Ẩn mã, "Tham gia trên thiết bị này" và cột cài đặt lối chơi, hiển thị, âm thanh (RB-130 đến RB-132); người soạn quiz khác bấm "Nhân bản về thư viện". Thư viện chỉ hiện quiz của chính mình; mở trang soạn, xuất bản, tổ chức của quiz người khác thì API trả lỗi không có quyền và màn chuyển sang trang Không có quyền.
 
-Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (không có `returnTo`), bấm logo hay nút "Về trang chính" đều về trang vào `/` (người chơi thường, nhập PIN). Trang này và mọi trang dùng `PublicShell` có chung đầu trang `PublicHeader`: tab Trang chủ, Cộng đồng (`/explore`), nút Vào làm việc mở giao diện dùng gần nhất (`aq-mode`), chuông và menu tài khoản; khách thấy Đăng nhập, Đăng ký. Điện thoại: các mục nằm trong ☰. Đổi giao diện ở menu tài khoản.
+Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (không có `returnTo`), bấm logo hay "Trang chủ" đều về `/`: ô nhập PIN, bài cần làm, việc đang quản lý và nhóm của mình (`HomeWork`). Trang này, các trang dùng `PageShell` và `PublicShell` có chung đầu trang `PublicHeader` (RB-149): tab Trang chủ, Cộng đồng (`/explore`), Nhóm (`/groups`), Quiz (`/quizzes`, tab Thư viện ở `?tab=library`), Hoạt động (`/activities`), chuông và menu tài khoản. Khách thấy hai tab đầu, Đăng nhập, Đăng ký; quản trị tổ chức thấy hai tab đầu và Vào làm việc. Điện thoại: các mục nằm trong ☰. Địa chỉ cũ `/teacher/classes`, `/learn/classes` chuyển về `/groups` (`next.config.js`); `/learn/classes?id=` vẫn mở một nhóm mình tham gia. Chi tiết lớp, môn học, soạn quiz, lịch sử, điểm còn dùng thanh bên cũ tới các đợt sau của BRD mục 7.12.
 
 ## Quy ước
 

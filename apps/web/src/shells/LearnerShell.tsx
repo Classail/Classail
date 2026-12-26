@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { Button, Drawer, Ic } from '@classail/ui';
 import { RoleBadge, RoleDot, type Role } from '@classail/ui';
-import { WaveBand } from '@classail/ui';
 import { P } from '../routes';
 import { FEATURES } from '../lib/features';
 import { LiveBackdrop, liveStageProps } from '../lib/liveTheme';
@@ -36,8 +35,8 @@ export type LearnerNavId =
  * thêm mục Tài khoản mở hộp Cài đặt, desktop để tài khoản ở khối cuối thanh bên.
  */
 const NAV: { id: LearnerNavId; icon: LucideIcon; to: string }[] = [
-  { id: 'home', icon: House, to: P.learnerHome },
-  { id: 'classes', icon: Users, to: P.myClasses },
+  { id: 'home', icon: House, to: P.enter },
+  { id: 'classes', icon: Users, to: P.groups },
   { id: 'grades', icon: Award, to: P.myGrades },
   { id: 'history', icon: History, to: P.history },
   // Giải đấu của tổ chức, lớp mình (BR-31); ẩn sau cờ (lib/features.ts).
@@ -60,8 +59,7 @@ type Props = {
   /** Có thanh bên (Người học) hay không (Khách live: không thanh bên, cột 640). */
   sidebar?: boolean;
   /**
-   * Mobile: nút ☰ ở đầu trang mở drawer điều hướng (màn điều hướng chính: Trang chính, Lớp của tôi, Kết quả bài, Lịch
-   * sử, Điểm của tôi, Thông báo). Màn làm bài, vào lớp, lời mời tắt đi và giữ đầu trang cũ. Không có thanh tab dưới.
+   * Mobile: nút ☰ ở đầu trang mở drawer điều hướng (Kết quả bài, Lịch sử, Điểm của tôi, Thông báo). Màn làm bài, vào lớp, lời mời tắt đi và giữ đầu trang cũ. Không có thanh tab dưới.
    */
   menu?: boolean;
   /** Bỏ chuông thông báo (màn làm bài, live). */
@@ -72,15 +70,6 @@ type Props = {
   stage?: boolean;
   /** Chủ đề Phòng Live (BRD mục 7.11), chỉ đi cùng `stage`: bộ màu và lớp icon nền. */
   liveTheme?: LiveTheme;
-  /**
-   * Chỉ S-01 trên máy tính (có thanh bên): thanh tiêu đề thành dải sóng rộng hết vùng nội dung (DESIGN.md §2b), chữ
-   * căn theo cột 760px như nội dung bên dưới. Điện thoại giữ thanh tiêu đề thường (dải sóng chưa có thiết kế).
-   */
-  wave?: {
-    hello: React.ReactNode;
-    name: React.ReactNode;
-    sub?: React.ReactNode;
-  };
 };
 
 /**
@@ -101,7 +90,6 @@ export function LearnerShell({
   fixedHeight,
   stage,
   liveTheme,
-  wave,
 }: Props) {
   const live = liveStageProps(liveTheme);
   const backdrop = liveTheme && <LiveBackdrop theme={liveTheme} />;
@@ -110,8 +98,7 @@ export function LearnerShell({
   const themeCls = `role-${role === 'invite' ? 'admin' : role}${stage ? ' theme-stage' : ''}`;
   const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
   // Vai trò bằng ô tròn màu + biểu tượng; trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò).
-  // Đầu trang điện thoại không có ô vai trò: người học chỉ có ☰, tiêu đề (logo ở Trang chính) và chuông, vai trò xem ở
-  // huy hiệu ảnh đại diện trong drawer (chốt 12/12); khách Phòng Live chỉ có logo, tên quiz, nhãn trạng thái
+  // Đầu trang điện thoại không có ô vai trò: người học chỉ có ☰, tiêu đề và chuông (chốt 12/12); khách Phòng Live chỉ có logo, tên quiz, nhãn trạng thái
   // (chốt 14/12). Desktop giữ ô vai trò.
   const roleMark =
     role === 'invite' ? (
@@ -234,8 +221,7 @@ export function LearnerShell({
     );
   }
 
-  const waveBand = sidebar && wave;
-  const width = waveBand ? 760 : sidebar ? undefined : 640;
+  const width = sidebar ? undefined : 640;
   const lead = sidebar ? (
     <span
       className="h3"
@@ -313,72 +299,23 @@ export function LearnerShell({
           flexDirection: 'column',
         }}
       >
-        {waveBand ? (
-          <WaveBand
-            aria-labelledby="shell-title"
-            boats={[{ size: 80, right: 72, bottom: 30, rotate: -6 }]}
-            style={{ padding: '30px 40px 118px' }}
-          >
-            <div
-              style={{
-                width: 760,
-                maxWidth: '100%',
-                margin: '0 auto',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 16,
-              }}
-            >
-              <div
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 4,
-                }}
-              >
-                <span className="wave-hello">{wave.hello}</span>
-                <h1
-                  id="shell-title"
-                  className="wave-title"
-                  style={{
-                    fontSize: 32,
-                    lineHeight: '38px',
-                  }}
-                >
-                  {wave.name}
-                </h1>
-                {wave.sub && <span className="wave-lead">{wave.sub}</span>}
-              </div>
-              <span
-                className="wave-on-sea"
-                style={{ display: 'flex', alignItems: 'center', gap: 10 }}
-              >
-                {right}
-                {bell}
-              </span>
-            </div>
-          </WaveBand>
-        ) : (
-          <header
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              minHeight: 64,
-              padding: '0 28px',
-              background: 'var(--bg)',
-            }}
-          >
-            {lead}
-            <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {right}
-              {bell}
-            </span>
-          </header>
-        )}
+        <header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            minHeight: 64,
+            padding: '0 28px',
+            background: 'var(--bg)',
+          }}
+        >
+          {lead}
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {right}
+            {bell}
+          </span>
+        </header>
         {banner}
         {/* Vùng nội dung chính (landmark main) để trình đọc màn hình nhảy tới. */}
         <main
@@ -479,7 +416,7 @@ function LearnerSideNav({
         </button>
       </div>
       <Button
-        to={P.enter}
+        to={P.joinRoom()}
         variant="secondary"
         icon={KeyRound}
         full
