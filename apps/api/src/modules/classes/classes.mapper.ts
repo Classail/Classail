@@ -1,4 +1,5 @@
 import type {
+  AvatarView,
   ClassCodeLookup,
   ClassDetail,
   ClassMemberView,
@@ -59,6 +60,7 @@ export function toClassDetail(classroom: ClassroomWithStats): ClassDetail {
 /** Chỉ chủ lớp xem được (có email người học). */
 export function toClassMemberView(
   member: ClassMemberWithAccount,
+  avatar: AvatarView | null,
 ): ClassMemberView {
   const orgMember = member.account.memberships?.[0];
   return {
@@ -70,6 +72,7 @@ export function toClassMemberView(
     // PENDING, DECLINED không hiện là "đã kích hoạt" (chỉ INACTIVE mới gửi lại được).
     status: orgMember?.status ?? 'JOINED',
     joinedAt: member.joinedAt.toISOString(),
+    avatar,
   };
 }
 

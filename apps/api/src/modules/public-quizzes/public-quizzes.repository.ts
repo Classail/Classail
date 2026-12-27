@@ -1,4 +1,5 @@
 import type { QuizReportReason } from '@classail/contracts';
+import type { AvatarFields } from '../accounts/avatar.image-store';
 import type {
   Account,
   Question,
@@ -9,7 +10,7 @@ import type {
 
 /** Một dòng danh sách công khai: chỉ tên hiển thị của tác giả (không email, RB-45) và số câu. */
 export type PublicQuizListItem = Quiz & {
-  owner: Pick<Account, 'name'>;
+  owner: Pick<Account, 'name'> & AvatarFields;
   _count: { questions: number };
 };
 
@@ -18,7 +19,7 @@ export type PublicQuizListItem = Quiz & {
  * theo position. Có correctIndex: chỉ dùng trong service, không trả thẳng ra ngoài.
  */
 export type PublicQuizWithQuestions = Quiz & {
-  owner: Pick<Account, 'name' | 'suspendedAt'>;
+  owner: Pick<Account, 'name' | 'suspendedAt'> & AvatarFields;
   questions: Question[];
 };
 

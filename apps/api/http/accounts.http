@@ -49,6 +49,34 @@ Content-Type: application/json
   "organizationId": "{{orgHcmus}}"
 }
 
+### Dùng ảnh đại diện có sẵn (RB-150); mã lạ: 400 VALIDATION_FAILED. { "choice": "PROVIDER" } để về ảnh Google, Microsoft
+PUT {{baseUrl}}/me/avatar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "choice": "PRESET",
+  "preset": "avatar-03"
+}
+
+### Tải ảnh đại diện lên (RB-151): JPEG, PNG hoặc WebP tối đa 2 MB, thay ảnh cũ; trả MeResponse
+# Đổi đường dẫn tới ảnh trên máy. Sai loại, quá cỡ, tệp hỏng: 422 ACCOUNT_AVATAR_INVALID.
+# Chưa tạo bucket `avatars`: 503 FILE_STORAGE_UNAVAILABLE. Ảnh từ Microsoft Graph gửi với ?source=MICROSOFT.
+PUT {{baseUrl}}/me/avatar/image
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=ClassailBoundary
+
+--ClassailBoundary
+Content-Disposition: form-data; name="file"; filename="anh-dai-dien.jpg"
+Content-Type: image/jpeg
+
+< ./samples/anh-bia-csc10004.jpg
+--ClassailBoundary--
+
+### Gỡ ảnh đại diện (RB-150): về chữ cái đầu của tên; chưa có ảnh vẫn 200
+DELETE {{baseUrl}}/me/avatar
+Authorization: Bearer {{token}}
+
 ### Lời mời đang chờ gửi tới tôi (đổi @email thành minh.tran@hcmus.edu.vn để thấy lời mời mẫu)
 GET {{baseUrl}}/me/invitations
 Authorization: Bearer {{token}}

@@ -9,10 +9,17 @@ import { PlansService } from '../platform-system/plans.service';
 import { AccountsPolicy } from './accounts.policy';
 import {
   ACCOUNTS_REPOSITORY,
+  type AccountProfile,
   type AccountsRepository,
   type InvitationRecord,
 } from './accounts.repository';
 import { AccountsService } from './accounts.service';
+import {
+  AvatarImageStore,
+  shownAvatarPath,
+  type AvatarFields,
+} from './avatar.image-store';
+import { GoogleAvatarSource } from './google-avatar.source';
 import { AccountsPrismaRepository } from './accounts.prisma-repository';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { reportError } from '../../common/errors/error-tracking';
@@ -27,8 +34,10 @@ jest.mock('jose', () => ({
 }));
 import {
   AcceptTermsDto,
+  UpdateAvatarDto,
   UpdateMeDto,
   UpdatePreferencesDto,
+  type UploadedAvatarFile,
 } from './accounts.dto';
 import { ImportStudentsDto } from '../classes/classes.dto';
 import { InviteDto } from '../organizations/organizations.dto';
@@ -36,6 +45,15 @@ import { AddSubjectQuizzesDto } from '../subjects/subjects.dto';
 
 // Mẫu unit test cho service: repository và Supabase là đối tượng giả (jest.fn), không cần database hay mạng.
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong.
+
+/** Cột ảnh đại diện của tài khoản chưa có ảnh (RB-150). */
+const NO_AVATAR = {
+  avatarChoice: 'PROVIDER' as const,
+  avatarPreset: null,
+  avatarImagePath: null,
+  providerAvatarPath: null,
+  providerAvatarCheckedAt: null,
+};
 
 const HCMUS = '44444444-4444-4444-8444-444444444444';
 const HA: AuthUser = {
@@ -98,21 +116,51 @@ async function setup() {
     listInvitations: jest.fn(),
     acceptTerms: jest.fn(),
     findDeletionBlockers: jest.fn(),
-    anonymize: jest.fn().mockResolvedValue([]),
+    anonymize: jest.fn().mockResolvedValue({ blockers: [], avatarPaths: [] }),
+    saveAvatar: jest.fn(),
+    claimProviderAvatar: jest.fn().mockResolvedValue(true),
     findExportData: jest.fn(),
   };
   const supabase = {
     isConfigured: true,
-    isEmailConfirmed: jest.fn(),
+    loginProfile: jest
+      .fn()
+      .mockResolvedValue({ emailConfirmed: false, googleAvatarUrl: null }),
     deleteUser: jest.fn(),
   };
   // Gói của chỗ chứa (RB-134): mặc định có đủ tính năng; test chặn đặt mockRejectedValue.
   const plans = {
     myPlan: jest.fn().mockResolvedValue(MY_PLAN),
   };
+  // Kho ảnh giả: ký URL và đọc tệp theo đường dẫn; phần xử lý ảnh thật có test ở avatar.image-store.spec.ts.
+  const signed = (path: string) => ({
+    url: `https://kho.test/${path}`,
+    expiresAt: NOW.toISOString(),
+  });
+  const avatars = {
+    put: jest.fn().mockResolvedValue(`${HA.id}/moi.webp`),
+    remove: jest.fn().mockResolvedValue(true),
+    readDataUrl: jest.fn((path: string | null) =>
+      Promise.resolve(path ? `data:${path}` : null),
+    ),
+    signedUrls: jest.fn((paths: string[]) =>
+      Promise.resolve(new Map(paths.map((path) => [path, signed(path)]))),
+    ),
+    views: jest.fn((accounts: AvatarFields[]) =>
+      Promise.resolve(
+        accounts.map((account) => {
+          const path = shownAvatarPath(account);
+          return path ? { kind: 'IMAGE' as const, ...signed(path) } : null;
+        }),
+      ),
+    ),
+  };
+  const google = { download: jest.fn() };
   const moduleRef = await Test.createTestingModule({
     providers: [
       AccountsService,
+      { provide: AvatarImageStore, useValue: avatars },
+      { provide: GoogleAvatarSource, useValue: google },
       AccountsPolicy,
       { provide: ACCOUNTS_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
@@ -128,6 +176,8 @@ async function setup() {
     supabase,
     events,
     plans,
+    avatars,
+    google,
   };
 }
 
@@ -157,7 +207,10 @@ describe('AccountsService', () => {
 
     it('memberships chỉ gồm tổ chức JOINED, kèm tên tổ chức (RB-31)', async () => {
       const { service, repo, supabase } = await setup();
-      supabase.isEmailConfirmed.mockResolvedValue(true);
+      supabase.loginProfile.mockResolvedValue({
+        emailConfirmed: true,
+        googleAvatarUrl: null,
+      });
       repo.findProfile.mockResolvedValue({
         id: HA.id,
         email: HA.email,
@@ -171,6 +224,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [
@@ -216,6 +270,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -237,6 +292,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -264,11 +320,15 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
       });
-      supabase.isEmailConfirmed.mockResolvedValue(true);
+      supabase.loginProfile.mockResolvedValue({
+        emailConfirmed: true,
+        googleAvatarUrl: null,
+      });
       const res1 = await service.getMe(HA);
       expect(res1.emailVerified).toBe(true);
 
@@ -294,6 +354,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -318,6 +379,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -345,6 +407,7 @@ describe('AccountsService', () => {
       isPlatformAdmin: false,
       suspendedAt: null,
       suspendReason: null,
+      ...NO_AVATAR,
       createdAt: NOW,
       updatedAt: NOW,
       memberships: [],
@@ -352,7 +415,10 @@ describe('AccountsService', () => {
 
     it('ghi giao diện đã chọn và trả trong MeResponse (RB-97)', async () => {
       const { service, repo, supabase } = await setup();
-      supabase.isEmailConfirmed.mockResolvedValue(true);
+      supabase.loginProfile.mockResolvedValue({
+        emailConfirmed: true,
+        googleAvatarUrl: null,
+      });
       repo.updatePreferences.mockResolvedValue(profile('DARK'));
       const me = await service.updatePreferences(HA, { theme: 'DARK' });
       expect(repo.updatePreferences).toHaveBeenCalledWith(HA.id, {
@@ -364,7 +430,10 @@ describe('AccountsService', () => {
 
     it('ghi ngôn ngữ, giữ nguyên giao diện (RB-96)', async () => {
       const { service, repo, supabase } = await setup();
-      supabase.isEmailConfirmed.mockResolvedValue(true);
+      supabase.loginProfile.mockResolvedValue({
+        emailConfirmed: true,
+        googleAvatarUrl: null,
+      });
       repo.updatePreferences.mockResolvedValue({
         ...profile('SYSTEM'),
         locale: 'EN',
@@ -379,7 +448,10 @@ describe('AccountsService', () => {
 
     it('body rỗng thì không ghi, trả hồ sơ hiện tại', async () => {
       const { service, repo, supabase } = await setup();
-      supabase.isEmailConfirmed.mockResolvedValue(true);
+      supabase.loginProfile.mockResolvedValue({
+        emailConfirmed: true,
+        googleAvatarUrl: null,
+      });
       repo.findProfile.mockResolvedValue(profile('SYSTEM'));
       const me = await service.updatePreferences(HA, {});
       expect(repo.updatePreferences).not.toHaveBeenCalled();
@@ -403,6 +475,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -453,6 +526,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -478,6 +552,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -548,6 +623,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -571,6 +647,7 @@ describe('AccountsService', () => {
         isPlatformAdmin: false,
         suspendedAt: null,
         suspendReason: null,
+        ...NO_AVATAR,
         createdAt: NOW,
         updatedAt: NOW,
         memberships: [],
@@ -657,7 +734,10 @@ describe('AccountsService', () => {
       const { service, repo, supabase, events } = await setup();
       repo.findDeletionBlockers.mockResolvedValue([]);
       // Lúc kiểm đầu tiên chưa có gì; trong lúc gọi Supabase xoá Auth thì tab khác mở phiên live.
-      repo.anonymize.mockResolvedValueOnce(['LIVE_RUNNING']);
+      repo.anonymize.mockResolvedValueOnce({
+        blockers: ['LIVE_RUNNING'],
+        avatarPaths: [],
+      });
       jest.mocked(reportError).mockClear();
 
       await expect(
@@ -746,6 +826,291 @@ describe('AccountsService', () => {
       await expect(service.exportMyData(HA)).resolves.toMatchObject({
         exportedAt: NOW.toISOString(),
       });
+    });
+  });
+
+  describe('ảnh đại diện (SCRUM-442, RB-150, RB-151)', () => {
+    const GOOGLE = 'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c';
+    const profile = (patch: Partial<AccountProfile> = {}): AccountProfile => ({
+      ...NO_AVATAR,
+      id: HA.id,
+      email: HA.email,
+      name: HA.name,
+      activeOrgId: null,
+      termsVersion: LEGAL_TERMS_VERSION,
+      termsAcceptedAt: NOW,
+      deletedAt: null,
+      theme: 'SYSTEM',
+      locale: 'VI',
+      isPlatformAdmin: false,
+      suspendedAt: null,
+      suspendReason: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+      memberships: [],
+      ...patch,
+    });
+    /** Repository giả ghi thật vào một hồ sơ, để kiểm chuỗi thao tác của người dùng. */
+    async function setupWith(initial: Partial<AccountProfile> = {}) {
+      const ctx = await setup();
+      let current = profile(initial);
+      ctx.repo.findProfile.mockImplementation(async () => current);
+      ctx.repo.saveAvatar.mockImplementation(async (_id, change) => {
+        const old = [current.avatarImagePath, current.providerAvatarPath];
+        current = { ...current, ...change };
+        const kept = [current.avatarImagePath, current.providerAvatarPath];
+        return {
+          profile: current,
+          replacedPaths: old.filter(
+            (path): path is string => path !== null && !kept.includes(path),
+          ),
+        };
+      });
+      return ctx;
+    }
+    const jpeg = (patch: Partial<UploadedAvatarFile> = {}) => ({
+      buffer: Buffer.from('anh'),
+      mimetype: 'image/jpeg',
+      size: 3,
+      ...patch,
+    });
+    const google = (ctx: Awaited<ReturnType<typeof setup>>) =>
+      ctx.supabase.loginProfile.mockResolvedValue({
+        emailConfirmed: true,
+        googleAvatarUrl: GOOGLE,
+      });
+
+    it('đăng nhập Google lần đầu: chép ảnh về kho và hiện ngay', async () => {
+      const ctx = await setupWith();
+      google(ctx);
+      ctx.google.download.mockResolvedValue(Buffer.from('anh google'));
+      ctx.avatars.put.mockResolvedValue('ha/google.webp');
+
+      await expect(ctx.service.getMe(HA)).resolves.toMatchObject({
+        emailVerified: true,
+        avatar: { kind: 'IMAGE', url: 'https://kho.test/ha/google.webp' },
+        avatarChoice: 'PROVIDER',
+        providerAvatar: { url: 'https://kho.test/ha/google.webp' },
+      });
+      expect(ctx.google.download).toHaveBeenCalledWith(GOOGLE);
+
+      await ctx.service.getMe(HA);
+      expect(ctx.google.download).toHaveBeenCalledTimes(1);
+    });
+
+    it('đăng nhập lại bằng Google không ghi đè ảnh người dùng đã chọn', async () => {
+      const ctx = await setupWith({
+        avatarChoice: 'UPLOAD',
+        avatarImagePath: 'ha/tu-chon.webp',
+      });
+      google(ctx);
+      ctx.google.download.mockResolvedValue(Buffer.from('anh google'));
+      ctx.avatars.put.mockResolvedValue('ha/google.webp');
+      const me = await ctx.service.getMe(HA);
+      expect(me.avatar).toMatchObject({
+        url: 'https://kho.test/ha/tu-chon.webp',
+      });
+      // Vẫn chép về để dùng lại được từ hộp đổi ảnh.
+      expect(me.providerAvatar).toMatchObject({
+        url: 'https://kho.test/ha/google.webp',
+      });
+      expect(ctx.avatars.remove).toHaveBeenCalledWith([]);
+    });
+
+    it('chưa đồng ý điều khoản, vừa thử xong hay request khác đang chép thì không gọi Google', async () => {
+      const recently = new Date(NOW.getTime() - 60_000);
+      for (const initial of [
+        { termsVersion: null },
+        { providerAvatarCheckedAt: recently },
+      ]) {
+        const ctx = await setupWith(initial);
+        google(ctx);
+        await expect(ctx.service.getMe(HA)).resolves.toMatchObject({
+          avatar: null,
+        });
+        expect(ctx.repo.claimProviderAvatar).not.toHaveBeenCalled();
+      }
+      const ctx = await setupWith();
+      google(ctx);
+      ctx.repo.claimProviderAvatar.mockResolvedValue(false);
+      await ctx.service.getMe(HA);
+      expect(ctx.google.download).not.toHaveBeenCalled();
+    });
+
+    it('Google hay kho ảnh lỗi thì GET /me vẫn trả, hiện chữ cái đầu', async () => {
+      const ctx = await setupWith();
+      google(ctx);
+      ctx.google.download.mockRejectedValue(new Error('mất mạng'));
+      await expect(ctx.service.getMe(HA)).resolves.toMatchObject({
+        emailVerified: true,
+        avatar: null,
+        providerAvatar: null,
+      });
+    });
+
+    it('Google treo thì GET /me chỉ chờ có hạn', async () => {
+      const ctx = await setupWith();
+      google(ctx);
+      ctx.google.download.mockReturnValue(new Promise(() => undefined));
+      jest.useFakeTimers();
+      try {
+        const me = ctx.service.getMe(HA);
+        await jest.advanceTimersByTimeAsync(3_000);
+        await expect(me).resolves.toMatchObject({ avatar: null });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('tải ảnh lên thì dùng ngay; thay ảnh và chọn ảnh có sẵn đều xoá ảnh cũ khỏi kho', async () => {
+      const ctx = await setupWith({ providerAvatarPath: 'ha/google.webp' });
+      ctx.avatars.put.mockResolvedValueOnce('ha/1.webp');
+      await expect(
+        ctx.service.putAvatarImage(HA, jpeg()),
+      ).resolves.toMatchObject({
+        avatarChoice: 'UPLOAD',
+        avatar: { url: 'https://kho.test/ha/1.webp' },
+      });
+      ctx.avatars.put.mockResolvedValueOnce('ha/2.webp');
+      await ctx.service.putAvatarImage(HA, jpeg());
+      expect(ctx.avatars.remove).toHaveBeenLastCalledWith(['ha/1.webp']);
+
+      await expect(
+        ctx.service.updateAvatar(HA, { choice: 'PRESET', preset: 'avatar-02' }),
+      ).resolves.toMatchObject({ avatarChoice: 'PRESET' });
+      expect(ctx.repo.saveAvatar).toHaveBeenLastCalledWith(HA.id, {
+        avatarChoice: 'PRESET',
+        avatarPreset: 'avatar-02',
+        avatarImagePath: null,
+      });
+      expect(ctx.avatars.remove).toHaveBeenLastCalledWith(['ha/2.webp']);
+    });
+
+    it('gỡ ảnh thì về chữ cái đầu dù có ảnh Google; chọn lại ảnh Google được', async () => {
+      const ctx = await setupWith({ providerAvatarPath: 'ha/google.webp' });
+      await expect(ctx.service.removeAvatar(HA)).resolves.toMatchObject({
+        avatarChoice: 'NONE',
+        avatar: null,
+        providerAvatar: { url: 'https://kho.test/ha/google.webp' },
+      });
+      await expect(
+        ctx.service.updateAvatar(HA, { choice: 'PROVIDER' }),
+      ).resolves.toMatchObject({
+        avatar: { url: 'https://kho.test/ha/google.webp' },
+      });
+    });
+
+    it('ảnh Microsoft chỉ thay ảnh nhà cung cấp, không đổi ảnh đã chọn', async () => {
+      const ctx = await setupWith({
+        avatarChoice: 'UPLOAD',
+        avatarImagePath: 'ha/tu-chon.webp',
+        providerAvatarPath: 'ha/ms-cu.webp',
+      });
+      ctx.avatars.put.mockResolvedValue('ha/ms.webp');
+      await expect(
+        ctx.service.putAvatarImage(HA, jpeg(), 'MICROSOFT'),
+      ).resolves.toMatchObject({
+        avatar: { url: 'https://kho.test/ha/tu-chon.webp' },
+        providerAvatar: { url: 'https://kho.test/ha/ms.webp' },
+      });
+      expect(ctx.avatars.remove).toHaveBeenCalledWith(['ha/ms-cu.webp']);
+    });
+
+    it('thiếu tệp, sai loại hay quá 2 MB thì ACCOUNT_AVATAR_INVALID, không lưu', async () => {
+      const ctx = await setupWith();
+      for (const file of [
+        undefined,
+        jpeg({ mimetype: 'application/pdf' }),
+        jpeg({ size: 2 * 1024 * 1024 + 1 }),
+      ])
+        await expect(
+          ctx.service.putAvatarImage(HA, file),
+        ).rejects.toMatchObject({ code: 'ACCOUNT_AVATAR_INVALID' });
+      expect(ctx.avatars.put).not.toHaveBeenCalled();
+    });
+
+    it('ghi database lỗi hay tài khoản vừa bị xoá thì xoá ảnh mới, giữ ảnh cũ', async () => {
+      const ctx = await setupWith({ avatarImagePath: 'ha/cu.webp' });
+      ctx.avatars.put.mockResolvedValue('ha/moi.webp');
+      ctx.repo.saveAvatar.mockRejectedValueOnce(new Error('db timeout'));
+      await expect(ctx.service.putAvatarImage(HA, jpeg())).rejects.toThrow(
+        'db timeout',
+      );
+      ctx.repo.saveAvatar.mockResolvedValueOnce(null);
+      await expect(
+        ctx.service.putAvatarImage(HA, jpeg()),
+      ).rejects.toMatchObject({ code: 'ACCOUNT_NOT_FOUND' });
+      expect(ctx.avatars.remove.mock.calls).toEqual([
+        [['ha/moi.webp']],
+        [['ha/moi.webp']],
+      ]);
+    });
+
+    it('xoá tài khoản thì xoá ảnh khỏi kho; xoá không được thì báo vận hành (RB-64)', async () => {
+      const ctx = await setupWith();
+      const avatarPaths = ['ha/tu-chon.webp', 'ha/google.webp'];
+      ctx.repo.findDeletionBlockers.mockResolvedValue([]);
+      ctx.repo.anonymize.mockResolvedValue({ blockers: [], avatarPaths });
+      jest.mocked(reportError).mockClear();
+      await ctx.service.deleteMe(HA, { confirmEmail: HA.email });
+      expect(ctx.avatars.remove).toHaveBeenCalledWith(avatarPaths);
+      expect(reportError).not.toHaveBeenCalled();
+
+      ctx.avatars.remove.mockResolvedValue(false);
+      await ctx.service.deleteMe(HA, { confirmEmail: HA.email });
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining('ha/google.webp'),
+        }),
+      );
+      expect(ctx.events.emit).toHaveBeenCalledTimes(2);
+    });
+
+    it('tải dữ liệu của tôi có ảnh (RB-66)', async () => {
+      const ctx = await setupWith();
+      ctx.repo.findExportData.mockResolvedValue({
+        account: {
+          ...profile({
+            avatarChoice: 'UPLOAD',
+            avatarImagePath: 'ha/tu-chon.webp',
+          }),
+          kind: 'REGULAR',
+        },
+        memberships: [],
+        classes: [],
+        attempts: [],
+        liveParticipations: [],
+        paperExams: [],
+        quizzes: [],
+      });
+      const out = await ctx.service.exportMyData(HA);
+      expect(out.profile.avatar).toEqual({
+        choice: 'UPLOAD',
+        preset: null,
+        image: 'data:ha/tu-chon.webp',
+        providerImage: null,
+      });
+    });
+
+    it('DTO: ảnh có sẵn phải có mã đúng; PROVIDER không cần mã', async () => {
+      const pipe = createValidationPipe();
+      const parse = (value: unknown) =>
+        pipe.transform(value, { type: 'body', metatype: UpdateAvatarDto });
+      await expect(
+        parse({ choice: 'PRESET', preset: 'avatar-12' }),
+      ).resolves.toMatchObject({ preset: 'avatar-12' });
+      await expect(parse({ choice: 'PROVIDER' })).resolves.toMatchObject({
+        choice: 'PROVIDER',
+      });
+      for (const value of [
+        { choice: 'PRESET' },
+        { choice: 'PRESET', preset: 'avatar-99' },
+        { choice: 'UPLOAD' },
+        {},
+      ])
+        await expect(parse(value)).rejects.toMatchObject({
+          code: 'VALIDATION_FAILED',
+        });
     });
   });
 });
@@ -1174,6 +1539,8 @@ const noBlockers = () => ({
   liveSession: { count: jest.fn().mockResolvedValue(0) },
   assignment: { count: jest.fn().mockResolvedValue(0) },
   paperExam: { count: jest.fn().mockResolvedValue(0) },
+  // Khoá dòng tài khoản, trả đường dẫn ảnh đại diện (RB-64).
+  $queryRaw: jest.fn().mockResolvedValue([]),
 });
 
 describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
@@ -1202,7 +1569,19 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
         $transaction: (fn: (t: typeof tx) => Promise<void>) => fn(tx),
       },
     } as unknown as PrismaService);
-    await repo.anonymize(ACCOUNT_ID, new Date('2026-12-02T08:00:00.000Z'));
+    tx.$queryRaw.mockResolvedValue([
+      { image: 'a/tu-chon.webp', provider: null },
+    ]);
+    await expect(
+      repo.anonymize(ACCOUNT_ID, new Date('2026-12-02T08:00:00.000Z')),
+    ).resolves.toEqual({ blockers: [], avatarPaths: ['a/tu-chon.webp'] });
+    // Ảnh đại diện là dữ liệu cá nhân (RB-64).
+    expect(tx.account.update.mock.calls[0][0].data).toMatchObject({
+      avatarChoice: 'NONE',
+      avatarPreset: null,
+      avatarImagePath: null,
+      providerAvatarPath: null,
+    });
     expect(tx.quizPlay.deleteMany).toHaveBeenCalledWith({
       where: { accountId: ACCOUNT_ID },
     });
@@ -1256,7 +1635,10 @@ describe('AccountsPrismaRepository.anonymize kiểm lại lý do chặn (SCRUM-3
 
     await expect(
       repo.anonymize(ACCOUNT_ID, new Date('2026-12-21T08:00:00.000Z')),
-    ).resolves.toEqual(['LIVE_RUNNING', 'ASSIGNMENT_OPEN']);
+    ).resolves.toEqual({
+      blockers: ['LIVE_RUNNING', 'ASSIGNMENT_OPEN'],
+      avatarPaths: [],
+    });
     // Kiểm bằng chính giao dịch ẩn danh, không phải kết nối ngoài.
     expect(tx.liveSession.count).toHaveBeenCalledWith({
       where: { ownerId: ACCOUNT_ID, status: { in: ['WAITING', 'RUNNING'] } },
@@ -1337,5 +1719,40 @@ describe('AccountsPrismaRepository chặn xoá quản trị viên (SCRUM-288)', 
       where: { ownerId: ACCOUNT_ID },
       data: { name: DELETED_ACCOUNT_NAME },
     });
+  });
+});
+
+describe('AccountsPrismaRepository: ảnh đại diện (SCRUM-442)', () => {
+  const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
+  const row = (image: string | null, provider: string | null) => ({
+    image,
+    provider,
+  });
+
+  it('saveAvatar khoá dòng rồi trả đúng ảnh bị thay', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([row('a/cu.webp', 'a/g.webp')]),
+      account: {
+        update: jest.fn().mockResolvedValue({
+          avatarImagePath: 'a/moi.webp',
+          providerAvatarPath: 'a/g.webp',
+        }),
+      },
+    };
+    const repo = new AccountsPrismaRepository({
+      db: { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) },
+    } as unknown as PrismaService);
+    await expect(
+      repo.saveAvatar(ACCOUNT_ID, { avatarImagePath: 'a/moi.webp' }),
+    ).resolves.toMatchObject({ replacedPaths: ['a/cu.webp'] });
+    expect(tx.$queryRaw.mock.calls[0][0].join('?')).toContain('FOR UPDATE');
+
+    // Tài khoản đã xoá: không ghi gì.
+    tx.account.update.mockClear();
+    tx.$queryRaw.mockResolvedValue([]);
+    await expect(
+      repo.saveAvatar(ACCOUNT_ID, { avatarImagePath: 'a/x.webp' }),
+    ).resolves.toBeNull();
+    expect(tx.account.update).not.toHaveBeenCalled();
   });
 });

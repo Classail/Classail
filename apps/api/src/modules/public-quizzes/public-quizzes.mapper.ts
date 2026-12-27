@@ -3,6 +3,7 @@ import {
   displayRatingAverage,
   type AnyQuestionForPlayer,
   type AnyQuestionSnapshot,
+  type AvatarView,
   type PublicQuizDetail,
   type PublicQuizSummary,
 } from '@classail/contracts';
@@ -57,11 +58,14 @@ export interface PublicQuizExtras {
   cover?: { url: string; expiresAt: Date } | null;
   /** Chưa làm tròn; bỏ trống là chưa có đánh giá. */
   rating?: { average: number | null; count: number };
+  /** Ảnh đại diện của tác giả (RB-150). */
+  authorAvatar?: AvatarView | null;
 }
 
 function extrasOf(extras: PublicQuizExtras) {
   const rating = extras.rating ?? { average: null, count: 0 };
   return {
+    authorAvatar: extras.authorAvatar ?? null,
     coverImageUrl: extras.cover?.url ?? null,
     coverImageUrlExpiresAt: extras.cover?.expiresAt.toISOString() ?? null,
     ratingAverage: displayRatingAverage(rating.average, rating.count),

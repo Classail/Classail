@@ -1,15 +1,25 @@
 import {
   Body,
+  type CallHandler,
   Controller,
   Delete,
+  type ExecutionContext,
   Get,
   HttpCode,
   HttpStatus,
+  type NestInterceptor,
   Patch,
+  PayloadTooLargeException,
   Post,
   Put,
+  Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AVATAR_MAX_BYTES } from '@classail/contracts';
+import { catchError, throwError } from 'rxjs';
 import type {
   AccountDeletionCheck,
   AccountExport,
@@ -19,15 +29,40 @@ import type {
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AllowWithoutTerms } from '../../common/auth/public.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { AppError } from '../../common/errors/app-error';
 import { RateLimit } from '../../common/http/rate-limit';
 import {
   AcceptTermsDto,
+  AvatarImageQueryDto,
   DeleteAccountDto,
   SetActiveOrganizationDto,
+  UpdateAvatarDto,
   UpdateMeDto,
   UpdatePreferencesDto,
+  type UploadedAvatarFile,
 } from './accounts.dto';
 import { AccountsService } from './accounts.service';
+import { AVATAR_INVALID_MESSAGE } from './avatar.image-store';
+
+// Dừng nhận ngay khi vượt 2 MB và đổi lỗi của multer thành 422 tiếng Việt, như ảnh bìa quiz (RB-151).
+const avatarUpload = FileInterceptor('file', {
+  limits: { fileSize: AVATAR_MAX_BYTES, files: 1 },
+});
+const avatarTooLarge: NestInterceptor = {
+  intercept(_context: ExecutionContext, next: CallHandler) {
+    return next
+      .handle()
+      .pipe(
+        catchError((error: unknown) =>
+          throwError(() =>
+            error instanceof PayloadTooLargeException
+              ? new AppError('ACCOUNT_AVATAR_INVALID', AVATAR_INVALID_MESSAGE)
+              : error,
+          ),
+        ),
+      );
+  },
+};
 
 /**
  * Controller chỉ khai báo route, nhận DTO đã kiểm tra, lấy người dùng và gọi đúng một hàm service.
@@ -68,6 +103,53 @@ export class AccountsController {
     @Body() dto: UpdatePreferencesDto,
   ): Promise<MeResponse> {
     return this.accounts.updatePreferences(user, dto);
+  }
+
+  @Put('avatar')
+  @ApiOperation({
+    summary: 'Chọn ảnh có sẵn hoặc dùng lại ảnh Google/Microsoft (RB-150)',
+  })
+  updateAvatar(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateAvatarDto,
+  ): Promise<MeResponse> {
+    return this.accounts.updateAvatar(user, dto);
+  }
+
+  @RateLimit('uploadAvatar')
+  @Put('avatar/image')
+  @UseInterceptors(avatarTooLarge, avatarUpload)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'JPEG, PNG hoặc WebP, tối đa 2 MB',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Tải ảnh đại diện lên, thay và xoá ảnh cũ (RB-150, RB-151)',
+  })
+  putAvatarImage(
+    @CurrentUser() user: AuthUser,
+    @Query() query: AvatarImageQueryDto,
+    @UploadedFile() file: UploadedAvatarFile | undefined,
+  ): Promise<MeResponse> {
+    return this.accounts.putAvatarImage(user, file, query.source);
+  }
+
+  @Delete('avatar')
+  @ApiOperation({
+    summary: 'Gỡ ảnh đại diện, về chữ cái đầu của tên (RB-150)',
+  })
+  removeAvatar(@CurrentUser() user: AuthUser): Promise<MeResponse> {
+    return this.accounts.removeAvatar(user);
   }
 
   @Put('active-organization')

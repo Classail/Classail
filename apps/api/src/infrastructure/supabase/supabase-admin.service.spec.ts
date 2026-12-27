@@ -136,3 +136,45 @@ describe('SupabaseAdminService cấm đăng nhập, lần đăng nhập gần nh
     await expect(service.lastSignInAt(userId)).rejects.toThrow(/not found/);
   });
 });
+
+/** Phần Auth của GET /me: email đã xác minh, ảnh hồ sơ Google (RB-151). */
+describe('SupabaseAdminService.loginProfile', () => {
+  const PHOTO = 'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c';
+  const profileOf = (user: Record<string, unknown>) => {
+    const service = new SupabaseAdminService({
+      get: () => 'x',
+    } as unknown as ConfigService<Env, true>);
+    (service as unknown as { client: unknown }).client = {
+      auth: {
+        admin: {
+          getUserById: jest.fn().mockResolvedValue({ data: { user } }),
+        },
+      },
+    };
+    return service.loginProfile('0a000000-0000-4000-8000-000000000001');
+  };
+
+  it('lấy ảnh từ danh tính Google', async () => {
+    await expect(
+      profileOf({
+        email_confirmed_at: '2026-12-27T00:00:00Z',
+        identities: [
+          { provider: 'email', identity_data: {} },
+          { provider: 'google', identity_data: { avatar_url: PHOTO } },
+        ],
+      }),
+    ).resolves.toEqual({ emailConfirmed: true, googleAvatarUrl: PHOTO });
+  });
+
+  it('không lấy ảnh từ user_metadata hay danh tính khác', async () => {
+    await expect(
+      profileOf({
+        email_confirmed_at: null,
+        user_metadata: { avatar_url: PHOTO },
+        identities: [
+          { provider: 'azure', identity_data: { avatar_url: PHOTO } },
+        ],
+      }),
+    ).resolves.toEqual({ emailConfirmed: false, googleAvatarUrl: null });
+  });
+});

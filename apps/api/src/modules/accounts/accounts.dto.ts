@@ -11,9 +11,14 @@ import {
 } from 'class-validator';
 import {
   ACCOUNT_LIMITS,
+  AVATAR_IMAGE_SOURCES,
+  AVATAR_PRESETS,
   LOCALES,
   THEME_PREFERENCES,
+  type AvatarImageSource,
+  type AvatarPreset,
   type Locale,
+  type UpdateAvatarRequest,
   type ThemePreference,
   type UpdatePreferencesRequest,
   type AcceptTermsRequest,
@@ -62,6 +67,48 @@ export class UpdatePreferencesDto implements UpdatePreferencesRequest {
   @IsOptional()
   @IsIn(LOCALES, { message: 'Ngôn ngữ phải là VI hoặc EN.' })
   locale?: Locale;
+}
+
+export class UpdateAvatarDto implements UpdateAvatarRequest {
+  @ApiProperty({
+    enum: ['PRESET', 'PROVIDER'],
+    description: 'Ảnh có sẵn, hoặc ảnh Google/Microsoft (RB-150)',
+  })
+  @IsIn(['PRESET', 'PROVIDER'], {
+    message: 'Loại ảnh phải là PRESET hoặc PROVIDER.',
+  })
+  choice!: 'PRESET' | 'PROVIDER';
+
+  @ApiProperty({
+    enum: AVATAR_PRESETS,
+    required: false,
+    description: 'Mã ảnh có sẵn, bắt buộc khi choice = PRESET',
+  })
+  @ValidateIf((dto: UpdateAvatarDto) => dto.choice === 'PRESET')
+  @IsIn(AVATAR_PRESETS, { message: 'Ảnh có sẵn này không tồn tại.' })
+  preset?: AvatarPreset;
+}
+
+export class AvatarImageQueryDto {
+  @ApiProperty({
+    enum: AVATAR_IMAGE_SOURCES,
+    required: false,
+    default: 'UPLOAD',
+    description:
+      'MICROSOFT: ảnh web lấy từ Microsoft Graph, không đổi ảnh đã chọn (RB-151)',
+  })
+  @IsOptional()
+  @IsIn(AVATAR_IMAGE_SOURCES, {
+    message: 'Nguồn ảnh phải là UPLOAD hoặc MICROSOFT.',
+  })
+  source?: AvatarImageSource;
+}
+
+/** Ảnh đại diện nhận từ multipart, trường `file` (RB-151). */
+export interface UploadedAvatarFile {
+  buffer: Buffer;
+  mimetype: string;
+  size: number;
 }
 
 export class SetActiveOrganizationDto implements SetActiveOrganizationRequest {

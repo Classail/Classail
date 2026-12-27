@@ -1,5 +1,6 @@
 import type {
   AccountDeletionBlocker,
+  AvatarChoice,
   OrgRole,
   QuizStatus,
   Locale,
@@ -68,6 +69,20 @@ export interface AccountExportRecord {
   }[];
 }
 
+/** Trường ảnh đại diện cần ghi (RB-150); trường undefined giữ nguyên. */
+export interface AvatarChange {
+  avatarChoice?: AvatarChoice;
+  avatarPreset?: string | null;
+  avatarImagePath?: string | null;
+  providerAvatarPath?: string | null;
+}
+
+/** Kết quả ẩn danh: còn lý do chặn thì chưa ghi gì; xong thì `avatarPaths` là các ảnh service phải xoá khỏi kho. */
+export interface AnonymizeResult {
+  blockers: AccountDeletionBlocker[];
+  avatarPaths: string[];
+}
+
 /** Token để Nest tiêm cài đặt (AccountsPrismaRepository) vào service. */
 export const ACCOUNTS_REPOSITORY = Symbol('ACCOUNTS_REPOSITORY');
 
@@ -117,13 +132,33 @@ export interface AccountsRepository {
   /**
    * Ẩn danh tài khoản trong một giao dịch (RB-64). Đầu giao dịch kiểm lại lý do chặn như findDeletionBlockers (RB-65):
    * live hay bài giao có thể được mở trong lúc service gọi Supabase xoá Auth (SCRUM-368). Còn lý do thì không ghi gì
-   * và trả danh sách đó; rỗng nghĩa là đã ẩn danh xong.
+   * và trả danh sách đó ở `blockers`; rỗng nghĩa là đã ẩn danh xong, `avatarPaths` là đường dẫn ảnh đại diện vừa gỡ.
    * Ẩn danh: name = DELETED_ACCOUNT_NAME, email = `deleted-<id>@deleted.invalid`
    * (giải phóng email để đăng ký lại), active_org_id = null, deleted_at = at; quiz của tài khoản chuyển PRIVATE;
    * xoá thông báo của tài khoản. Không xoá lượt làm, điểm, phiếu, câu trả lời live hay dòng org_members (giữ MSSV);
    * dòng ADMIN JOINED chuyển DECLINED để tổ chức không còn đếm tài khoản đã xoá là quản trị viên.
    */
-  anonymize(accountId: string, at: Date): Promise<AccountDeletionBlocker[]>;
+  anonymize(accountId: string, at: Date): Promise<AnonymizeResult>;
+
+  /**
+   * Ghi ảnh đại diện trong giao dịch khoá dòng tài khoản, trả hồ sơ mới như findProfile và đường dẫn các ảnh vừa bị
+   * thay để service xoá khỏi kho. Hai lần đổi ảnh cùng lúc vì vậy không bỏ sót ảnh cũ. Tài khoản không có hay đã xoá
+   * thì null, không ghi.
+   */
+  saveAvatar(
+    accountId: string,
+    change: AvatarChange,
+  ): Promise<{ profile: AccountProfile; replacedPaths: string[] } | null>;
+
+  /**
+   * Giành quyền chép ảnh Google cho một request (nhiều tab gọi GET /me cùng lúc chỉ một lần được true): chưa có ảnh nhà
+   * cung cấp và lần thử trước (nếu có) trước `retryBefore`. Ghi provider_avatar_checked_at = at.
+   */
+  claimProviderAvatar(
+    accountId: string,
+    at: Date,
+    retryBefore: Date,
+  ): Promise<boolean>;
 
   /** Dữ liệu của chính tài khoản cho tệp tải về (RB-66). */
   findExportData(accountId: string): Promise<AccountExportRecord>;
