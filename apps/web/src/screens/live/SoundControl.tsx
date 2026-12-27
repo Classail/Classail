@@ -15,6 +15,7 @@ export function SoundControl({
   state,
   volume = false,
   compact = false,
+  tight = false,
 }: {
   player: SoundPlayer;
   state: SoundState;
@@ -22,10 +23,28 @@ export function SoundControl({
   volume?: boolean;
   /** Điện thoại: nút nhỏ, chỉ biểu tượng. */
   compact?: boolean;
+  /**
+   * Chỗ chỉ vừa một nút (đầu trang màn đang chạy của chủ phiên dưới 1001px): khi trình duyệt còn chặn âm thanh thì
+   * chỉ hiện một nút biểu tượng để mở khoá, không kèm nút bật tắt.
+   */
+  tight?: boolean;
 }) {
   const t = useT(bLiveSound);
   if (!state.supported) return null;
   const size = compact ? 'sm' : 'md';
+  // Bộ phát mở khoá ngay ở pointerdown, nên nút này không được đồng thời là nút bật tắt: một lần chạm sẽ vừa mở
+  // khoá vừa tắt tiếng.
+  if (tight && state.enabled && state.blocked)
+    return (
+      <Button
+        size={size}
+        icon={Volume2}
+        iconOnly
+        aria-label={t('unlock')}
+        title={t('unlockHint')}
+        onClick={() => void player.unlock()}
+      />
+    );
   return (
     <span
       style={{

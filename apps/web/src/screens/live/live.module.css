@@ -515,6 +515,11 @@
   color: var(--danger);
 }
 
+/*
+ * Máy người chơi và Tự chơi: câu hỏi chiếm phần còn lại phía trên lưới đáp án. Câu hỏi hay đáp án dài (tới 500 và
+ * 200 ký tự) thì khối cao theo chữ và cả vùng này cuộn dọc, không cắt chữ; chân trang (nút Gửi đáp án) nằm ngoài
+ * vùng cuộn nên luôn thấy.
+ */
 .qMain {
   flex: 1 1 0;
   min-height: 0;
@@ -522,17 +527,22 @@
   flex-direction: column;
   gap: 20px;
   padding: 24px 16px 16px;
+  overflow-y: auto;
+}
+
+/* Hàng "Câu n / N" và đồng hồ của bản điện thoại: đứng yên phía trên vùng cuộn. */
+.qBefore {
+  flex: none;
+  padding: 12px 16px 0;
 }
 
 .qTop {
-  flex: 1 1 0;
-  min-height: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  overflow: hidden;
 }
 
 .qText {
@@ -549,6 +559,19 @@
 
 .qText:focus {
   outline: none;
+}
+
+/* Câu hỏi dài trên máy người chơi (LiveAnswerEditor đặt `data-len`): chữ nhỏ hơn để đáp án không bị đẩy khỏi màn. */
+.qTop[data-len='long'] .qText,
+.qFree[data-len='long'] .qText {
+  font-size: 32px;
+  line-height: 42px;
+}
+
+.qTop[data-len='xlong'] .qText,
+.qFree[data-len='xlong'] .qText {
+  font-size: 26px;
+  line-height: 34px;
 }
 
 .qHint {
@@ -574,13 +597,54 @@
   gap: 20px;
 }
 
+/*
+ * Lưới đáp án muốn cao 40% màn. Máy người chơi (và chủ phiên cầm điện thoại): câu hỏi dài thì lưới co lại tới chiều
+ * cao theo chữ trước khi vùng ngoài phải cuộn, đáp án dài thì các hàng cao thêm theo đáp án dài nhất.
+ */
 .ansGrid {
-  flex: none;
-  height: 40vh;
-  height: 40dvh;
+  flex: 0 1 40vh;
+  flex: 0 1 40dvh;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+/*
+ * Màn chiếu (AnswerGrid có `fitMin`): lưới cao cố định, useFitText co chữ cho vừa ô. Có đáp án dài hoặc từ năm lựa
+ * chọn thì lưới cao 52% màn. Tới cỡ chữ nhỏ nhất mà vẫn tràn thì chữ trong ô tự cuộn.
+ */
+.ansGrid[data-grid-fit] {
+  flex: none;
+  height: 40vh;
+  height: 40dvh;
+}
+
+.ansGrid[data-grid-fit='tall'] {
+  height: 52vh;
+  height: 52dvh;
+}
+
+.ansGrid[data-grid-fit] .ansText {
+  max-height: 100%;
+  overflow-y: hidden;
+}
+
+/*
+ * Vẫn tràn ở cỡ chữ nhỏ nhất (useFitText gắn `data-fit-overflow`): cuộn được, đáy hộp mờ dần để biết còn chữ. Dải mờ
+ * dài bằng phần chữ còn khuất bên dưới (`--fit-fade`, tối đa 26px): tràn vài px chỉ mờ vài px, cuộn tới cuối thì hết.
+ */
+.ansGrid[data-grid-fit] .ansText[data-fit-overflow],
+.hostCol > .qTop[data-fit-overflow] {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(
+    #000 calc(100% - var(--fit-fade, 26px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    #000 calc(100% - var(--fit-fade, 26px)),
+    transparent
+  );
 }
 
 .ans {
@@ -627,8 +691,6 @@ button.ans:focus-visible {
 
 .ansText {
   min-width: 0;
-  max-height: 100%;
-  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
@@ -706,6 +768,40 @@ button.ans:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* Màn chiếu co chữ lấp gần kín ô: nhãn số người xếp dọc (biểu tượng trên, số dưới) cho nằm gọn trong lề phải. */
+.ansGrid[data-grid-fit] .ansCount {
+  right: 8px;
+  bottom: 14px;
+  flex-direction: column;
+  gap: 0;
+  height: auto;
+  padding: 5px 6px;
+  border-radius: 14px;
+  line-height: 22px;
+}
+
+/* Cửa sổ màn chiếu thấp (dưới 640px): ô thấp nên dấu tích ô đúng nhỏ lại, nhãn sát đáy, để hai thứ không chạm nhau. */
+@media (max-height: 639.98px) {
+  .ansGrid[data-grid-fit] .ansTick {
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+  }
+  .ansGrid[data-grid-fit] .ansTick svg {
+    width: 16px;
+    height: 16px;
+  }
+  .ansGrid[data-grid-fit] .ansCount {
+    bottom: 8px;
+  }
+}
+
+/* Chủ phiên cầm điện thoại (ô cao theo chữ): chừa đáy ô cho nhãn số người để nhãn không đè lên chữ. */
+.ansGrid[data-counts]:not([data-grid-fit]) .ans {
+  padding-bottom: 60px;
+}
+
 .ansOn {
   box-shadow:
     0 0 0 3px var(--bg),
@@ -760,10 +856,19 @@ button.ans:focus-visible {
   width: 280px;
 }
 
-/* Chân trang Tự chơi: vùng status (gợi ý hoặc kết quả) và nút "Câu tiếp". */
+/*
+ * Chân trang Tự chơi: vùng status (gợi ý hoặc kết quả) và nút "Câu tiếp". Đáp án đúng rất dài (sắp xếp, ghép cặp)
+ * thì vùng này cuộn trong 40% màn, không đẩy câu hỏi và đầu trang ra ngoài.
+ */
 .footStatus {
   flex: 1 1 auto;
   min-width: 0;
+  max-height: 40vh;
+  max-height: 40dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
 }
 
 .footHint {
@@ -819,6 +924,11 @@ button.ans:focus-visible {
   align-items: center;
   gap: 4px 12px;
   min-width: 0;
+  max-height: 40vh;
+  max-height: 40dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .outcomeMark {
@@ -844,8 +954,22 @@ button.ans:focus-visible {
 
 .outcome p {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 500;
+}
+
+/* Màn thấp (điện thoại xoay ngang): chân trang kết quả chỉ được 25% màn, phần giải thích hai dòng, còn lại cuộn. */
+@media (max-height: 499.98px) {
+  .footStatus,
+  .outcome {
+    max-height: 25vh;
+    max-height: 25dvh;
+  }
+  .footExplain {
+    max-height: 44px;
+  }
 }
 
 /* Điện thoại (360): chữ câu hỏi 24 căn trái, ô 15, khe 10, thanh thời gian 4px, chân trang chỉ nút rộng hết màn. */
@@ -910,6 +1034,18 @@ button.ans:focus-visible {
   line-height: 32px;
   text-align: left;
   text-wrap: wrap;
+}
+
+.compact .qTop[data-len='long'] .qText,
+.compact .qFree[data-len='long'] .qText {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.compact .qTop[data-len='xlong'] .qText,
+.compact .qFree[data-len='xlong'] .qText {
+  font-size: 18px;
+  line-height: 26px;
 }
 
 .compact .qHint {
@@ -1000,6 +1136,57 @@ button.ans:focus-visible {
   }
 }
 
+/* Máy người chơi từ 768px: có đáp án trên 120 ký tự thì cả lưới dùng chữ 24 để ô không cao quá một màn. */
+@media (min-width: 768px) {
+  .ansGrid[data-ans-len='long'] .ans {
+    padding: 12px 60px;
+    font-size: 24px;
+    line-height: 31px;
+  }
+}
+
+/*
+ * Bản điện thoại của người chơi chạy tới 1023px (useIsMobile) nhưng ô đáp án chỉ đổi kiểu dưới 768px. Dải 768 đến
+ * 1023px (tablet dọc, điện thoại xoay ngang): ô dùng kiểu gọn, chữ cái ở góc trên trái và chữ 20, cho khớp với câu
+ * hỏi 18 đến 24px.
+ */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .compact .ansGrid .ans {
+    padding: 40px 16px 12px;
+    font-size: 20px;
+    line-height: 26px;
+  }
+  .compact .ansGrid .ansKey,
+  .compact .ansGrid .ansTick {
+    top: 8px;
+    width: 28px;
+    height: 28px;
+  }
+  .compact .ansGrid .ansKey {
+    left: 8px;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .compact .ansGrid .ansTick {
+    right: 8px;
+  }
+  .compact .ansGrid .ansTick svg {
+    width: 16px;
+    height: 16px;
+  }
+  .compact .ansGrid.ansBig .ans {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .compact .ansGrid .verdict {
+    top: 8px;
+    right: 8px;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+
 /*
  * Màn chiếu T-06: lề 24px, câu hỏi 44 (40 khi có cột người tham gia), cột "Người tham gia" 330px bên phải; chân
  * trang "8/12 đã trả lời" kèm thanh tiến độ cạnh hai nút.
@@ -1019,6 +1206,21 @@ button.ans:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+/*
+ * Câu hỏi trên màn chiếu nằm giữa phần còn lại phía trên lưới. HostQuestionTitle co chữ cho vừa khung; tới cỡ nhỏ
+ * nhất mà vẫn tràn thì khung cuộn từ dòng đầu (lề tự động thay cho căn giữa để dòng đầu không bị đẩy ra ngoài).
+ */
+.hostCol > .qTop {
+  flex: 1 1 0;
+  min-height: 0;
+  justify-content: flex-start;
+  overflow-y: hidden;
+}
+
+.hostCol > .qTop > .qText {
+  margin-block: auto;
 }
 
 .hostCol .qText {
@@ -1128,9 +1330,14 @@ button.ans:focus-visible {
 }
 
 .hostBar {
-  flex: none;
+  flex: 0 1 auto;
   width: 200px;
+  min-width: 48px;
   height: 10px;
+}
+
+.hostBarAuto {
+  width: 220px;
 }
 
 .answeredCount {
@@ -1143,6 +1350,134 @@ button.ans:focus-visible {
   font-family: var(--font-display);
   font-size: 28px;
   font-weight: 800;
+}
+
+/*
+ * Màn đang chạy của chủ phiên trên màn hẹp (dưới 1001px, cùng ngưỡng `narrow` của RealHostLive): cột 330px của
+ * "Người tham gia" không còn chỗ đứng cạnh câu hỏi. Giáo viên chuyển câu: mở cột thì danh sách thay chỗ câu hỏi, bấm
+ * lại nút số người để về câu hỏi. Tự động theo từng người: tiến độ của phòng ở trên, danh sách ở dưới.
+ */
+@media (max-width: 1000px) {
+  .hostStage.withPeople {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hostStage.withPeople > .peopleCol {
+    flex: 1 1 0;
+    width: auto;
+  }
+  .hostStage.withPeople:not(.autoStage) > .hostCol {
+    display: none;
+  }
+  .hostStage.autoStage > .hostCol {
+    flex: 0 1 auto;
+    max-height: 45%;
+  }
+}
+
+/*
+ * Chủ phiên cầm máy trên tay (hẹp dưới 768px, hoặc thấp dưới 500px như điện thoại xoay ngang; cùng ngưỡng với
+ * `handheld` của RealHostLive): không co chữ như màn chiếu mà để cột câu hỏi cuộn dọc khi câu hỏi hay đáp án dài.
+ */
+@media (max-width: 767.98px), (max-height: 499.98px) {
+  .hostCol {
+    overflow-y: auto;
+  }
+  .hostCol > .qTop {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+  .hostCol .qText,
+  .hostStage.withPeople .qText {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .hostFree .qText {
+    font-size: 22px;
+    line-height: 30px;
+  }
+}
+
+/*
+ * Điện thoại xoay ngang rộng từ 768px: ô đáp án không co chữ nên dùng cỡ 20 thay cho 30 của màn chiếu; ô cao theo
+ * chữ có thể chỉ 50px nên chữ cái và dấu tích dùng cỡ gọn 28px.
+ */
+@media (min-width: 768px) and (max-height: 499.98px) {
+  .hostCol .ansGrid .ans {
+    padding: 12px 60px;
+    font-size: 20px;
+    line-height: 26px;
+  }
+  .hostCol .ansGrid .ansKey,
+  .hostCol .ansGrid .ansTick {
+    top: 8px;
+    width: 28px;
+    height: 28px;
+  }
+  .hostCol .ansGrid .ansKey {
+    left: 8px;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .hostCol .ansGrid .ansTick {
+    right: 8px;
+  }
+  .hostCol .ansGrid .ansTick svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Điện thoại: đồng hồ 28, bỏ vạch ngăn, thanh tiến độ co giãn, nút Kết thúc phiên gọn (bỏ biểu tượng). */
+@media (max-width: 767.98px) {
+  .hostClock {
+    font-size: 28px;
+    line-height: 32px;
+  }
+  .headDivider {
+    display: none;
+  }
+  .hostRunning .hostBar {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .hostRunning > .hostEndRun {
+    flex: none;
+    padding-inline: 14px;
+  }
+  .hostRunning > .hostEndRun svg {
+    display: none;
+  }
+}
+
+/*
+ * Điện thoại cầm dọc (cùng ngưỡng với `stacked` của RealHostLive): chân trang hai hàng. Hàng trên là số đã trả lời
+ * và thanh tiến độ trải hết hàng; hàng dưới là Kết thúc phiên (co theo chữ) và Chuyển câu (chiếm phần còn lại). Chế
+ * độ tự động chỉ có nút Kết thúc phiên, trải hết hàng. Xoay ngang thì đủ chỗ cho một hàng.
+ */
+@media (max-width: 767.98px) and (min-height: 500px) {
+  .hostControls.hostRunning {
+    flex-wrap: wrap !important;
+    gap: 10px 12px;
+  }
+  .hostRunning > .hostProgress {
+    flex: 1 1 100%;
+  }
+  .hostRunning > .hostWide {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* Điện thoại hẹp dưới 360px: nút Chuyển câu bỏ mũi tên và bớt lề để vẫn đứng cùng hàng với Kết thúc phiên. */
+@media (max-width: 359.98px) {
+  .hostRunning > .hostEndRun ~ .hostWide {
+    padding-inline: 12px;
+  }
+  .hostRunning > .hostEndRun ~ .hostWide svg {
+    display: none;
+  }
 }
 
 /* Sảnh chờ của chủ phòng trên điện thoại (T-05 · 360, chốt 16/12/2026): hai nút dưới PIN chia đều hàng, mã QR ngay

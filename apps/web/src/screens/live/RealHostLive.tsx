@@ -58,7 +58,8 @@ import {
 import { SoundControl } from './SoundControl';
 import { useSettingsQueue, withSettingsDraft } from './useSettingsQueue';
 import { HostLobby } from './HostLobby';
-import { useIsMobile } from '../../lib/useIsMobile';
+import { useIsMobile, useMediaQuery } from '../../lib/useIsMobile';
+import { useFitText } from './useFitText';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,6 +82,13 @@ export default function RealHostLive() {
   const peopleLoaded = useRef(false);
   /** Tới 1000px sảnh chờ xếp một cột và cuộn cả trang; rộng hơn thì sảnh chờ vừa một màn (SCRUM-407). */
   const narrow = useIsMobile(1001);
+  // Máy cầm tay: hẹp dưới 768px (DESIGN.md §5) hoặc thấp dưới 500px (điện thoại xoay ngang). Người cầm máy cuộn được
+  // nên không co chữ như màn chiếu: câu hỏi và đáp án dài thì cột câu hỏi cuộn dọc (`handheld`). Điện thoại cầm dọc
+  // còn xếp đầu trang và chân trang thành hai hàng (`stacked`); các ngưỡng này trùng với media query trong
+  // live.module.css.
+  const phone = useMediaQuery('(max-width: 767.98px)');
+  const short = useMediaQuery('(max-height: 499.98px)');
+  const handheld = phone || short;
   const [results, setResults] = useState<LiveQuestionResults | null>(null);
   const [reviewingAnswers, setReviewingAnswers] = useState(false);
   const [showResponses, setShowResponses] = useState(false);
@@ -682,13 +690,17 @@ export default function RealHostLive() {
   // Câu chọn đáp án (một, nhiều, Đúng/Sai, khảo sát): lưới 2×2 cao 40% màn, số người chọn trong từng ô và dấu tích ở
   // ô đúng khi câu đã khoá (API chỉ trả thống kê, đáp án đúng sau mốc khoá câu, RB-16). Dạng khác: danh sách mục và
   // thống kê như cũ, cuộn trong cột.
+  // `key` theo câu: sang câu mới thì cột dựng lại, vùng cuộn (cột trên máy cầm tay, khung câu hỏi và ô đáp án trên
+  // màn chiếu khi tràn) về đầu.
   const questionView = question && (
-    <div className={styles.hostCol}>
+    <div key={question.index} className={styles.hostCol}>
       {isChoiceQuestion(question) ? (
         <>
-          <div className={styles.qTop}>
-            <h2 className={styles.qText}>{question.text}</h2>
-          </div>
+          <HostQuestionTitle
+            text={question.text}
+            min={handheld ? null : HOST_MIN_TEXT}
+            layout={`${peopleShown}-${narrow}`}
+          />
           <AnswerGrid
             label={t('stats.gridLabel')}
             options={
@@ -718,6 +730,7 @@ export default function RealHostLive() {
             correctLabel={t('running.correctMark')}
             big={question.type === 'TRUE_FALSE'}
             narrow={peopleShown}
+            fitMin={handheld ? undefined : HOST_MIN_TEXT}
           />
         </>
       ) : (
@@ -866,12 +879,33 @@ export default function RealHostLive() {
   const progressValue = teacherMode ? session.answeredCount : done;
 
   const lobbyFit = session.status === 'WAITING' && !narrow;
+  // Điện thoại cầm dọc, màn đang chạy: đầu trang hai hàng, đồng hồ và nút loa lên hàng tên quiz (HostShell `lead`).
+  const stacked = running && phone && !short;
+  const hostClock = (
+    <HostClock endsAt={session.questionEndsAt} clockOffset={clockOffset} />
+  );
+  const questionOf = t('running.questionOf', {
+    n: (session.currentIndex ?? 0) + 1,
+    total: session.questionCount,
+  });
+  // Màn đang chạy dưới 1001px: bỏ thanh âm lượng và chữ của nút loa cho tên quiz có chỗ; khi trình duyệt còn chặn âm
+  // thanh thì chỉ một nút biểu tượng mở khoá. Màn kết thúc giữ đủ.
+  const soundControl = (
+    <SoundControl
+      player={sound.player}
+      state={sound.state}
+      volume={!(running && narrow)}
+      compact={running && narrow}
+      tight={running && narrow}
+    />
+  );
 
   return (
     <HostShell
       title={session.title}
       liveTheme={supportedLiveTheme(session.theme)}
       fit={running || lobbyFit}
+      clipTitle={running}
       right={
         running && teacherMode ? (
           <button
@@ -904,6 +938,14 @@ export default function RealHostLive() {
           t('peopleCount', { count: people.length })
         )
       }
+      lead={
+        stacked ? (
+          <>
+            {teacherMode && hostClock}
+            {soundControl}
+          </>
+        ) : undefined
+      }
       tools={
         // Sảnh: nút âm thanh nằm ở cột cài đặt (RB-132), không lặp ở đầu trang.
         session.status === 'WAITING' ? undefined : (
@@ -911,19 +953,27 @@ export default function RealHostLive() {
             {running && teacherMode && (
               <>
                 <span aria-hidden="true" className={styles.headDivider} />
-                <span className={styles.qCount} style={{ fontSize: 17 }}>
-                  {t('running.questionOf', {
-                    n: (session.currentIndex ?? 0) + 1,
-                    total: session.questionCount,
-                  })}
-                </span>
-                <HostClock
-                  endsAt={session.questionEndsAt}
-                  clockOffset={clockOffset}
-                />
+                {stacked ? (
+                  // Điện thoại cầm dọc: chỉ "3 / 10" để hàng hai vừa 320px ở mọi ngôn ngữ; tên đọc được vẫn đủ chữ.
+                  <span
+                    className={styles.qCount}
+                    style={{ fontSize: 17 }}
+                    aria-label={questionOf}
+                  >
+                    <span aria-hidden="true">
+                      {(session.currentIndex ?? 0) + 1} /{' '}
+                      {session.questionCount}
+                    </span>
+                  </span>
+                ) : (
+                  <span className={styles.qCount} style={{ fontSize: 17 }}>
+                    {questionOf}
+                  </span>
+                )}
+                {!stacked && hostClock}
               </>
             )}
-            <SoundControl player={sound.player} state={sound.state} volume />
+            {!stacked && soundControl}
           </>
         )
       }
@@ -944,7 +994,7 @@ export default function RealHostLive() {
       footer={
         <div
           ref={controlsRef}
-          className={`${styles.hostFoot} ${styles.hostControls}`}
+          className={`${styles.hostFoot} ${styles.hostControls} ${running ? styles.hostRunning : ''}`}
           style={running ? undefined : { justifyContent: 'flex-end' }}
         >
           {running && (
@@ -958,9 +1008,8 @@ export default function RealHostLive() {
                 </span>
               </span>
               <div
-                className={`bar ${styles.hostBar}`}
+                className={`bar ${styles.hostBar} ${teacherMode ? '' : styles.hostBarAuto}`}
                 aria-hidden="true"
-                style={teacherMode ? undefined : { width: 220 }}
               >
                 <span
                   style={{
@@ -989,6 +1038,7 @@ export default function RealHostLive() {
               variant="secondary"
               size={teacherMode ? 'md' : 'lg'}
               icon={Flag}
+              className={teacherMode ? styles.hostEndRun : styles.hostWide}
               disabled={busy || !!error}
               onClick={() => setConfirmation({ kind: 'end' })}
             >
@@ -998,6 +1048,7 @@ export default function RealHostLive() {
           {running && teacherMode && (
             <Button
               size="lg"
+              className={styles.hostWide}
               disabled={busy || !!error || session.currentIndex === null}
               onClick={() => {
                 const index = session.currentIndex;
@@ -1041,7 +1092,7 @@ export default function RealHostLive() {
         />
       ) : running ? (
         <div
-          className={`${styles.hostStage} ${peopleShown ? styles.withPeople : ''}`}
+          className={`${styles.hostStage} ${peopleShown ? styles.withPeople : ''} ${teacherMode ? '' : styles.autoStage}`}
         >
           {teacherMode ? questionView : autoView}
           {peopleShown && peopleColumn}
@@ -1322,7 +1373,36 @@ function useRemaining(endsAt: string | null, clockOffset: number) {
   return ms;
 }
 
-/** Đồng hồ mm:ss 40px ở đầu trang màn chiếu (T-06); hết giờ thì chữ xám. */
+/** Màn chiếu: chữ không dưới 20px (DESIGN.md §5, Host khi chiếu). */
+const HOST_MIN_TEXT = 20;
+
+/**
+ * Câu hỏi trên màn chiếu: chữ 44 (CSS), co lại cho vừa khung khi câu dài (tới 500 ký tự) vì cả phòng nhìn một màn,
+ * không ai cuộn được. Không co dưới `min`; tới đó mà vẫn tràn thì khung tự cuộn. `min` là `null` (máy cầm tay) thì
+ * giữ cỡ chữ của CSS và để cột câu hỏi cuộn.
+ */
+function HostQuestionTitle({
+  text,
+  min,
+  layout,
+}: {
+  text: string;
+  min: number | null;
+  /** Đổi khi bố cục quanh câu hỏi đổi (mở cột người tham gia, đổi khung điện thoại): đo lại. */
+  layout: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFitText(ref, min, [text, layout]);
+  return (
+    <div ref={ref} className={styles.qTop} data-fit-box="">
+      <h2 className={styles.qText} data-fit="">
+        {text}
+      </h2>
+    </div>
+  );
+}
+
+/** Đồng hồ mm:ss 40px ở đầu trang màn chiếu (T-06), 28px trên điện thoại; hết giờ thì chữ xám. */
 function HostClock({
   endsAt,
   clockOffset,

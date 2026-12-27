@@ -156,7 +156,8 @@ export default function RealRoom() {
       target &&
       (!document.activeElement || document.activeElement === document.body)
     )
-      target.focus();
+      // Vùng câu hỏi cuộn được: không để trình duyệt tự cuộn tới tiêu đề, vùng cuộn vừa dựng lại đã ở đầu.
+      target.focus({ preventScroll: true });
   }, [roomStatus, questionIndex, answeredCurrent, outcomeShown]);
 
   useEffect(() => {
