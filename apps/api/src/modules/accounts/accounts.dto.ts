@@ -13,6 +13,7 @@ import {
   ACCOUNT_LIMITS,
   AVATAR_IMAGE_SOURCES,
   AVATAR_PRESETS,
+  LEGAL_TERMS_VERSION,
   LOCALES,
   THEME_PREFERENCES,
   type AvatarImageSource,
@@ -126,7 +127,7 @@ export class SetActiveOrganizationDto implements SetActiveOrganizationRequest {
 
 export class AcceptTermsDto implements AcceptTermsRequest {
   @ApiProperty({
-    example: '1.0',
+    example: LEGAL_TERMS_VERSION,
     description: 'Phải bằng LEGAL_TERMS_VERSION ở contracts (RB-62)',
   })
   @IsString({ message: 'Phiên bản điều khoản phải là chữ.' })

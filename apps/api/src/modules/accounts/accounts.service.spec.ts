@@ -615,7 +615,7 @@ describe('AccountsService', () => {
         email: HA.email,
         name: HA.name,
         activeOrgId: null,
-        termsVersion: '1.0',
+        termsVersion: LEGAL_TERMS_VERSION,
         termsAcceptedAt: NOW,
         deletedAt: null,
         theme: 'SYSTEM',
@@ -628,8 +628,14 @@ describe('AccountsService', () => {
         updatedAt: NOW,
         memberships: [],
       });
-      const me = await service.acceptTerms(HA, { termsVersion: '1.0' });
-      expect(repo.acceptTerms).toHaveBeenCalledWith(HA.id, '1.0', NOW);
+      const me = await service.acceptTerms(HA, {
+        termsVersion: LEGAL_TERMS_VERSION,
+      });
+      expect(repo.acceptTerms).toHaveBeenCalledWith(
+        HA.id,
+        LEGAL_TERMS_VERSION,
+        NOW,
+      );
       expect(me.mustAcceptTerms).toBe(false);
     });
     it('đồng ý lại cùng phiên bản vẫn thành công', async () => {
@@ -639,7 +645,7 @@ describe('AccountsService', () => {
         email: HA.email,
         name: HA.name,
         activeOrgId: null,
-        termsVersion: '1.0',
+        termsVersion: LEGAL_TERMS_VERSION,
         termsAcceptedAt: NOW,
         deletedAt: null,
         theme: 'SYSTEM',
@@ -653,7 +659,9 @@ describe('AccountsService', () => {
         memberships: [],
       });
       await expect(
-        service.acceptTerms(HA, { termsVersion: '1.0' }),
+        service.acceptTerms(HA, {
+          termsVersion: LEGAL_TERMS_VERSION,
+        }),
       ).resolves.toMatchObject({ mustAcceptTerms: false });
     });
   });
@@ -921,6 +929,8 @@ describe('AccountsService', () => {
       const recently = new Date(NOW.getTime() - 60_000);
       for (const initial of [
         { termsVersion: null },
+        // Bản 1.0 chưa nhắc tới ảnh đại diện: phải đồng ý lại rồi mới chép.
+        { termsVersion: '1.0' },
         { providerAvatarCheckedAt: recently },
       ]) {
         const ctx = await setupWith(initial);
