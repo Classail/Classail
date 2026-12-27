@@ -10,6 +10,7 @@ import {
 } from '@classail/contracts';
 import type { Classroom } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { avatarSelect } from '../accounts/avatar.image-store';
 import type {
   GradebookActivity,
   GradebookRepository,
@@ -45,6 +46,7 @@ export class GradebookPrismaRepository implements GradebookRepository {
         account: {
           select: {
             name: true,
+            ...avatarSelect,
             memberships: {
               where: { orgId: classroom.orgId },
               select: { studentId: true, status: true, removedAt: true },
@@ -61,6 +63,12 @@ export class GradebookPrismaRepository implements GradebookRepository {
         return {
           accountId,
           name: account.name,
+          avatar: {
+            avatarChoice: account.avatarChoice,
+            avatarPreset: account.avatarPreset,
+            avatarImagePath: account.avatarImagePath,
+            providerAvatarPath: account.providerAvatarPath,
+          },
           studentId: entry?.studentId ?? null,
           activated: !entry || !!entry.removedAt || entry.status === 'JOINED',
           left: removedAt !== null,

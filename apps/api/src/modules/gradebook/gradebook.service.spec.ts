@@ -1,4 +1,5 @@
 import { Workbook } from 'exceljs';
+import { AvatarImageStore } from '../accounts/avatar.image-store';
 import { PlansService } from '../platform-system/plans.service';
 import { GradebookPrismaRepository } from './gradebook.prisma-repository';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -15,6 +16,14 @@ import {
   type GradebookRepository,
 } from './gradebook.repository';
 import { GradebookService } from './gradebook.service';
+
+/** Cột ảnh đại diện của tài khoản chưa có ảnh (RB-150). */
+const NO_AVATAR = {
+  avatarChoice: 'PROVIDER' as const,
+  avatarPreset: null,
+  avatarImagePath: null,
+  providerAvatarPath: null,
+};
 
 const ORG_ID = '99999999-9999-4999-8999-999999999999';
 const HA: AuthUser = {
@@ -35,6 +44,7 @@ const students = [
   {
     accountId: 'a',
     name: 'Trần Minh',
+    avatar: NO_AVATAR,
     studentId: '20120001',
     activated: true,
     left: false,
@@ -42,6 +52,7 @@ const students = [
   {
     accountId: 'b',
     name: 'Lê Hoa',
+    avatar: NO_AVATAR,
     studentId: '20120002',
     activated: false,
     left: false,
@@ -88,12 +99,40 @@ async function setup() {
       GradebookService,
       { provide: GRADEBOOK_REPOSITORY, useValue: repo },
       { provide: PlansService, useValue: plans },
+      {
+        provide: AvatarImageStore,
+        useValue: {
+          views: (accounts: unknown[]) =>
+            Promise.resolve(
+              accounts.map((_, i) => ({
+                kind: 'PRESET',
+                preset: `avatar-0${i + 1}`,
+              })),
+            ),
+        },
+      },
     ],
   }).compile();
   return { service: moduleRef.get(GradebookService), repo, plans };
 }
 
 describe('GradebookService', () => {
+  it('dòng của ai kèm ảnh đại diện của người đó (RB-150)', async () => {
+    const { service, repo } = await setup();
+    repo.findClass.mockResolvedValue(CLASS);
+    // Người đã rời lớp đứng đầu danh sách nhưng xếp cuối bảng điểm: ảnh phải theo đúng người.
+    repo.listStudents.mockResolvedValue([
+      { ...students[0], left: true },
+      students[1],
+    ]);
+    repo.listPublishedActivities.mockResolvedValue(activities);
+    const { rows } = await service.getClassGradebook(HA, CLASS.id);
+    expect(rows.map((r) => [r.accountId, r.avatar])).toEqual([
+      ['b', { kind: 'PRESET', preset: 'avatar-02' }],
+      ['a', { kind: 'PRESET', preset: 'avatar-01' }],
+    ]);
+  });
+
   it('tính thang 10 theo số câu có chấm, không theo tổng câu có POLL/OPEN_ENDED', () => {
     expect(toGradebookCell(2, 5, 3)).toEqual({
       correctCount: 2,
@@ -214,6 +253,7 @@ describe('GradebookService', () => {
       {
         accountId: 'c',
         name: 'Phạm An',
+        avatar: NO_AVATAR,
         studentId: '20120000',
         activated: true,
         left: true,
@@ -222,6 +262,7 @@ describe('GradebookService', () => {
       {
         accountId: 'd',
         name: 'Võ Bình',
+        avatar: NO_AVATAR,
         studentId: '20120009',
         activated: true,
         left: true,
@@ -393,12 +434,13 @@ describe('GradebookPrismaRepository', () => {
       {
         accountId: 'b',
         removedAt: new Date('2026-11-20T00:00:00.000Z'),
-        account: { name: 'Lê Hoa', memberships: [] },
+        account: { ...NO_AVATAR, name: 'Lê Hoa', memberships: [] },
       },
       {
         accountId: 'a',
         removedAt: null,
         account: {
+          ...NO_AVATAR,
           name: 'Trần Minh',
           memberships: [{ studentId: '02120001', status: 'JOINED' }],
         },
@@ -407,6 +449,7 @@ describe('GradebookPrismaRepository', () => {
         accountId: 'c',
         removedAt: null,
         account: {
+          ...NO_AVATAR,
           name: 'Phạm Lan',
           memberships: [
             {
@@ -423,6 +466,7 @@ describe('GradebookPrismaRepository', () => {
       {
         accountId: 'c',
         name: 'Phạm Lan',
+        avatar: NO_AVATAR,
         studentId: '20120003',
         activated: true,
         left: false,

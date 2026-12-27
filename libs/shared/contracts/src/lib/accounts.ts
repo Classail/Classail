@@ -41,6 +41,74 @@ export interface MeResponse {
   isPlatformAdmin: boolean;
   /** Gói cá nhân (RB-125); null với tài khoản quản trị tổ chức (RB-43). */
   plan: MyPlan | null;
+  /** Ảnh đại diện để hiện (RB-150); null thì hiện chữ cái đầu của tên. Vắng khi API còn bản trước SCRUM-442. */
+  avatar?: AvatarView | null;
+  /** Loại ảnh đang chọn, để hộp đổi ảnh đánh dấu đúng mục. */
+  avatarChoice?: AvatarChoice;
+  /** Ảnh Google hay Microsoft đã chép về, có cả khi đang dùng ảnh khác; null thì ẩn nút dùng ảnh này. */
+  providerAvatar?: AvatarImage | null;
+}
+
+// ---------- Ảnh đại diện (BR-50, RB-150, RB-151, DR-41) ----------
+
+/**
+ * PROVIDER: ảnh Google hay Microsoft, chưa có thì chữ cái đầu (mặc định của tài khoản mới). PRESET: ảnh có sẵn của
+ * Classail. UPLOAD: ảnh tự tải lên. NONE: đã gỡ ảnh, luôn hiện chữ cái đầu.
+ */
+export const AVATAR_CHOICES = ['PROVIDER', 'PRESET', 'UPLOAD', 'NONE'] as const;
+export type AvatarChoice = (typeof AVATAR_CHOICES)[number];
+
+/** Mã ảnh có sẵn. Mã lưu trong database: đổi hình thì giữ mã, không đổi tên hay dùng lại mã đã bỏ. */
+export const AVATAR_PRESETS = [
+  'avatar-01',
+  'avatar-02',
+  'avatar-03',
+  'avatar-04',
+  'avatar-05',
+  'avatar-06',
+  'avatar-07',
+  'avatar-08',
+  'avatar-09',
+  'avatar-10',
+  'avatar-11',
+  'avatar-12',
+] as const;
+export type AvatarPreset = (typeof AVATAR_PRESETS)[number];
+
+/** Ảnh WebP vuông 512 px; `url` là URL ký, hết hạn thì tải lại dữ liệu để có URL mới. */
+export interface AvatarImage {
+  url: string;
+  expiresAt: IsoDate;
+}
+
+/** Ảnh đại diện của một người ở mọi danh sách. Không có ảnh thì trường chứa nó là null. */
+export type AvatarView =
+  ({ kind: 'IMAGE' } & AvatarImage) | { kind: 'PRESET'; preset: AvatarPreset };
+
+/** Dung lượng tối đa của tệp gửi lên `PUT /me/avatar/image`. */
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Loại tệp nhận cho ảnh đại diện; máy chủ đọc lại nội dung nên đổi đuôi tệp không qua được. */
+export const AVATAR_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+export type AvatarMimeType = (typeof AVATAR_MIME_TYPES)[number];
+
+/**
+ * `PUT /me/avatar/image?source=`: UPLOAD (mặc định) là ảnh người dùng chọn, dùng ngay. MICROSOFT là ảnh web lấy từ
+ * Microsoft Graph sau khi đăng nhập: chỉ cập nhật ảnh nhà cung cấp, không đổi ảnh người dùng đã chọn. API không nhận
+ * token của Microsoft.
+ */
+export const AVATAR_IMAGE_SOURCES = ['UPLOAD', 'MICROSOFT'] as const;
+export type AvatarImageSource = (typeof AVATAR_IMAGE_SOURCES)[number];
+
+/** PUT /me/avatar: chọn ảnh có sẵn, hoặc về ảnh Google/Microsoft. Gỡ ảnh dùng DELETE /me/avatar. */
+export interface UpdateAvatarRequest {
+  choice: 'PRESET' | 'PROVIDER';
+  /** Bắt buộc khi choice = PRESET; mã ngoài AVATAR_PRESETS thì 400 VALIDATION_FAILED. */
+  preset?: AvatarPreset;
 }
 
 /** Ngôn ngữ giao diện web (RB-96, DR-27). Nội dung người dùng nhập và email của Supabase không dịch. */
@@ -115,9 +183,9 @@ export interface UpdateNotificationRequest {
 // ---------- Quyền dữ liệu cá nhân (BR-14, RB-62 đến RB-66, F36) ----------
 
 /** Phiên bản điều khoản sử dụng và chính sách quyền riêng tư hiện hành. Đổi nội dung trang pháp lý thì tăng số này. */
-export const LEGAL_TERMS_VERSION = '1.0';
+export const LEGAL_TERMS_VERSION = '1.1';
 /** Ngày hiệu lực hiện trên trang pháp lý (YYYY-MM-DD). */
-export const LEGAL_TERMS_EFFECTIVE_DATE = '2026-12-25';
+export const LEGAL_TERMS_EFFECTIVE_DATE = '2026-12-27';
 
 /** Tên hiện thay cho tài khoản đã xoá ở báo cáo, bảng điểm, danh sách lớp (RB-64). */
 export const DELETED_ACCOUNT_NAME = 'Tài khoản đã xoá';
@@ -152,7 +220,20 @@ export interface AccountExport {
   exportedAt: IsoDate;
   termsAcceptedVersion: string | null;
   termsAcceptedAt: IsoDate | null;
-  profile: { id: Id; email: string; name: string; createdAt: IsoDate };
+  profile: {
+    id: Id;
+    email: string;
+    name: string;
+    createdAt: IsoDate;
+    avatar: {
+      choice: AvatarChoice;
+      preset: string | null;
+      /** Ảnh tự tải lên, dạng `data:image/webp;base64,…`; null khi không có hoặc kho ảnh không đọc được. */
+      image: string | null;
+      /** Bản chép ảnh Google hay Microsoft, cùng dạng. */
+      providerImage: string | null;
+    };
+  };
   /** Tổ chức đã tham gia, kèm MSSV nếu giảng viên đã nhập vào danh sách lớp. */
   memberships: {
     orgName: string;

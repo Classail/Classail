@@ -7,6 +7,7 @@ import {
   requireOwner,
 } from '../../common/access/org-access';
 import { Workbook } from 'exceljs';
+import { AvatarImageStore } from '../accounts/avatar.image-store';
 import { PlansService } from '../platform-system/plans.service';
 import {
   average10,
@@ -18,6 +19,7 @@ import {
 import {
   GRADEBOOK_REPOSITORY,
   type GradebookRepository,
+  type GradebookStudent,
 } from './gradebook.repository';
 
 /**
@@ -30,6 +32,7 @@ export class GradebookService {
     @Inject(GRADEBOOK_REPOSITORY)
     private readonly repo: GradebookRepository,
     private readonly plans: PlansService,
+    private readonly avatars: AvatarImageStore,
   ) {}
 
   /**
@@ -41,6 +44,25 @@ export class GradebookService {
     user: AuthUser,
     classId: string,
   ): Promise<ClassGradebook> {
+    const { gradebook, students } = await this.loadGradebook(user, classId);
+    const avatars = await this.avatars.views(students.map((s) => s.avatar));
+    const byAccount = new Map(
+      students.map((s, i) => [s.accountId, avatars[i]]),
+    );
+    return {
+      ...gradebook,
+      rows: gradebook.rows.map((row) => ({
+        ...row,
+        avatar: byAccount.get(row.accountId) ?? null,
+      })),
+    };
+  }
+
+  /** Kiểm quyền và dựng bảng điểm, chưa kèm ảnh đại diện (tệp Excel không cần ảnh). */
+  private async loadGradebook(
+    user: AuthUser,
+    classId: string,
+  ): Promise<{ gradebook: ClassGradebook; students: GradebookStudent[] }> {
     const classroom = await this.repo.findClass(classId);
     if (!classroom)
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
@@ -51,7 +73,10 @@ export class GradebookService {
       this.repo.listStudents(classId),
       this.repo.listPublishedActivities(classId),
     ]);
-    return toClassGradebook(classroom, students, activities);
+    return {
+      gradebook: toClassGradebook(classroom, students, activities),
+      students,
+    };
   }
 
   /**
@@ -59,7 +84,7 @@ export class GradebookService {
    * Quy tắc: cùng quyền và dữ liệu với getClassGradebook; cột MSSV kiểu chữ để giữ số 0 đầu; ô trống để trống.
    */
   async exportClassGradebook(user: AuthUser, classId: string): Promise<Buffer> {
-    const gradebook = await this.getClassGradebook(user, classId);
+    const { gradebook } = await this.loadGradebook(user, classId);
     const workbook = new Workbook();
     const sheet = workbook.addWorksheet('Bảng điểm', {
       views: [{ state: 'frozen', ySplit: 1, xSplit: 3 }],

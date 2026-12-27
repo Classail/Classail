@@ -5,10 +5,15 @@ import type {
   AccountDeletionBlocker,
   AccountDeletionCheck,
   AccountExport,
+  AvatarImageSource,
   InvitationView,
   MeResponse,
 } from '@classail/contracts';
-import { LEGAL_TERMS_VERSION } from '@classail/contracts';
+import {
+  AVATAR_MAX_BYTES,
+  AVATAR_MIME_TYPES,
+  LEGAL_TERMS_VERSION,
+} from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { reportError } from '../../common/errors/error-tracking';
@@ -19,8 +24,10 @@ import type {
   AcceptTermsDto,
   DeleteAccountDto,
   SetActiveOrganizationDto,
+  UpdateAvatarDto,
   UpdateMeDto,
   UpdatePreferencesDto,
+  UploadedAvatarFile,
 } from './accounts.dto';
 import {
   toAccountExport,
@@ -32,7 +39,17 @@ import {
   ACCOUNTS_REPOSITORY,
   type AccountProfile,
   type AccountsRepository,
+  type AnonymizeResult,
+  type AvatarChange,
 } from './accounts.repository';
+import { AVATAR_INVALID_MESSAGE, AvatarImageStore } from './avatar.image-store';
+import { GoogleAvatarSource } from './google-avatar.source';
+
+/** Chép ảnh Google lỗi thì chờ một giờ mới thử lại, để mỗi lần mở trang không gọi Google. */
+const GOOGLE_AVATAR_RETRY_MS = 60 * 60 * 1000;
+
+/** GET /me chờ chép ảnh Google tối đa bấy lâu; quá thì trả hồ sơ chưa có ảnh, việc chép chạy tiếp. */
+const GOOGLE_AVATAR_WAIT_MS = 3_000;
 
 /**
  * Use case của hồ sơ, tổ chức đang làm việc và lời mời gửi tới tôi (E2, SCRUM-90). Đặc tả sống: hành động
@@ -50,6 +67,8 @@ export class AccountsService {
     private readonly supabase: SupabaseAdminService,
     protected readonly events: EventEmitter2,
     private readonly plans: PlansService,
+    private readonly avatars: AvatarImageStore,
+    private readonly google: GoogleAvatarSource,
   ) {}
 
   /**
@@ -59,9 +78,10 @@ export class AccountsService {
    * - memberships chỉ gồm tổ chức JOINED, kèm tên tổ chức, không gồm không gian cá nhân (RB-122); không có vai trò toàn hệ thống (RB-31).
    * - modes = policy.modes(user): tài khoản thường có 'teacher' và 'learner' (RB-46), tài khoản quản trị chỉ có
    *   ['admin'] (RB-43). canTeachClasses = policy.canTeachClasses(user): true với mọi tài khoản thường (RB-46).
-   * - emailVerified = supabase.isEmailConfirmed(user.id); khi supabase.isConfigured là false (chạy dev bằng
+   * - emailVerified lấy từ supabase.loginProfile(user.id); khi supabase.isConfigured là false (chạy dev bằng
    *   X-Dev-Account-Id) trả false, không ném AUTH_NOT_CONFIGURED.
    * - plan: gói cá nhân, tính năng và mức đã dùng (PlansService.myPlan, RB-125, RB-134); tài khoản quản trị tổ chức null.
+   * - Lần đầu thấy danh tính Google thì chép ảnh Google về kho (withGoogleAvatar, RB-151).
    * - Ghép bằng toMeResponse ở accounts.mapper.ts.
    */
   async getMe(user: AuthUser): Promise<MeResponse> {
@@ -129,17 +149,159 @@ export class AccountsService {
     let emailVerified = false;
     if (this.supabase.isConfigured) {
       try {
-        emailVerified = await this.supabase.isEmailConfirmed(user.id);
+        const login = await this.supabase.loginProfile(user.id);
+        emailVerified = login.emailConfirmed;
+        if (login.googleAvatarUrl)
+          profile = await this.withGoogleAvatar(profile, login.googleAvatarUrl);
       } catch {
         emailVerified = false;
       }
     }
+    const [[avatar], provider] = await Promise.all([
+      this.avatars.views([profile]),
+      this.avatars.signedUrls(
+        profile.providerAvatarPath ? [profile.providerAvatarPath] : [],
+      ),
+    ]);
     return toMeResponse(profile, {
+      avatar,
+      providerAvatar: provider.get(profile.providerAvatarPath ?? '') ?? null,
       emailVerified,
       modes: this.policy.modes(user),
       canTeachClasses: this.policy.canTeachClasses(user),
       plan: user.kind === 'REGULAR' ? await this.plans.myPlan(user.id) : null,
     });
+  }
+
+  // ---------- Ảnh đại diện (SCRUM-442; BR-50, RB-150, RB-151) ----------
+
+  /**
+   * PUT /me/avatar — chọn ảnh có sẵn, hoặc về ảnh Google/Microsoft (RB-150).
+   * Quy tắc:
+   * - PRESET: mã trong AVATAR_PRESETS (DTO kiểm). PROVIDER khi chưa có ảnh nhà cung cấp vẫn được: hiện chữ cái đầu.
+   * - Ảnh tự tải lên trước đó bị xoá khỏi kho; bản chép ảnh nhà cung cấp giữ lại.
+   */
+  async updateAvatar(
+    user: AuthUser,
+    dto: UpdateAvatarDto,
+  ): Promise<MeResponse> {
+    const profile = await this.saveAvatar(user.id, {
+      avatarChoice: dto.choice,
+      avatarPreset: dto.choice === 'PRESET' ? (dto.preset ?? null) : null,
+      avatarImagePath: null,
+    });
+    return this.buildMeResponse(profile, user);
+  }
+
+  /**
+   * DELETE /me/avatar — gỡ ảnh: luôn hiện chữ cái đầu của tên, kể cả khi có ảnh Google/Microsoft (RB-150).
+   * Bản chép ảnh nhà cung cấp giữ lại để chọn lại được. Gọi lặp an toàn.
+   */
+  async removeAvatar(user: AuthUser): Promise<MeResponse> {
+    const profile = await this.saveAvatar(user.id, {
+      avatarChoice: 'NONE',
+      avatarPreset: null,
+      avatarImagePath: null,
+    });
+    return this.buildMeResponse(profile, user);
+  }
+
+  /**
+   * PUT /me/avatar/image — nhận tệp ảnh (RB-151).
+   * Quy tắc:
+   * - JPEG, PNG, WebP tối đa 2 MB; thiếu tệp, sai loại, đổi đuôi hay tệp hỏng thì ACCOUNT_AVATAR_INVALID (422). Giới
+   *   hạn RATE_LIMITS.uploadAvatar gắn ở controller.
+   * - source UPLOAD: thành ảnh đang dùng. MICROSOFT: chỉ thay ảnh nhà cung cấp, không đổi lựa chọn của người dùng,
+   *   nên đăng nhập lại không ghi đè ảnh đã chọn.
+   * - Ảnh bị thay thì xoá khỏi kho sau khi ghi database; ghi database lỗi thì xoá ảnh mới.
+   */
+  async putAvatarImage(
+    user: AuthUser,
+    file: UploadedAvatarFile | undefined,
+    source: AvatarImageSource = 'UPLOAD',
+  ): Promise<MeResponse> {
+    if (
+      !file ||
+      !(AVATAR_MIME_TYPES as readonly string[]).includes(file.mimetype) ||
+      file.size > AVATAR_MAX_BYTES
+    )
+      throw new AppError('ACCOUNT_AVATAR_INVALID', AVATAR_INVALID_MESSAGE);
+    const path = await this.avatars.put(user.id, file.buffer);
+    const profile = await this.saveAvatar(
+      user.id,
+      source === 'MICROSOFT'
+        ? { providerAvatarPath: path }
+        : { avatarChoice: 'UPLOAD', avatarPreset: null, avatarImagePath: path },
+      path,
+    );
+    return this.buildMeResponse(profile, user);
+  }
+
+  /** Ghi database rồi xoá ảnh bị thay; ghi không được thì xoá `newPath` để không để lại tệp mồ côi. */
+  private async saveAvatar(
+    accountId: string,
+    change: AvatarChange,
+    newPath?: string,
+  ): Promise<AccountProfile> {
+    try {
+      const saved = await this.repo.saveAvatar(accountId, change);
+      if (!saved)
+        throw new AppError('ACCOUNT_NOT_FOUND', 'Không tìm thấy tài khoản.');
+      await this.avatars.remove(saved.replacedPaths);
+      return saved.profile;
+    } catch (error) {
+      if (newPath) await this.avatars.remove([newPath]);
+      throw error;
+    }
+  }
+
+  /**
+   * Chép ảnh Google về kho ở lần đăng nhập Google đầu tiên (RB-151); đã có ảnh nhà cung cấp thì thôi. Chỉ chép sau khi
+   * đồng ý điều khoản (RB-62). Không ném lỗi: thiếu ảnh không được làm hỏng GET /me.
+   */
+  private async withGoogleAvatar(
+    profile: AccountProfile,
+    url: string,
+  ): Promise<AccountProfile> {
+    const now = this.clock.now();
+    const retryBefore = new Date(now.getTime() - GOOGLE_AVATAR_RETRY_MS);
+    if (
+      profile.providerAvatarPath ||
+      profile.termsVersion !== LEGAL_TERMS_VERSION ||
+      (profile.providerAvatarCheckedAt &&
+        profile.providerAvatarCheckedAt >= retryBefore)
+    )
+      return profile;
+    const copy = async (): Promise<AccountProfile> => {
+      try {
+        if (
+          !(await this.repo.claimProviderAvatar(profile.id, now, retryBefore))
+        )
+          return profile;
+        const image = await this.google.download(url);
+        if (!image) return profile;
+        const path = await this.avatars.put(profile.id, image);
+        return await this.saveAvatar(
+          profile.id,
+          { providerAvatarPath: path },
+          path,
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Chưa chép được ảnh Google của tài khoản ${profile.id}: ${(error as Error).message}`,
+        );
+        return profile;
+      }
+    };
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<AccountProfile>((resolve) => {
+      timer = setTimeout(() => resolve(profile), GOOGLE_AVATAR_WAIT_MS);
+    });
+    try {
+      return await Promise.race([copy(), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -204,6 +366,8 @@ export class AccountsService {
    * - repo.anonymize kiểm lại lý do chặn trong chính giao dịch ẩn danh (SCRUM-368): live hay bài giao mở trong lúc gọi
    *   Supabase xoá Auth thì không ẩn danh, trả ACCOUNT_DELETE_BLOCKED (409) "Chưa hoàn tất xoá tài khoản vì …", không phát
    *   audit, ghi log mức error kèm id tài khoản và gửi reportError (tài khoản dở dang cần vận hành theo dõi). Người dùng kết thúc hoạt động đó rồi gọi lại DELETE /me để hoàn tất.
+   * - Ẩn danh xong thì xoá ảnh đại diện khỏi kho (RB-64); xoá không được thì reportError kèm đường dẫn để vận hành xoá
+   *   tay, người dùng vẫn nhận kết quả đã xoá.
    * - Phát EVENTS.auditAction { action: 'account.delete', actorId: user.id, targetId: user.id } (F38 ghi nhật ký).
    * - Guard (common/auth/supabase-jwt.guard.ts) phải từ chối tài khoản có deleted_at như không có tài khoản: token cũ
    *   còn hạn tới 1 giờ sau khi xoá.
@@ -246,9 +410,9 @@ export class AccountsService {
       );
     }
 
-    let lateBlockers: AccountDeletionBlocker[];
+    let result: AnonymizeResult;
     try {
-      lateBlockers = await this.repo.anonymize(user.id, this.clock.now());
+      result = await this.repo.anonymize(user.id, this.clock.now());
     } catch (error) {
       // Auth đã xoá mà dữ liệu chưa ẩn danh: người dùng gọi lại DELETE /me để hoàn tất (deleteUser bỏ qua Auth không còn).
       this.logger.error(
@@ -257,6 +421,7 @@ export class AccountsService {
       reportError(error);
       throw error;
     }
+    const { blockers: lateBlockers, avatarPaths } = result;
     if (lateBlockers.length) {
       // Live hay bài giao mở trong lúc gọi Supabase (SCRUM-368): Auth đã xoá nhưng chưa ẩn danh. Người dùng còn token tới
       // khi hết hạn để kết thúc hoạt động đó và gọi lại DELETE /me. Không gọi lại thì tài khoản dở dang mãi (không đăng
@@ -269,6 +434,12 @@ export class AccountsService {
         `Chưa hoàn tất xoá tài khoản vì ${deletionBlockerText(lateBlockers)}. Kết thúc hoạt động đó rồi xoá lại.`,
       );
     }
+    if (!(await this.avatars.remove(avatarPaths)))
+      reportError(
+        new Error(
+          `Tài khoản đã xoá còn ảnh đại diện trong kho: ${avatarPaths.join(', ')}`,
+        ),
+      );
     this.events?.emit(EVENTS.auditAction, {
       action: 'account.delete',
       actorId: user.id,
@@ -282,11 +453,16 @@ export class AccountsService {
    * Quy tắc:
    * - repo.findExportData(user.id) rồi toAccountExport(record, clock.now()) ở accounts.mapper.ts.
    * - Chỉ dữ liệu của chính người gọi; điểm bài về nhà chỉ có khi bài đã công bố (RB-16); không có đáp án đúng.
+   * - Ảnh đại diện nhúng thẳng vào tệp (data URL), không dùng URL ký vì tệp tải về để giữ lâu.
    * - Giới hạn tần suất RATE_LIMITS.exportData (RB-70) do F37 gắn ở controller.
    */
   async exportMyData(user: AuthUser): Promise<AccountExport> {
     const record = await this.repo.findExportData(user.id);
-    return toAccountExport(record, this.clock.now());
+    const [image, providerImage] = await Promise.all([
+      this.avatars.readDataUrl(record.account.avatarImagePath),
+      this.avatars.readDataUrl(record.account.providerAvatarPath),
+    ]);
+    return toAccountExport(record, this.clock.now(), { image, providerImage });
   }
 }
 

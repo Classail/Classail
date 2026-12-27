@@ -1,4 +1,5 @@
 import type { GradebookActivityType } from '@classail/contracts';
+import type { AvatarFields } from '../accounts/avatar.image-store';
 import type { Classroom } from '../../generated/prisma/client';
 
 export const GRADEBOOK_REPOSITORY = Symbol('GRADEBOOK_REPOSITORY');
@@ -7,6 +8,8 @@ export const GRADEBOOK_REPOSITORY = Symbol('GRADEBOOK_REPOSITORY');
 export interface GradebookStudent {
   accountId: string;
   name: string;
+  /** Cột ảnh đại diện, service ký URL (RB-150). */
+  avatar: AvatarFields;
   studentId: string | null;
   activated: boolean;
   /** Đã bị loại khỏi lớp (`class_members.removed_at` khác null, RB-60). */

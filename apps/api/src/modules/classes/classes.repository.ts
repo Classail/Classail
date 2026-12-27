@@ -1,3 +1,4 @@
+import type { AvatarFields } from '../accounts/avatar.image-store';
 import type {
   Account,
   ClassMember,
@@ -27,9 +28,10 @@ export type ClassroomForJoin = Classroom & {
 
 /** Một người học trong danh sách lớp, kèm tên và email lấy từ tài khoản và thông tin membership trong tổ chức. */
 export type ClassMemberWithAccount = ClassMember & {
-  account: Pick<Account, 'name' | 'email'> & {
-    memberships?: { studentId: string | null; status: MemberStatus }[];
-  };
+  account: Pick<Account, 'name' | 'email'> &
+    AvatarFields & {
+      memberships?: { studentId: string | null; status: MemberStatus }[];
+    };
 };
 
 /**

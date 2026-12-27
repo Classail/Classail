@@ -11,6 +11,7 @@ import {
   PrismaService,
 } from '../../infrastructure/prisma/prisma.service';
 import { AppError } from '../../common/errors/app-error';
+import { avatarSelect } from '../accounts/avatar.image-store';
 import type {
   ClassesRepository,
   ClassListFilter,
@@ -196,6 +197,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
           select: {
             name: true,
             email: true,
+            ...avatarSelect,
             memberships: {
               where: {
                 removedAt: null,

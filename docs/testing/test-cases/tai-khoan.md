@@ -399,14 +399,14 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Loại: Chức năng
 - Mức: API e2e
 - Tự động: Ứng viên: API e2e
-- Tiền điều kiện: Postgres e2e; `ha.nt@hcmus.edu.vn` đã đồng ý `1.0`.
+- Tiền điều kiện: Postgres e2e; `ha.nt@hcmus.edu.vn` đã đồng ý `1.1`.
 - Bước:
-  1. Đặt `accounts.terms_version = '0.9'` cho Hà (giả lập điều khoản lên phiên bản mới).
+  1. Đặt `accounts.terms_version = '1.0'` cho Hà (giả lập điều khoản lên phiên bản mới).
   2. Gọi `GET /api/v1/me` bằng tài khoản Hà.
   3. Trên web, mở `/quizzes`.
-  4. Gọi `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "1.0" }`.
+  4. Gọi `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "1.1" }`.
 - Kết quả mong đợi:
-  - Bước 2: `termsAcceptedVersion: "0.9"`, `mustAcceptTerms: true`.
+  - Bước 2: `termsAcceptedVersion: "1.0"`, `mustAcceptTerms: true`.
   - Bước 3: web chặn trang làm việc và hiện màn điều khoản.
   - Bước 4: `200`, `mustAcceptTerms: false`, thời điểm đồng ý được cập nhật.
 
@@ -421,7 +421,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Bước:
   1. `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "0.9" }`.
   2. Gửi body rỗng `{}`.
-  3. Gửi `{ "termsVersion": "1.0" }` hai lần liên tiếp.
+  3. Gửi `{ "termsVersion": "1.1" }` hai lần liên tiếp.
 - Kết quả mong đợi:
   - Bước 1: `409 TERMS_VERSION_OUTDATED`, "Điều khoản đã được cập nhật. Hãy tải lại trang và xem phiên bản mới."; không ghi gì.
   - Bước 2: `400 VALIDATION_FAILED`, lỗi ở trường `termsVersion`, câu tiếng Việt.

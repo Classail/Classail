@@ -54,6 +54,8 @@ export const ERROR_MESSAGES_EN: Record<
   QUIZ_REPORT_OWN: "You can't report your own quiz.",
   QUIZ_ALREADY_REPORTED: "You've already reported this quiz.",
   QUIZ_PUBLIC_BLOCKED: "This quiz has been hidden and can't be made public.",
+  ACCOUNT_AVATAR_INVALID:
+    'The profile photo must be a JPEG, PNG or WebP image up to 2 MB.',
   QUIZ_COVER_INVALID: 'The cover must be a JPEG, PNG or WebP image up to 2 MB.',
   QUIZ_RATING_NOT_ALLOWED: 'You can rate a public quiz only after playing it.',
   PLATFORM_ADMIN_ONLY: 'Only platform admins can do this.',

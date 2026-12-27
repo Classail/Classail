@@ -38,6 +38,7 @@ import {
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
+import { AvatarImageStore } from '../accounts/avatar.image-store';
 import {
   ACTIVATION_RESEND_LIMIT,
   INVITATION_TTL_MS,
@@ -129,6 +130,7 @@ export class ClassesService {
     private readonly policy: ClassesPolicy,
     private readonly clock: ClockService,
     private readonly plans: PlansService,
+    private readonly avatars: AvatarImageStore,
     @Optional() private readonly events?: EventEmitter2,
     @Optional() private readonly supabase?: SupabaseAdminService,
   ) {}
@@ -294,14 +296,16 @@ export class ClassesService {
   /**
    * GET /classes/{id}/members — danh sách lớp (T-12, AC-11).
    * Quy tắc: chủ lớp (findOwned): giáo viên khác hay người ngoài không đọc roster (AC-11, RB-19); chỉ người chưa
-   * bị loại (removedAt null), sắp theo tên; lớp lưu trữ vẫn xem được. Trả mảng, không phân trang.
+   * bị loại (removedAt null), sắp theo tên, kèm ảnh đại diện (RB-150); lớp lưu trữ vẫn xem được. Trả mảng, không phân trang.
    */
   async listMembers(
     user: AuthUser,
     classId: string,
   ): Promise<ClassMemberView[]> {
     await this.findOwned(user, classId);
-    return (await this.repo.listMembers(classId)).map(toClassMemberView);
+    const members = await this.repo.listMembers(classId);
+    const avatars = await this.avatars.views(members.map((m) => m.account));
+    return members.map((m, i) => toClassMemberView(m, avatars[i]));
   }
 
   /**

@@ -11,6 +11,7 @@ import { createValidationPipe } from '../../common/http/validation-pipe';
 import { AppError } from '../../common/errors/app-error';
 import { EVENTS } from '../../common/events';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { AvatarImageStore } from '../accounts/avatar.image-store';
 import { PlansService } from '../platform-system/plans.service';
 import { SupabaseAdminService } from '../../infrastructure/supabase/supabase-admin.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -43,6 +44,15 @@ import {
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
 // Viết test cho từng quy tắc trước khi viết thân hàm; các test bỏ trống đã được hoàn tất.
+
+const AVATAR = { kind: 'PRESET', preset: 'avatar-01' };
+/** Cột ảnh đại diện của tài khoản chưa có ảnh (RB-150). */
+const NO_AVATAR = {
+  avatarChoice: 'PROVIDER' as const,
+  avatarPreset: null,
+  avatarImagePath: null,
+  providerAvatarPath: null,
+};
 
 const HCMUS = '55555555-5555-4555-8555-555555555555';
 const HA: AuthUser = {
@@ -205,6 +215,13 @@ async function setup() {
       { provide: EventEmitter2, useValue: events },
       { provide: SupabaseAdminService, useValue: supabase },
       { provide: PlansService, useValue: plans },
+      {
+        provide: AvatarImageStore,
+        useValue: {
+          views: (accounts: unknown[]) =>
+            Promise.resolve(accounts.map(() => AVATAR)),
+        },
+      },
     ],
   }).compile();
   return {
@@ -692,11 +709,15 @@ describe('ClassesService', () => {
       repo.listMembers.mockResolvedValue([
         {
           ...classMember(),
-          account: { name: 'Trần Minh', email: NH.email },
+          account: { ...NO_AVATAR, name: 'Trần Minh', email: NH.email },
         },
       ]);
       await expect(service.listMembers(HA, classroom().id)).resolves.toEqual([
-        expect.objectContaining({ accountId: NH.id, name: NH.name }),
+        expect.objectContaining({
+          accountId: NH.id,
+          name: NH.name,
+          avatar: AVATAR,
+        }),
       ]);
       expect(repo.listMembers).toHaveBeenCalledWith(classroom().id);
     });
@@ -706,7 +727,7 @@ describe('ClassesService', () => {
       repo.listMembers.mockResolvedValue([
         {
           ...classMember(),
-          account: { name: NH.name, email: NH.email },
+          account: { ...NO_AVATAR, name: NH.name, email: NH.email },
         },
       ]);
 
@@ -1069,6 +1090,7 @@ describe('ClassesService', () => {
           joinedAt: NOW,
           removedAt: null,
           account: {
+            ...NO_AVATAR,
             name: 'Đã Có',
             email: 'daco@hcmus.edu.vn',
             memberships: [{ studentId: '20120001', status: 'JOINED' }],
@@ -1614,6 +1636,7 @@ describe('ClassesService', () => {
           joinedAt: NOW,
           removedAt: null,
           account: {
+            ...NO_AVATAR,
             name: 'Đã Có',
             email: 'exist@hcmus.edu.vn',
             memberships: [{ studentId: '20120088', status: 'JOINED' }],
@@ -2055,14 +2078,18 @@ describe('ClassesPrismaRepository.findByCode', () => {
 describe('toClassMemberView', () => {
   it('trả trạng thái thật trong tổ chức: PENDING, DECLINED không hiện là JOINED', () => {
     const view = (status: 'JOINED' | 'INACTIVE' | 'PENDING' | 'DECLINED') =>
-      toClassMemberView({
-        ...classMember(),
-        account: {
-          name: NH.name,
-          email: NH.email,
-          memberships: [{ studentId: '20120001', status }],
+      toClassMemberView(
+        {
+          ...classMember(),
+          account: {
+            ...NO_AVATAR,
+            name: NH.name,
+            email: NH.email,
+            memberships: [{ studentId: '20120001', status }],
+          },
         },
-      }).status;
+        null,
+      ).status;
     expect(view('PENDING')).toBe('PENDING');
     expect(view('DECLINED')).toBe('DECLINED');
     expect(view('INACTIVE')).toBe('INACTIVE');
@@ -2335,6 +2362,7 @@ describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () =
         joinedAt: NOW,
         removedAt: null,
         account: {
+          ...NO_AVATAR,
           name: dto.name,
           email: dto.email,
           memberships: [{ studentId: dto.studentId, status: 'JOINED' }],
@@ -2486,6 +2514,7 @@ describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () =
         joinedAt: NOW,
         removedAt: NOW,
         account: {
+          ...NO_AVATAR,
           name: dto.name,
           email: dto.email,
           memberships: [{ studentId: dto.studentId, status: 'JOINED' }],

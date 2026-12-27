@@ -14,6 +14,8 @@ import type {
   AccountExportRecord,
   AccountProfile,
   AccountsRepository,
+  AnonymizeResult,
+  AvatarChange,
   InvitationRecord,
 } from './accounts.repository';
 import { scoreAnswers, toAnswerArray } from '../assignments/assignments.mapper';
@@ -112,15 +114,53 @@ export class AccountsPrismaRepository implements AccountsRepository {
     return deletionBlockers(this.prisma.db, accountId);
   }
 
-  async anonymize(
+  saveAvatar(
+    accountId: string,
+    change: AvatarChange,
+  ): Promise<{ profile: AccountProfile; replacedPaths: string[] } | null> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const current = await lockAvatarPaths(tx, accountId);
+      if (!current) return null;
+      const profile = await tx.account.update({
+        where: { id: accountId },
+        data: change,
+        include: profileInclude,
+      });
+      const kept = [profile.avatarImagePath, profile.providerAvatarPath];
+      return {
+        profile,
+        replacedPaths: current.filter((path) => !kept.includes(path)),
+      };
+    });
+  }
+
+  async claimProviderAvatar(
     accountId: string,
     at: Date,
-  ): Promise<AccountDeletionBlocker[]> {
+    retryBefore: Date,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.db.account.updateMany({
+      where: {
+        id: accountId,
+        deletedAt: null,
+        providerAvatarPath: null,
+        OR: [
+          { providerAvatarCheckedAt: null },
+          { providerAvatarCheckedAt: { lt: retryBefore } },
+        ],
+      },
+      data: { providerAvatarCheckedAt: at },
+    });
+    return count === 1;
+  }
+
+  async anonymize(accountId: string, at: Date): Promise<AnonymizeResult> {
     return this.prisma.db.$transaction(async (tx) => {
       // Kiểm lại trong chính giao dịch ẩn danh (SCRUM-368): giữa lần kiểm của service và lúc này có một lần gọi mạng
       // xoá Supabase Auth, đủ để tab khác mở live hay bài giao. Còn lý do chặn thì không ẩn danh, trả lý do cho service.
       const blockers = await deletionBlockers(tx, accountId);
-      if (blockers.length) return blockers;
+      if (blockers.length) return { blockers, avatarPaths: [] };
+      const avatarPaths = (await lockAvatarPaths(tx, accountId)) ?? [];
       await tx.account.update({
         where: { id: accountId },
         data: {
@@ -128,6 +168,10 @@ export class AccountsPrismaRepository implements AccountsRepository {
           email: `deleted-${accountId}@deleted.invalid`,
           activeOrgId: null,
           deletedAt: at,
+          avatarChoice: 'NONE',
+          avatarPreset: null,
+          avatarImagePath: null,
+          providerAvatarPath: null,
         },
       });
       await tx.orgMember.updateMany({
@@ -175,7 +219,7 @@ export class AccountsPrismaRepository implements AccountsRepository {
       // LMS người này tự khai báo (RB-136): không còn ai quản lý nên xoá, kèm ghép và liên kết hoạt động.
       await tx.ltiPlatform.deleteMany({ where: { ownerId: accountId } });
       await tx.ltiToolKey.deleteMany({ where: { ownerId: accountId } });
-      return [];
+      return { blockers: [], avatarPaths };
     });
   }
 
@@ -295,6 +339,18 @@ export class AccountsPrismaRepository implements AccountsRepository {
       quizzes,
     };
   }
+}
+
+/** Khoá dòng tài khoản và trả các đường dẫn ảnh đại diện đang lưu; không có tài khoản hay đã xoá thì null. */
+async function lockAvatarPaths(
+  tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  accountId: string,
+): Promise<string[] | null> {
+  const [row] = await tx.$queryRaw<
+    { image: string | null; provider: string | null }[]
+  >`SELECT avatar_image_path AS image, provider_avatar_path AS provider FROM accounts
+    WHERE id = ${accountId}::uuid AND deleted_at IS NULL FOR UPDATE`;
+  return row ? [row.image, row.provider].filter((path) => path !== null) : null;
 }
 
 /** Truy vấn dùng chung cho findDeletionBlockers và lần kiểm lại trong giao dịch ẩn danh (RB-65, SCRUM-368). */
