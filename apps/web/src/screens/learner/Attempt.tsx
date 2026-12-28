@@ -47,6 +47,7 @@ import { common, useT } from '@classail/web-core/i18n';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment, hm } from './data';
+import { usePageName } from '@/lib/pageTitle';
 
 type Save = 'saved' | 'saving' | 'failed';
 /** Kết quả đẩy hàng đợi lưu: xong, lỗi tạm thời (giữ hàng đợi để Thử lại), hoặc dừng (xung đột, bài đóng…). */
@@ -407,6 +408,7 @@ export function Attempt() {
     { enabled: !!me && !!aid },
   );
   const att = q.data ?? undefined;
+  usePageName(att?.title);
   const setAtt = q.setData;
 
   /** null: chưa chuyển câu, dùng câu đang xem đã lưu trên máy chủ (RB-13). */

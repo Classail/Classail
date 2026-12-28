@@ -16,6 +16,9 @@ const nextConfig = {
     '@classail/web-core',
     '@classail/ui',
   ],
+  // Luôn gửi đủ thẻ <title>, og:* trong <head> của HTML đầu tiên. Mặc định Next.js chỉ làm vậy với vài trình đọc link nó
+  // biết tên, còn lại gửi sau ở <body>; trình đọc của Zalo không công bố tên nên có thể không thấy (SCRUM-445).
+  htmlLimitedBots: /.*/,
   // Trang Tài khoản (C-07) đã thành hộp Cài đặt (SCRUM-231), mở bằng `?settings=<mục>` trên trang vào.
   // Giữ liên kết cũ, kể cả trong email đã gửi. Chuyển hướng tạm (307), không lưu cứng trong trình duyệt.
   async redirects() {

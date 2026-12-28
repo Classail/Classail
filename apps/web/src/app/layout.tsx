@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { pageTitles } from '@/lib/i18n/messages/page-titles';
 import { Providers } from '@/components/Providers';
 import { SEASON_BOOT_SCRIPT } from '@classail/web-core/season';
 import { THEME_BOOT_SCRIPT } from '@classail/web-core/theme';
@@ -11,11 +12,10 @@ import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource-variable/bricolage-grotesque';
 import '@/styles/globals.css';
 
-// Metadata tĩnh phía máy chủ, chưa biết ngôn ngữ người dùng: giữ tiếng Việt.
+// Máy chủ chưa biết ngôn ngữ người dùng: giữ tiếng Việt. DocumentTitle đổi theo ngôn ngữ khi trình duyệt đã gắn.
 export const metadata: Metadata = {
-  title: 'Classail · Quiz cho lớp học', // i18n-ignore
-  description:
-    'Classail: soạn quiz, tổ chức quiz trực tiếp có PIN và timer, hoặc giao bài cho lớp.', // i18n-ignore
+  title: { default: pageTitles.vi.site, template: '%s · Classail' },
+  description: pageTitles.vi.description,
 };
 
 export const viewport: Viewport = {
