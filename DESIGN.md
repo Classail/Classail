@@ -10,7 +10,7 @@ Classail là nền tảng quiz cho lớp học Việt Nam: giảng viên soạn 
 
 Hai không khí, một hệ token:
 
-- **Biển** cho chỗ làm việc hằng ngày (soạn quiz, theo dõi bài, làm bài tự do, trang chung, quản trị). Nền cát trắng, chữ mực xanh biển rất đậm, nhiều tầng xanh cho từng việc: xanh sóng cho nút chính, xanh trời cho tiến độ, nước nông cho mục đang chọn. Thẻ trắng viền cát, bóng cứng lệch màu cát; ba màn chính có dải sóng ở đầu trang (§2b). Hành động chính của màn là **nút nổi** (viền mực, bóng đặc phía dưới, bấm thì lún), nhiều nhất một nút mỗi màn; nút phụ là nút phẳng viền cát.
+- **Biển** cho chỗ làm việc hằng ngày (soạn quiz, theo dõi bài, làm bài tự do, trang chung, quản trị). Nền cát trắng, chữ mực xanh biển rất đậm, nhiều tầng xanh cho từng việc: xanh sóng cho nút chính, xanh trời cho tiến độ, nước nông cho nhãn và dải thông tin; mục đang chọn ở thanh bên là viên trắng viền cát. Thẻ trắng viền cát, bóng cứng lệch màu cát; ba màn chính có dải sóng ở đầu trang (§2b). Hành động chính của màn là **nút nổi** (viền mực, bóng đặc phía dưới, bấm thì lún), nhiều nhất một nút mỗi màn; nút phụ là nút phẳng viền cát.
 - **Sân khấu biển đêm** cho lúc chơi live và màn chiếu (host T-05 đến T-07; khách G-01 đến G-07; người học khi vào live lớp). Nền gần đen, thẻ xanh đậm, chữ kem, số rất to. Bốn đáp án là bốn khối màu đặc.
 
 Giữ kỷ luật của lớp học: một điểm nhấn mỗi màn, con số đang chạy (PIN, timer, số người) là thứ lớn nhất, nội dung câu hỏi luôn rõ hơn trang trí.
@@ -36,7 +36,7 @@ Bảng xanh (dùng trực tiếp khi cần đúng một tầng): `sea-ink #04304
 | `ring`                        | `#1D9BCD` ở 35%                         | `#40C2FB` ở 45%                       | `#40C2FB` ở 45%                       | Quầng focus ô nhập; viền focus nút, lựa chọn dùng `primary`.                          |
 | `c-primary` / `on-primary`    | `#40C2FB` / `#043042`                   | như Sáng                              | `#40C2FB` / `#010F18`                 | Mặt nút chính Sóng.                                                                   |
 | `c-primary-shade`             | `#1478A0`                               | như Sáng                              | `#1478A0`                             | Bóng đặc của nút Sóng.                                                                |
-| `role-bg` / `role-ink`        | `#C2DAEA` / `#0B5471`                   | `#40C2FB` 16% / `#8FD8FB`             | `#40C2FB` 14% / `#40C2FB`             | Mục đang chọn ở thanh bên, tab bar, chip đang bật, nút Trời đang bật, nhãn "Tổ chức". |
+| `role-bg` / `role-ink`        | `#C2DAEA` / `#0B5471`                   | `#40C2FB` 16% / `#8FD8FB`             | `#40C2FB` 14% / `#40C2FB`             | Icon mục đang chọn ở menu, tab bar, chip đang bật, nút Trời đang bật, nhãn "Tổ chức". |
 | `btn-edge`                    | `#043042`                               | `#010F18`                             | `#010F18`                             | Viền và vành bóng của nút nổi.                                                        |
 | `c-danger` / `c-danger-shade` | `#FFB8A6` / `#E4572E`, chữ `#043042`    | như Sáng                              | như Sáng, chữ `#010F18`               | Nút San hô: xác nhận Xoá, Loại khỏi phòng.                                            |
 | `c-disabled` / `on-disabled`  | `#EDEFF0` / `#6B7275`, viền `#9BA3A8`   | `#1A3442` / `#8AA6B6`, viền `#2F5970` | `#10283A` / `#7F9AAB`, viền `#334D5D` | Nút vô hiệu, cả nút nổi và nút phẳng (viền `disabled-edge`).                          |
@@ -75,17 +75,18 @@ Quy tắc:
 
 Chủ dự án chốt ngày 01/12/2026 ("Chốt theme này, áp cho toàn web"; canvas bản 97, bỏ hạt chấm ở bản 100). Áp cho mọi màn web nền sáng (trừ sân khấu Live), cả màn điện thoại vì token dùng chung. Màu thương hiệu, nút nổi, màu ngữ nghĩa (§2) và chữ phụ `#565A61` giữ nguyên.
 
-| Chỗ dùng                   | Token (Sáng)                                           | Giá trị                                                    |
-| -------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- |
-| Nền trang                  | `bg`                                                   | `#FFFCF5` cát trắng                                        |
-| Thanh bên                  | `side-bg`, `side-border`                               | `#F7EFDF` trơn (không họa tiết), viền phải 1,5px `#E8D9BC` |
-| Mục thanh bên khi rê chuột | `side-hover`                                           | `#EFE3CB`                                                  |
-| Mục thanh bên đang chọn    | `side-active-bg`, `side-active-ink`, `side-active-bar` | nền `#CDEFF8`, chữ `#043042`, vạch trái 3px `#1D9BCD`      |
-| Thẻ, thẻ bài được giao     | `shadow-card` (`border`, `card-drop`)                  | bo 18, viền 1,5px `#E8D9BC`, bóng cứng `5px 5px 0 #EFE3CB` |
-| Ô nhập                     | `shadow-inset-input`                                   | viền `#E8D9BC`, nền trắng                                  |
-| Dòng bảng                  | `border`, `row-hover`                                  | kẻ nét đứt `#E8D9BC`; rê chuột `#FBF6EA`                   |
-| Header trang công khai     | `bg`, `border`                                         | nền `#FFFCF5`, viền dưới 1px `#E8D9BC`                     |
-| Footer                     | `border`                                               | viền trên 1,5px nét đứt `#E8D9BC`                          |
+| Chỗ dùng                   | Token (Sáng)                          | Giá trị                                                    |
+| -------------------------- | ------------------------------------- | ---------------------------------------------------------- |
+| Nền trang                  | `bg`                                  | `#FFFCF5` cát trắng                                        |
+| Thanh bên                  | `side-bg`, `side-border`              | `#F7EFDF` trơn (không họa tiết), viền phải 1,5px `#E8D9BC` |
+| Mục thanh bên khi rê chuột | `side-hover`                          | `#EFE3CB`                                                  |
+| Mục thanh bên đang chọn    | `side-active-bg`, `-line`, `-ink`     | trắng, viền 1,5px `#E8D9BC`, chữ `#043042`, không vạch     |
+| Mục hộp Cài đặt đang chọn  | `nav-plain-active-bg`                 | nền cát `#F7EFDF`, cùng viền; rê chuột `row-hover`         |
+| Thẻ, thẻ bài được giao     | `shadow-card` (`border`, `card-drop`) | bo 18, viền 1,5px `#E8D9BC`, bóng cứng `5px 5px 0 #EFE3CB` |
+| Ô nhập                     | `shadow-inset-input`                  | viền `#E8D9BC`, nền trắng                                  |
+| Dòng bảng                  | `border`, `row-hover`                 | kẻ nét đứt `#E8D9BC`; rê chuột `#FBF6EA`                   |
+| Header trang công khai     | `bg`, `border`                        | nền `#FFFCF5`, viền dưới 1px `#E8D9BC`                     |
+| Footer                     | `border`                              | viền trên 1,5px nét đứt `#E8D9BC`                          |
 
 **Dải sóng** (`ui/WaveBand.tsx`), chỉ 2 chỗ: Trang chủ C-01 (máy tính) và đầu email E-01…E-04. T-01 và S-01 bỏ dải sóng khi chuyển sang đầu trang năm tab (đợt 1 của mục Nhóm, §3b). Đây là hình vẽ đã chốt, không phải gradient trang trí; không thêm ở màn khác.
 
@@ -196,7 +197,7 @@ Web dùng bộ component của Classail (React, ở `libs/shared/ui` (`@classail
 
 - **Thẻ (Card)**: `surface`, bo 18, viền 1,5px `border` và bóng cứng `5px 5px 0 card-drop` (vẽ bằng `shadow-card`, §2b). Thẻ con dùng `shadow-sm` (chỉ viền mảnh).
 - **Ô nhập**: cao 46 / 52 (mobile, chữ 16 để iPhone không tự phóng to khi chạm; `textarea` tối thiểu 96), bo 10, nền `input-bg` trắng, viền trong 1px `border` cát. Focus: viền trong 2px `primary-face` cộng vòng `ring`. Lỗi: viền 2px `danger`.
-- **Thanh bên** (quản trị tổ chức, và các màn bên trong chưa chuyển sang đầu trang năm tab: chi tiết lớp, môn học, soạn quiz, lịch sử, điểm): 256px (thu gọn 76px), nền cát trơn `side-bg`, **lằn ranh phải 1,5px `side-border`**. Đầu thanh: logo buồm bốn ô 32px, chữ "Classail" gõ 21px (§3d), nút nhập mã PIN; ảnh đại diện chân thanh chỉ có huy hiệu vai trò với quản trị. Mục cao 40, bo 10, chữ `text-muted` 500, rê chuột nền `side-hover`; mục đang chọn nền `side-active-bg` (`#CDEFF8`), chữ `side-active-ink` 600, vạch trái 3px `side-active-bar`. Vùng nội dung bên phải nền `bg` cát trắng.
+- **Thanh bên** (quản trị tổ chức, và các màn bên trong chưa chuyển sang đầu trang năm tab: chi tiết lớp, môn học, soạn quiz, lịch sử, điểm): 256px (thu gọn 76px), nền cát trơn `side-bg`, **lằn ranh phải 1,5px `side-border`**. Đầu thanh: logo buồm bốn ô 32px, chữ "Classail" gõ 21px (§3d), nút nhập mã PIN; ảnh đại diện chân thanh chỉ có huy hiệu vai trò với quản trị. Mục cao 40, bo 10, chữ `text-muted` 500, rê chuột nền `side-hover`; mục đang chọn là viên nền `side-active-bg` (trắng) viền 1,5px `side-active-line`, chữ `side-active-ink` 600, không vạch (§2b). Vùng nội dung bên phải nền `bg` cát trắng.
 - **Nhóm Học tập của thanh bên người học**: Trang chủ (`house`), Nhóm (`users`), Điểm của tôi (`award`), Lịch sử (`history`). Thanh bên desktop không có mục Tài khoản: tài khoản ở khối chân thanh.
 - **Đầu trang năm tab** (`PublicHeader`; artboard `NH-01`, `NH-03`, chốt 25/12/2026): Trang chủ, mọi trang chung và các trang Nhóm, Quiz, Hoạt động, Bài được giao (`PageShell`). Cao 68, nền `bg`, viền dưới 1px `border`, trải hết bề ngang màn, lề 40 (dưới 1024px còn 16; đổi 26/12/2026, trước đó bó trong 1280); nội dung trang bên dưới vẫn tối đa 1280 căn giữa. Logo 32 kèm chữ, cách 36 tới các tab cách nhau 28: Trang chủ, Cộng đồng, Nhóm, Quiz, Hoạt động (khách và quản trị tổ chức chỉ có hai tab đầu); chữ 15 đậm 500 `text-muted`, tab đang mở chữ `ink` đậm 600 và vạch đáy 3px `side-active-bar`, `aria-current="page"`. Bên phải, đã đăng nhập: chuông, ảnh đại diện màu cát **không có huy hiệu vai trò** kèm tên người dùng (chữ 15 đậm 500, rộng tối đa 180, dưới 1024px còn 96, dưới 900px ẩn; dài hơn thì cắt bằng dấu ba chấm) và mũi tên chạm lề phải (đọc "Tài khoản: <tên>"), menu có Cài đặt, Trợ giúp, Đăng xuất, không có mục đổi giao diện; quản trị tổ chức thêm nút phẳng `sm` Vào làm việc; khách: Đăng nhập, Đăng ký. Dưới 768px: đầu trang mobile có ☰, tiêu đề trang (Trang chủ hiện logo) và chuông; drawer có các mục trên, ở đáy là Trợ giúp, Cài đặt, Đăng xuất và khối tên, email; khách có Trợ giúp, Đăng nhập, Đăng ký.
 - **Danh sách thông báo xổ từ chuông** (`NotificationBell`, `ui/PopoverPanel.tsx`; artboard `N01-panel`, `N01-panel-side`, `N01-panel-states`, `N01-panel-mobile`): bấm chuông ở mọi khung trang mở bảng nổi ngay dưới chuông, không chuyển trang. Rộng 400, cao tối đa 600, bo 14, nền `surface` (Tối: `surface-raised`), viền 1px `border`. Đầu bảng cao 52: chữ "Thông báo" 16 / 24 đậm 600 và nút Chữ `sm` "Đọc tất cả" (ẩn khi không còn tin chưa đọc). Giữa là 5 thông báo mới nhất, tự cuộn; mỗi dòng là một nút: ô icon 36 bo 10 (chưa đọc nền `role-bg` chữ `primary`, đã đọc nền `muted`), tiêu đề 14 / 20, nội dung, thời gian, chấm 8px `side-active-bar` khi chưa đọc; rê chuột nền `row-hover` trong 140ms. Bấm dòng thì đánh dấu đã đọc và mở nơi liên quan nếu có. Đáy bảng là "Xem tất cả thông báo", sang trang Thông báo. Có trạng thái đang tải, rỗng, lỗi kèm Thử lại. Điện thoại: rộng hết màn trừ lề 8, phần còn lại của trang tối đi. Esc hay bấm ra ngoài thì đóng, focus về chuông.
@@ -342,7 +343,7 @@ Tám dạng câu (BRD RB-02a đến RB-02h), vẽ ở page "Dạng câu hỏi" (
 
 ## 7. Chuyển động
 
-Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Lớp icon nền trượt chậm của Phòng Live (§2c) là chuyển động nền duy nhất. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, nhịp timer, giọt rơi, hoạt ảnh nhân vật và chuyển động vào trang đăng nhập, đăng ký; âm thanh màn chiếu cũng mặc định tắt (§3e).
+Chỉ phản hồi hành động: hover nhấc 1px; nhấn lún 4px (100ms); chọn đáp án ở live → các ô còn lại mờ dần 160ms; chuyển câu mờ dần 200ms; mục thanh bên, drawer, menu đổi màu khi rê trong 140ms; 5 giây cuối timer nhịp nhẹ 1 lần/giây; màn chờ tải giọt nước rơi và sóng lan (1,6 giây). Không confetti, không hạt bay. Lớp icon nền trượt chậm của Phòng Live (§2c) là chuyển động nền duy nhất. Tôn trọng `prefers-reduced-motion`: tắt nhấc, lún, đổi màu dần, nhịp timer, giọt rơi, hoạt ảnh nhân vật và chuyển động vào trang đăng nhập, đăng ký; âm thanh màn chiếu cũng mặc định tắt (§3e).
 
 Ngoại lệ duy nhất không gắn với một hành động là lúc **vào trang đăng nhập, đăng ký** (chủ dự án chốt lại 12/12/2026, canvas bản 162): cả khung màn hình trượt xuống một khối từ phía trên cửa sổ, `translateY(-100%)` → vị trí cũ trong 600ms, easing `cubic-bezier(.16, 1, .3, 1)`.
 
@@ -382,6 +383,7 @@ Chủ sản phẩm xác nhận ngày 30/11/2026 khi chốt v3.0:
 - **Màu chính xanh dương, chủ đề biển:** tên Classail (aqua) gợi đại dương và biển kiến thức. Bảng màu theo bảng tham khảo của chủ dự án: xám `#797C82`, kem `#F6F0E7`, xanh thép `#85B7D6`, xanh biển `#0B5471` và các dải của chúng.
 - **Giữ kiểu nút nổi** (viền mực, bóng đặc, bấm lún) của các bản trước nhưng dùng nhiều tầng xanh: năm nút Sóng, Bọt, Trời, Khơi, San hô (artboard `Buttons` 30/11, đã gỡ khỏi canvas ngày 09/12/2026). Thay ngày 09/12/2026: chỉ nút chính là nút nổi, Bọt và Trời thành nút phẳng (xem dưới, artboard `Buttons-0912`).
 - **Thanh bên có lằn ranh** phân biệt với vùng nội dung (chủ dự án thấy thanh bên cùng nền, không lằn ranh thì khó quan sát). Từ 01/12/2026 thanh bên nền cát `#F7EFDF` trơn trên nền trang cát trắng (§2b); bản thử có hạt chấm cát bị bỏ.
+- **Mục đang chọn ở thanh bên là viên trắng viền cát** (chủ dự án chốt 27/12/2026, canvas bản `1798352146-4518`): thay nền nước nông và vạch trái 3px, vì vạch bị uốn theo góc bo và màu xanh lạc tông trên nền cát. Áp cho thanh bên, drawer (web, trang quản trị) và cột mục hộp Cài đặt; gạch đáy của tab đầu trang và tab trang nhóm giữ nguyên (§2b).
 - **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon. (Thay ngày 01/12/2026: vai trò bằng màu + biểu tượng ở ảnh đại diện và ô tròn, xem §2.)
 - **Phòng Live dùng Sân khấu** cho cả màn host lẫn màn khách và người học khi chơi live; từ 24/12/2026 màu và icon nền đổi theo chủ đề của phiên (§2c), Biển đêm là một trong các chủ đề.
 - **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn. Thay ngày 09/12/2026: tiêu đề chuyển sang Be Vietnam Pro, Bricolage chỉ còn cho số lớn và chữ cái A–D (xem dưới).

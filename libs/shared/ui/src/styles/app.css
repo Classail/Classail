@@ -1099,7 +1099,7 @@
     font-weight: 600;
   }
   .chip-owner {
-    background: var(--side-active-bg);
+    background: var(--chip-owner-bg);
     color: var(--side-active-ink);
   }
   .chip-member {
