@@ -40,7 +40,7 @@ test('khách bấm Chơi thấy popup đăng nhập, Esc đóng, chọn khách t
   await dialog
     .getByRole('link', { name: 'Tiếp tục với tư cách khách' })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/practice/${AVL_PUBLIC}$`));
+  await expect(page).toHaveURL(/\/practice\/cay-avl-va-cay-do-den$/);
 });
 
 test('tài khoản quản trị tổ chức bấm Chơi thấy thông báo, không có nút Đăng nhập (AC-64)', async ({

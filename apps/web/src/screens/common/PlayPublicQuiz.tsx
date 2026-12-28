@@ -48,9 +48,11 @@ async function openPublicRoom(quizId: string): Promise<OpenOutcome> {
  */
 function SignInPrompt({
   quizId,
+  practice,
   onClose,
 }: {
   quizId: string;
+  practice: string;
   onClose: () => void;
 }) {
   const t = useT(bPublic);
@@ -62,7 +64,7 @@ function SignInPrompt({
       closeOnBackdrop
       actions={
         <>
-          <Button variant="quiet" to={P.practice(quizId)}>
+          <Button variant="quiet" to={practice}>
             {t('play.asGuest')}
           </Button>
           <Button variant="secondary" to={P.registerFor(returnTo)}>
@@ -79,10 +81,10 @@ function SignInPrompt({
 
 /** Tài khoản quản trị tổ chức không mở phòng live (RB-43, RB-129 c): báo lý do, chỉ còn lối Tự chơi. */
 function AdminNotice({
-  quizId,
+  practice,
   onClose,
 }: {
-  quizId: string;
+  practice: string;
   onClose: () => void;
 }) {
   const t = useT(bPublic);
@@ -96,7 +98,7 @@ function AdminNotice({
           <Button variant="secondary" onClick={onClose}>
             {t('play.close')}
           </Button>
-          <Button to={P.practice(quizId)}>{t('play.solo')}</Button>
+          <Button to={practice}>{t('play.solo')}</Button>
         </>
       }
     >
@@ -128,15 +130,19 @@ function useCanHover() {
  */
 export function PlayQuizActions({
   quizId,
+  slug,
   title,
   onGone,
 }: {
   quizId: string;
+  /** Địa chỉ trang tự chơi (RB-152); chưa có thì dùng id. */
+  slug: string | null;
   title: string;
   onGone?: () => void;
 }) {
   const t = useT(bPublic);
   const nav = useNavigate();
+  const practice = P.practice(slug ?? quizId);
   const status = useSession((s) => s.status);
   const me = useSession((s) => s.me);
   const [dialog, setDialog] = useState<'signIn' | 'admin' | null>(null);
@@ -185,17 +191,21 @@ export function PlayQuizActions({
         <Button
           variant={canHover || phone ? 'secondary' : 'ghost'}
           icon={phone ? Play : undefined}
-          to={P.practice(quizId)}
+          to={practice}
           aria-label={t('play.soloLabel', { title })}
         >
           {t('play.solo')}
         </Button>
       </div>
       {dialog === 'signIn' && (
-        <SignInPrompt quizId={quizId} onClose={() => setDialog(null)} />
+        <SignInPrompt
+          quizId={quizId}
+          practice={practice}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'admin' && (
-        <AdminNotice quizId={quizId} onClose={() => setDialog(null)} />
+        <AdminNotice practice={practice} onClose={() => setDialog(null)} />
       )}
     </>
   );

@@ -54,6 +54,7 @@ const baseQuiz = {
   publishedAt: NOW,
   publicHiddenAt: null,
   coverImagePath: null,
+  slug: null,
   createdAt: NOW,
   updatedAt: NOW,
 };
@@ -576,7 +577,12 @@ describe('PlatformAdminPrismaRepository: ghi có điều kiện', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn(),
       },
+      $executeRaw: jest.fn(),
       quiz: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ title: 'Cây AVL', slug: null }),
+        findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn(),
       },
@@ -621,7 +627,7 @@ describe('PlatformAdminPrismaRepository: ghi có điều kiện', () => {
         version: 4,
         publicHiddenAt: null,
       },
-      data: { visibility: 'PUBLIC' },
+      data: { visibility: 'PUBLIC', slug: 'cay-avl' },
     });
     expect(tx.notification.create).toHaveBeenCalled();
   });

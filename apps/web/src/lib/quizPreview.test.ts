@@ -1,4 +1,4 @@
-import { generateMetadata } from '@/app/(public)/practice/[quizId]/page';
+import { generateMetadata } from '@/app/(public)/practice/[slug]/page';
 import { quizPreviewMetadata } from './quizPreview';
 
 let mockHeaders: Record<string, string> = {};
@@ -11,6 +11,7 @@ const ID = '0c000000-0000-4000-8000-000000000001';
 const SHARED = [{ url: 'https://classail.live/opengraph-image.png' }];
 const quiz = {
   id: ID,
+  slug: 'csc10004-cay-avl' as string | null,
   title: 'CSC10004: cây AVL',
   questionCount: 4,
   coverImageUrl: null as string | null,
@@ -43,6 +44,19 @@ describe('xem trước link quiz công khai (SCRUM-445)', () => {
       title: quiz.title,
       images: [{ url: cover, alt: quiz.title }],
     });
+  });
+
+  it('nhận slug lẫn id, địa chỉ chính luôn là slug (RB-152)', async () => {
+    for (const ref of [quiz.slug as string, ID]) {
+      reply(200, quiz);
+      const meta = await quizPreviewMetadata(ref, SHARED);
+      expect(fetchMock.mock.lastCall?.[0]).toMatch(
+        new RegExp(`/public-quizzes/${ref}$`),
+      );
+      expect(meta.alternates?.canonical).toMatch(
+        /\/practice\/csc10004-cay-avl$/,
+      );
+    }
   });
 
   it('không có ảnh bìa thì dùng ảnh chung của Classail', async () => {
@@ -89,7 +103,7 @@ describe('xem trước link quiz công khai (SCRUM-445)', () => {
     mockHeaders = dest ? { 'sec-fetch-dest': dest } : {};
     reply(200, quiz);
     const meta = await generateMetadata(
-      { params: Promise.resolve({ quizId: ID }) },
+      { params: Promise.resolve({ slug: quiz.slug as string }) },
       Promise.resolve({ openGraph: { images: SHARED } }) as never,
     );
     expect(fetchMock).toHaveBeenCalledTimes(calls);

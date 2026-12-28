@@ -62,7 +62,8 @@ export const P = {
   /** Cộng đồng lọc sẵn theo từ khoá (ô tìm ở trang vào); từ khoá trống thì như `explore`. */
   exploreSearch: (q: string) =>
     q ? `/explore?${new URLSearchParams({ q })}` : '/explore',
-  practice: (quizId: string) => `/practice/${quizId}`,
+  /** Trang tự chơi theo slug của quiz (RB-152); id vẫn mở được, trang tự đổi địa chỉ sang slug. */
+  practice: (slugOrId: string) => `/practice/${slugOrId}`,
   /** Mở phòng live từ quiz công khai rồi vào sảnh chờ (BR-42, RB-129); cần đăng nhập, là returnTo sau Đăng nhập, Đăng ký. */
   playQuiz: (quizId: string) => `/play/${quizId}`,
 

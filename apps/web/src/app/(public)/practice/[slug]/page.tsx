@@ -5,12 +5,12 @@ import { isInAppRequest, quizPreviewMetadata } from '@/lib/quizPreview';
 import { pageMetadata } from '@/lib/siteMetadata';
 
 export async function generateMetadata(
-  { params }: { params: Promise<{ quizId: string }> },
+  { params }: { params: Promise<{ slug: string }> },
   parent: ResolvingMetadata,
 ): Promise<Metadata> {
   if (isInAppRequest(await headers())) return pageMetadata('practice');
-  const [{ quizId }, { openGraph }] = await Promise.all([params, parent]);
-  return quizPreviewMetadata(quizId, openGraph?.images);
+  const [{ slug }, { openGraph }] = await Promise.all([params, parent]);
+  return quizPreviewMetadata(slug, openGraph?.images);
 }
 
 export default function Page() {

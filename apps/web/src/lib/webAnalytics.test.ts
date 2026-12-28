@@ -34,6 +34,7 @@ describe('webAnalytics (F87)', () => {
     '/groups/0d000000-0000-4000-8000-000000000001',
     '/room/abcdefab-cdef-4abc-8def-abcdefabcdef',
     '/practice/12345',
+    '/practice/cay-avl-va-cay-do-den',
   ])('không đếm trang có mã trong đường dẫn %s', (path) =>
     expect(hasNoCode(path)).toBe(false),
   );

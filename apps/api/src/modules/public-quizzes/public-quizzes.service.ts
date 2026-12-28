@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { isUUID } from 'class-validator';
 import {
   correctAnswerOf,
   displayRatingAverage,
@@ -42,6 +43,9 @@ import {
   type PublicQuizWithQuestions,
   type PublicQuizzesRepository,
 } from './public-quizzes.repository';
+
+/** Dạng slug publicSlugOf tạo ra, kèm số khi trùng (RB-152); chuỗi khác dạng thì khỏi hỏi database. */
+const SLUG_RE = /^(?=.{1,80}$)[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /**
  * Use case của quiz công khai và tự chơi (BR-GST-06, RB-45). Mọi route mở: khách cũng gọi được.
@@ -106,15 +110,16 @@ export class PublicQuizzesService {
   }
 
   /**
-   * GET /public-quizzes/{id} — thông tin và câu hỏi để tự chơi (P-02).
+   * GET /public-quizzes/{id hoặc slug} — thông tin và câu hỏi để tự chơi (P-02).
    * Quy tắc:
+   * - nhận slug của trang tự chơi, hoặc id cho link gửi từ trước (RB-152); chuỗi không đúng dạng nào thì QUIZ_NOT_PUBLIC;
    * - không có quiz, hoặc quiz không PUBLISHED và PUBLIC thì QUIZ_NOT_PUBLIC (findPlayable, RB-45);
    * - câu hỏi không có đáp án (RB-16) — toPublicQuizDetail;
    * - URL ảnh bìa có hạn (RB-101), ratingAverage, ratingCount và `myRating` của tài khoản đang xem (RB-102; khách
    *   thì null). Route mở: `user` chỉ có khi request kèm token hợp lệ.
    */
-  async get(quizId: string, user?: AuthUser): Promise<PublicQuizDetail> {
-    const quiz = await this.findPlayable(quizId);
+  async get(quizRef: string, user?: AuthUser): Promise<PublicQuizDetail> {
+    const quiz = await this.findPlayable(quizRef);
     const cover = await this.coverOf(quiz.coverImagePath);
     const [stats, mine] = await Promise.all([
       this.repo.ratingStats([quiz.id]),
@@ -342,9 +347,15 @@ export class PublicQuizzesService {
     return (await this.covers.signedUrls([path])).get(path) ?? null;
   }
 
-  /** Khung dựng sẵn: tìm quiz, không có thì QUIZ_NOT_PUBLIC, không công khai thì policy ném QUIZ_NOT_PUBLIC. */
-  private async findPlayable(quizId: string): Promise<PublicQuizWithQuestions> {
-    const quiz = await this.repo.findById(quizId);
+  /** Khung dựng sẵn: tìm quiz theo id hoặc slug, không có thì QUIZ_NOT_PUBLIC, không công khai thì policy ném QUIZ_NOT_PUBLIC. */
+  private async findPlayable(
+    quizRef: string,
+  ): Promise<PublicQuizWithQuestions> {
+    const quiz = isUUID(quizRef)
+      ? await this.repo.findById(quizRef)
+      : SLUG_RE.test(quizRef)
+        ? await this.repo.findBySlug(quizRef)
+        : null;
     if (!quiz)
       throw new AppError('QUIZ_NOT_PUBLIC', 'Quiz không còn công khai.');
     this.policy.assertPlayable(quiz);

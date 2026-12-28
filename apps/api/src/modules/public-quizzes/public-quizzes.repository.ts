@@ -54,6 +54,9 @@ export interface PublicQuizzesRepository {
   /** Quiz theo id kèm tên tác giả và câu hỏi, chưa lọc trạng thái (service kiểm tra qua policy). */
   findById(id: string): Promise<PublicQuizWithQuestions | null>;
 
+  /** Như findById, tìm theo địa chỉ trang tự chơi (RB-152). */
+  findBySlug(slug: string): Promise<PublicQuizWithQuestions | null>;
+
   /**
    * Tăng plays thêm 1 bằng một câu lệnh nguyên tử (nhiều người chơi xong cùng lúc không mất lượt); quiz không còn
    * công khai, bị ẩn hay tác giả bị khoá thì QUIZ_NOT_PUBLIC.

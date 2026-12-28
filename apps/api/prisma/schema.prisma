@@ -589,6 +589,8 @@ model Quiz {
   /// Ảnh bìa (BR-22, RB-101): đường dẫn trong bucket riêng tư `quiz-covers` dạng `<quizId>/<uuid>.webp`; null khi chưa có.
   /// Web nhận URL ký có hạn, không nhận đường dẫn này.
   coverImagePath String?        @map("cover_image_path")
+  /// Địa chỉ trang tự chơi theo tên quiz (RB-152): đặt một lần khi quiz Công khai lần đầu, sau đó không đổi.
+  slug           String?        @unique
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
