@@ -7,6 +7,7 @@ import {
 } from '../../generated/prisma/client';
 import { AppError } from '../../common/errors/app-error';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { foldVietnamese } from '../public-quizzes/public-quizzes.prisma-repository';
 import type {
   ModerationAiCall,
   NewQuizModeration,
@@ -20,6 +21,54 @@ import type {
 const withQuestions = {
   questions: { orderBy: { position: 'asc' } },
 } as const;
+
+const PUBLIC_SLUG_MAX_LENGTH = 60;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Tên quiz thành địa chỉ (RB-152): bỏ dấu, chữ thường, nối bằng gạch ngang, cắt ở ranh giới từ. Tên không có chữ cái
+ * Latinh hay chữ số nào thì dùng "quiz". Tên có dạng UUID thì thêm tiền tố, vì địa chỉ dạng UUID được hiểu là id.
+ */
+export function publicSlugOf(title: string): string {
+  let slug = foldVietnamese(title)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  if (slug.length > PUBLIC_SLUG_MAX_LENGTH)
+    slug = slug
+      .slice(0, PUBLIC_SLUG_MAX_LENGTH + 1)
+      .replace(/-[^-]*$/, '')
+      .slice(0, PUBLIC_SLUG_MAX_LENGTH);
+  if (UUID_RE.test(slug)) return `quiz-${slug}`;
+  return slug || 'quiz';
+}
+
+/**
+ * Dữ liệu `slug` ghi cùng lúc quiz thành Công khai (RB-152); rỗng khi quiz đã có slug, nên đổi tên hay tắt rồi bật lại
+ * Công khai không làm hỏng link đã gửi. Khoá tư vấn giữ tới hết giao dịch để hai quiz trùng tên công khai cùng lúc
+ * không lấy một slug. Gọi trước khi khoá dòng khác trong giao dịch, tránh hai giao dịch chờ nhau.
+ */
+export async function nextPublicSlug(
+  tx: Prisma.TransactionClient,
+  quizId: string,
+): Promise<{ slug?: string }> {
+  // Khoá trước khi đọc: cùng một quiz được bật hai lần cùng lúc thì lượt sau thấy slug đã có.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('quiz-public-slug'))`;
+  const quiz = await tx.quiz.findUnique({
+    where: { id: quizId },
+    select: { title: true, slug: true },
+  });
+  if (!quiz || quiz.slug) return {};
+  const base = publicSlugOf(quiz.title);
+  const rows = await tx.quiz.findMany({
+    where: { slug: { startsWith: base } },
+    select: { slug: true },
+  });
+  const taken = new Set(rows.map((row) => row.slug));
+  let slug = base;
+  for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+  return { slug };
+}
 
 @Injectable()
 export class QuizzesPrismaRepository implements QuizzesRepository {
@@ -198,15 +247,20 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
   }
 
   async setVisibility(id: string, visibility: QuizVisibility): Promise<void> {
-    const updated = await this.prisma.db.quiz.updateMany({
-      where: {
-        id,
-        ...(visibility !== 'PRIVATE'
-          ? { status: 'PUBLISHED', revisionOfId: null }
-          : {}),
-      },
-      data: { visibility },
-    });
+    const updated = await this.prisma.db.$transaction(async (tx) =>
+      tx.quiz.updateMany({
+        where: {
+          id,
+          ...(visibility !== 'PRIVATE'
+            ? { status: 'PUBLISHED', revisionOfId: null }
+            : {}),
+        },
+        data: {
+          visibility,
+          ...(visibility === 'PUBLIC' ? await nextPublicSlug(tx, id) : {}),
+        },
+      }),
+    );
     if (updated.count === 0)
       throw new AppError(
         'QUIZ_NOT_PUBLISHED',
@@ -238,6 +292,10 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     moderation: NewQuizModeration;
   }): Promise<boolean> {
     return this.prisma.db.$transaction(async (tx) => {
+      const slug =
+        input.visibility === 'PUBLIC'
+          ? await nextPublicSlug(tx, input.quizId)
+          : {};
       // updatedAt bắt cả lần tắt Công khai khi quiz vẫn PRIVATE (version, visibility không đổi nhưng dòng được ghi).
       const shown = await tx.quiz.updateMany({
         where: {
@@ -249,7 +307,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           revisionOfId: null,
           publicHiddenAt: null,
         },
-        data: { visibility: input.visibility },
+        data: { visibility: input.visibility, ...slug },
       });
       if (shown.count === 0) return false;
       await tx.quizModeration.updateMany({
@@ -285,16 +343,19 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     visibility: QuizVisibility,
     at: Date,
   ): Promise<void> {
-    const published = await this.prisma.db.quiz.updateMany({
-      where: { id, status: 'DRAFT', revisionOfId: null },
-      data: {
-        status: 'PUBLISHED',
-        visibility,
-        publishedAt: at,
-        updatedAt: at,
-        version: { increment: 1 },
-      },
-    });
+    const published = await this.prisma.db.$transaction(async (tx) =>
+      tx.quiz.updateMany({
+        where: { id, status: 'DRAFT', revisionOfId: null },
+        data: {
+          status: 'PUBLISHED',
+          visibility,
+          ...(visibility === 'PUBLIC' ? await nextPublicSlug(tx, id) : {}),
+          publishedAt: at,
+          updatedAt: at,
+          version: { increment: 1 },
+        },
+      }),
+    );
     if (published.count === 0) {
       const quiz = await this.prisma.db.quiz.findUnique({
         where: { id },

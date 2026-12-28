@@ -9,8 +9,12 @@
 const BEACON_SRC = 'https://static.cloudflareinsights.com/beacon.min.js';
 const REPORT_URL = 'https://cloudflareinsights.com/';
 
-/** Đường dẫn chỉ gồm tên trang cố định (`/`, `/forgot-password`), không có mã hay token. */
+/**
+ * Đường dẫn chỉ gồm tên trang cố định (`/`, `/forgot-password`), không có mã hay token. Trang tự chơi có tên quiz trong
+ * đường dẫn (RB-152), trông như tên trang nhưng là nội dung người dùng đặt nên cũng không gửi.
+ */
 export function hasNoCode(pathname: string): boolean {
+  if (pathname.startsWith('/practice/')) return false;
   return /^(\/[a-z]+(-[a-z]+)*)*\/?$/.test(pathname);
 }
 

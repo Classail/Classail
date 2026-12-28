@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuditLog } from '../../generated/prisma/client';
 import { AppError } from '../../common/errors/app-error';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { nextPublicSlug } from '../quizzes/quizzes.prisma-repository';
 import type {
   AuditLogFilter,
   ModerationWithQuiz,
@@ -188,6 +189,7 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
     notice: OwnerNotice;
   }): Promise<void> {
     await this.prisma.db.$transaction(async (tx) => {
+      const slug = input.publish ? await nextPublicSlug(tx, input.quizId) : {};
       await this.claimPending(tx, input.moderationId, {
         status: 'APPROVED',
         decidedById: input.adminId,
@@ -202,7 +204,7 @@ export class PlatformAdminPrismaRepository implements PlatformAdminRepository {
             version: input.quizVersion,
             publicHiddenAt: null,
           },
-          data: { visibility: 'PUBLIC' },
+          data: { visibility: 'PUBLIC', ...slug },
         });
         if (shown.count === 0)
           throw new AppError(

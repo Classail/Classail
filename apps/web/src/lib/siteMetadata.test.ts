@@ -28,7 +28,7 @@ describe('robots.txt theo môi trường (SCRUM-445)', () => {
 
   it('mỗi trang hoặc công khai, hoặc bị chặn; trang mới phải chọn một bên', () => {
     const open = Object.keys(ROUTE_TITLES).filter((r) => !blocked(r));
-    expect(open.sort()).toEqual([...PUBLIC_PAGES, '/practice/[quizId]'].sort());
+    expect(open.sort()).toEqual([...PUBLIC_PAGES, '/practice/[slug]'].sort());
   });
 
   it('địa chỉ gốc lấy từ tên miền Vercel cấp', () => {

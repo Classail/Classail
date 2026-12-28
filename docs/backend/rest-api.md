@@ -362,12 +362,14 @@ Dạng câu hỏi (BRD v0.7 RB-02a đến RB-02h): mỗi câu có `type` (`SINGL
 | Phương thức | Đường dẫn                                   | Quyền     | Việc                                                                                                                               | Màn, quy tắc |
 | ----------- | ------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | GET         | `/public-quizzes`                           | Mở        | Danh sách quiz công khai (`q`, `sort=-plays`, phân trang)                                                                          | C-01, P-01   |
-| GET         | `/public-quizzes/{quizId}`                  | Mở        | Thông tin và câu hỏi, **không có đáp án**; chỉ gồm câu chọn một (xem dưới)                                                         | P-02         |
+| GET         | `/public-quizzes/{quizId}`                  | Mở        | Thông tin và câu hỏi, **không có đáp án**; nhận `slug` thay `quizId`; chỉ gồm câu chọn một (xem dưới)                              | P-02; RB-152 |
 | POST        | `/public-quizzes/{quizId}/practice-answers` | Mở        | Gửi một câu, máy chủ trả đúng hay sai, đáp án đúng và `explanation` của câu đó (RB-103)                                            | P-02; RB-45  |
 | POST        | `/public-quizzes/{quizId}/plays`            | Mở        | Ghi một lượt chơi xong (tăng `plays`); `RATE_LIMITS.recordPlay` 30 lần/10 phút/IP                                                  | P-02; RB-45  |
 | POST        | `/public-quizzes/{quizId}/reports`          | Đăng nhập | Báo cáo vi phạm (`ReportQuizRequest`), trả `QuizReportReceipt`; vào hàng chờ của quản trị nền tảng, không gửi email (RB-95, RB-98) | P-02; RB-67  |
 | PUT         | `/public-quizzes/{quizId}/rating`           | Đăng nhập | Chấm hoặc đổi số sao (`RateQuizRequest`, `stars` 1..5), trả `QuizRatingState`                                                      | P-02; RB-102 |
 | DELETE      | `/public-quizzes/{quizId}/rating`           | Đăng nhập | Gỡ đánh giá của mình, trả `QuizRatingState` với `myRating: null`                                                                   | P-02; RB-102 |
+
+Địa chỉ theo tên quiz (BRD v1.0 RB-152): `PublicQuizSummary`, `PublicQuizDetail` có `slug` (ví dụ `cay-avl-va-cay-do-den`), đặt một lần khi quiz thành `PUBLIC` lần đầu và không đổi khi đổi tên; `null` thì dùng `id`. `GET /public-quizzes/{quizId}` nhận `slug` hoặc `id`; chuỗi không đúng dạng nào trả `404 QUIZ_NOT_PUBLIC`. Các route con (`practice-answers`, `plays`, `reports`, `rating`) và `POST /live-sessions` chỉ nhận `id`.
 
 Báo cáo trả `201 { reportedAt }`, nhận `reason` thuộc `SPAM`, `INAPPROPRIATE`, `COPYRIGHT`, `INCORRECT`, `OTHER`; `note` tuỳ chọn, trim và tối đa 500 ký tự. Tài khoản quản trị tổ chức cũng được báo cáo. Chủ quiz nhận `403 QUIZ_REPORT_OWN`; mỗi tài khoản chỉ báo cáo một lần cho mỗi quiz (kể cả báo cáo đã xử lý), gửi trùng hoặc đồng thời nhận `409 QUIZ_ALREADY_REPORTED`. Giới hạn 10 yêu cầu/giờ/tài khoản; khách chưa đăng nhập nhận 401. Báo cáo lưu vào `quiz_reports`, không tự ẩn quiz và không gửi email. Hàng chờ, ẩn và bỏ ẩn do quản trị nền tảng xử lý.
 
@@ -700,7 +702,7 @@ Sơ đồ phòng thi, buổi thi, xếp chỗ, mã đề theo chỗ, coi thi (BR
 | GET         | `/exam-seatings/{seatingId}/pdf?kind=`              | Chủ              | `seat-list`, `sign-sheet`, `minutes`                                                    | F46, F47; RB-90, RB-91 |
 | GET         | `/exam-seatings/{seatingId}/reconcile`              | Chủ              | Đối chiếu điểm danh với phiếu đã xác nhận của bài giấy                                  | F47; RB-92             |
 
-Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[quizId]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.
+Mã màn P-01 (Khám phá quiz công khai, `/explore`) và P-02 (Tự chơi, `/practice/[slug]`) là mã mới cho hai màn thêm ngày 06/11/2026; cần bổ sung vào bản đồ màn hình ở `docs/design/02`.
 
 ### Tournaments (BR-31, SCRUM-278)
 

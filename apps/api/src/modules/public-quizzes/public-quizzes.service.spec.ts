@@ -73,6 +73,7 @@ const publicQuizListItem = (
   publishedAt: NOW,
   publicHiddenAt: null,
   coverImagePath: null,
+  slug: null,
   createdAt: NOW,
   updatedAt: NOW,
   _count: { questions: 2 },
@@ -95,6 +96,7 @@ const publicQuiz = (
   publishedAt: NOW,
   publicHiddenAt: null,
   coverImagePath: null,
+  slug: null,
   createdAt: NOW,
   updatedAt: NOW,
   questions: [],
@@ -105,6 +107,7 @@ async function setup() {
   const repo: jest.Mocked<PublicQuizzesRepository> = {
     listPublic: jest.fn(),
     findById: jest.fn(),
+    findBySlug: jest.fn(),
     incrementPlays: jest.fn(),
     recordAccountPlay: jest.fn(),
     createReport: jest.fn(),
@@ -258,6 +261,7 @@ describe('PublicQuizzesService', () => {
       const result = await service.list({});
       expect(result.data[0]).toEqual({
         id: item.id,
+        slug: null,
         title: item.title,
         description: item.description,
         authorName: 'Nguyễn Thu Hà',
@@ -1299,4 +1303,44 @@ describe('PublicQuizzesService giải thích đáp án (RB-103)', () => {
     'answerPractice: trả explanation của đúng câu vừa chấm; câu không có giải thích thì null',
   );
   it.todo('get: câu hỏi gửi cho người chơi không có explanation (RB-16)');
+});
+
+describe('Mở trang tự chơi theo slug (RB-152)', () => {
+  it('slug tìm theo slug, id của link cũ tìm theo id; cả hai trả slug để web đổi địa chỉ', async () => {
+    const { service, repo } = await setup();
+    const quiz = publicQuiz({ slug: 'cay-avl' });
+    repo.findBySlug.mockResolvedValue(quiz);
+    repo.findById.mockResolvedValue(quiz);
+    await expect(service.get('cay-avl')).resolves.toMatchObject({
+      id: QUIZ_ID,
+      slug: 'cay-avl',
+    });
+    expect(repo.findById).not.toHaveBeenCalled();
+    await expect(service.get(QUIZ_ID)).resolves.toMatchObject({
+      slug: 'cay-avl',
+    });
+    expect(repo.findById).toHaveBeenCalledWith(QUIZ_ID);
+  });
+
+  it('quiz đã tắt Công khai: slug báo như quiz không tồn tại', async () => {
+    const { service, repo } = await setup();
+    repo.findBySlug.mockResolvedValue(
+      publicQuiz({ slug: 'cay-avl', visibility: 'PRIVATE' }),
+    );
+    await expect(service.get('cay-avl')).rejects.toMatchObject({
+      code: 'QUIZ_NOT_PUBLIC',
+    });
+  });
+
+  it.each(['', 'Cây AVL', 'cay_avl', '-cay-', 'a\u0000b', 'a'.repeat(81)])(
+    'chuỗi không đúng dạng (%j) thì QUIZ_NOT_PUBLIC, không hỏi database',
+    async (ref) => {
+      const { service, repo } = await setup();
+      await expect(service.get(ref)).rejects.toMatchObject({
+        code: 'QUIZ_NOT_PUBLIC',
+      });
+      expect(repo.findBySlug).not.toHaveBeenCalled();
+      expect(repo.findById).not.toHaveBeenCalled();
+    },
+  );
 });

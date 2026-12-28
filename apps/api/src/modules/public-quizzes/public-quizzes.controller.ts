@@ -54,16 +54,16 @@ export class PublicQuizzesController {
   }
 
   @Public()
-  @Get(':quizId')
+  @Get(':quizRef')
   @ApiOperation({
     summary:
-      'Thông tin và câu hỏi để tự chơi, không có đáp án; có token thì kèm myRating (P-02, RB-45, RB-102)',
+      'Thông tin và câu hỏi để tự chơi theo id hoặc slug, không có đáp án; có token thì kèm myRating (P-02, RB-45, RB-102, RB-152)',
   })
   get(
     @CurrentUser() user: AuthUser | undefined,
-    @Param('quizId', ParseUUIDPipe) quizId: string,
+    @Param('quizRef') quizRef: string,
   ): Promise<PublicQuizDetail> {
-    return this.publicQuizzes.get(quizId, user);
+    return this.publicQuizzes.get(quizRef, user);
   }
 
   @Public()

@@ -94,7 +94,12 @@ export function PublicQuizCard({
           </div>
         </div>
       </div>
-      <PlayQuizActions quizId={quiz.id} title={quiz.title} onGone={onGone} />
+      <PlayQuizActions
+        quizId={quiz.id}
+        slug={quiz.slug}
+        title={quiz.title}
+        onGone={onGone}
+      />
     </Card>
   );
 }
