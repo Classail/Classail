@@ -259,6 +259,7 @@ function SettingsModal({ section }: { section: SettingsSection }) {
           >
             <nav
               aria-label={t('settings.navLabel')}
+              className="navlist-plain"
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -273,13 +274,6 @@ function SettingsModal({ section }: { section: SettingsSection }) {
                   type="button"
                   className={`navitem ${id === section ? 'navitem-active' : ''}`}
                   aria-current={id === section ? 'true' : undefined}
-                  style={{
-                    width: '100%',
-                    border: 0,
-                    background: id === section ? undefined : 'transparent',
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                  }}
                   onClick={() => open(id)}
                 >
                   <Ic i={SECTION_ICONS[id]} size={18} />

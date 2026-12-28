@@ -141,3 +141,33 @@ test('máy tính: thanh bên của màn Lịch sử dẫn về Trang chủ và N
   await side.getByRole('link', { name: 'Nhóm' }).click();
   await expect(page).toHaveURL(/\/groups$/);
 });
+
+// Mục đang chọn (DESIGN.md §2b): viên có viền đều bốn cạnh, không vạch trái; hộp Cài đặt nền trắng nên viên nền cát.
+test('máy tính: mục đang chọn là viên trắng ở thanh bên, viên cát ở hộp Cài đặt', async ({
+  context,
+  page,
+}) => {
+  await loginAs(context, 'trang');
+  await page.goto('/learn/history');
+  const side = page.getByRole('navigation', { name: 'Điều hướng' });
+  const active = side.getByRole('link', { name: 'Lịch sử' });
+  await expect(active).toHaveAttribute('aria-current', 'page');
+  await expect(active).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(active).toHaveCSS(
+    'box-shadow',
+    'rgb(232, 217, 188) 0px 0px 0px 1.5px inset',
+  );
+  const other = side.getByRole('link', { name: 'Nhóm' });
+  await other.hover();
+  await expect(other).toHaveCSS('background-color', 'rgb(239, 227, 203)');
+
+  await page.goto('/?settings=appearance');
+  const list = page.getByRole('dialog').getByRole('navigation');
+  await expect(list.locator('[aria-current="true"]')).toHaveCSS(
+    'background-color',
+    'rgb(247, 239, 223)',
+  );
+  const item = list.getByRole('button', { name: 'Ngôn ngữ' });
+  await item.hover();
+  await expect(item).toHaveCSS('background-color', 'rgb(251, 246, 234)');
+});

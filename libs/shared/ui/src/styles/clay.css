@@ -843,6 +843,27 @@
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
+    transition:
+      background-color 140ms ease-out,
+      color 140ms ease-out,
+      box-shadow 140ms ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .navitem {
+      transition: none;
+    }
+  }
+  /* Mục là nút: bỏ kiểu nút mặc định. `:where` giữ độ ưu tiên thấp để nền lúc rê và lúc đang chọn vẫn ăn. */
+  :where(button).navitem {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .navitem:focus-visible {
+    outline-offset: -3px;
   }
   .navitem svg {
     width: 18px;
@@ -853,16 +874,27 @@
     background: var(--side-hover);
     color: var(--ink);
   }
-  /* Mục đang chọn: nền nước nông, chữ mực, vạch trái 3px xanh trời (không chỉ dựa vào màu nền) */
+  /* Mục đang chọn: viên trắng viền cát, chữ mực đậm, biểu tượng xanh biển (không chỉ dựa vào màu nền) */
   .navitem-active,
   .navitem-active:hover {
     background: var(--side-active-bg);
     color: var(--side-active-ink);
     font-weight: 600;
-    box-shadow: inset 3px 0 0 var(--side-active-bar);
+    box-shadow: inset 0 0 0 1.5px var(--side-active-line);
   }
   .navitem-active svg {
     color: var(--role-ink);
+  }
+  /* Trên nền trắng (cột mục của hộp Cài đặt): viên nền cát, rê chuột nhạt hơn, để không giống ô nhập */
+  .navlist-plain {
+    --side-hover: var(--row-hover);
+    --side-active-bg: var(--nav-plain-active-bg);
+  }
+  /* Mục menu đang mở bảng con: giữ nền như lúc rê, không viền */
+  .menu-panel .navitem-active,
+  .menu-panel .navitem-active:hover {
+    background: var(--side-hover);
+    box-shadow: none;
   }
   .navlabel {
     display: flex;
@@ -1210,17 +1242,9 @@
     min-height: 44px;
     margin: 2px 0 10px;
   }
-  /* Mục trong drawer cao 44 (vùng chạm), mục Tài khoản là nút nên bỏ kiểu nút mặc định. */
+  /* Mục trong drawer cao 44 (vùng chạm), mục Tài khoản là nút, kiểu nút mặc định đã bỏ ở `.navitem`. */
   .mdrawer .navitem {
     height: 44px;
-  }
-  button.navitem {
-    width: 100%;
-    border: 0;
-    background: transparent;
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
   }
 
   .scrim {
