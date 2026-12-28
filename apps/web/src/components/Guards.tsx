@@ -9,11 +9,7 @@ import { ErrorState, SkelCards } from '@classail/ui';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { common } from '@classail/web-core/i18n/messages/common';
-import { api, errorMessage } from '@classail/web-core/api';
-import { LEGAL_TERMS_VERSION } from '@classail/contracts';
-import { useState } from 'react';
-import { Button, Card } from '@classail/ui';
-import { gPrivacy } from '@/lib/i18n/messages/g-privacy';
+import { TermsConsent } from '@/screens/common/TermsConsent';
 
 function SessionLoading() {
   const waking = useSession((s) => s.waking);
@@ -69,8 +65,8 @@ const readableWithoutTerms = (pathname: string) =>
 /**
  * Tài khoản chưa đồng ý điều khoản (RB-62): API từ chối mọi request có phiên đăng nhập, kể cả route mở
  * (403 TERMS_NOT_ACCEPTED), nên chặn ở mọi trang chứ không chỉ trang cần đăng nhập: người đã đăng nhập vào trang
- * tham gia live hay quiz công khai cũng thấy trang điều khoản thay vì lỗi 403 không lối ra. Chỉ trừ trang điều khoản,
- * chính sách, trợ giúp để đọc trước khi đồng ý. Đặt ở Providers; khách chưa đăng nhập không bị ảnh hưởng. Hồ sơ tải
+ * tham gia live hay quiz công khai cũng thấy trang điều khoản thay vì lỗi 403 không lối ra. Màn đồng ý có
+ * sẵn toàn văn (TermsConsent); trang điều khoản, chính sách, trợ giúp vẫn mở được. Đặt ở Providers; khách chưa đăng nhập không bị ảnh hưởng. Hồ sơ tải
  * trước khi điều khoản đổi phiên bản vẫn bị chặn: session.ts đánh dấu lại khi API trả TERMS_NOT_ACCEPTED.
  */
 export function RequireTermsAccepted({
@@ -81,63 +77,8 @@ export function RequireTermsAccepted({
   const me = useMe();
   const loc = useLocation();
   if (me?.mustAcceptTerms && !readableWithoutTerms(loc.pathname))
-    return <TermsAcceptance />;
+    return <TermsConsent />;
   return <>{children}</>;
-}
-
-function TermsAcceptance() {
-  const me = useMe();
-  const load = useSession((s) => s.load);
-  const t = useT(gPrivacy);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  return (
-    <main
-      className="aq page-bg"
-      style={{
-        minHeight: '100vh',
-        padding: 28,
-        display: 'grid',
-        placeItems: 'center',
-      }}
-    >
-      <Card style={{ maxWidth: 720, padding: 28 }}>
-        <h1 className="h2">
-          {t(
-            me?.termsAcceptedVersion
-              ? 'consent.updatedTitle'
-              : 'consent.newTitle',
-          )}
-        </h1>
-        <p>{t('consent.body', { version: LEGAL_TERMS_VERSION })}</p>
-        <p style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <a href="/terms">{t('consent.terms')}</a>
-          <a href="/privacy">{t('consent.privacy')}</a>
-        </p>
-        {error && <p role="alert">{error}</p>}
-        <Button
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError('');
-            try {
-              await api('/me/terms-acceptance', {
-                method: 'POST',
-                body: { termsVersion: LEGAL_TERMS_VERSION },
-              });
-              await load();
-            } catch (e) {
-              setError(errorMessage(e, t('consent.failed')));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {t('consent.accept')}
-        </Button>
-      </Card>
-    </main>
-  );
 }
 
 /**

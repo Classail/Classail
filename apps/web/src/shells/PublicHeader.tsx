@@ -26,7 +26,8 @@ import { useIsMobile } from '../lib/useIsMobile';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { gHelp } from '../lib/i18n/messages/g-help';
 import { AccountMenu } from './AccountMenu';
-import { Bell_, LogoMark } from './parts';
+import { NotificationBell } from './NotificationBell';
+import { LogoMark } from './parts';
 
 type TabId = 'home' | 'community' | 'groups' | 'quiz' | 'activities';
 type TabItem = { id: TabId; to: string; icon: LucideIcon };
@@ -77,7 +78,14 @@ function useTabs() {
  * tài khoản. Khách thấy Trang chủ, Cộng đồng và Đăng nhập, Đăng ký. Tài khoản quản trị tổ chức không có nhóm, quiz nên
  * giữ nút Vào làm việc sang trang Thành viên. Điện thoại: các mục nằm trong drawer mở bằng ☰, `title` thay logo ở giữa.
  */
-export function PublicHeader({ title }: { title?: React.ReactNode } = {}) {
+export function PublicHeader({
+  title,
+  phoneEnd,
+}: {
+  title?: React.ReactNode;
+  /** Điện thoại: nội dung bên phải thay cho chuông (trang Thông báo hiện số mới). */
+  phoneEnd?: React.ReactNode;
+} = {}) {
   const phone = useIsMobile(768);
   const me = useMe();
   const loading = useSession((s) => s.status === 'loading');
@@ -93,7 +101,7 @@ export function PublicHeader({ title }: { title?: React.ReactNode } = {}) {
         <span className="mhead-title">{title ?? <HomeLogo size={28} />}</span>
         {me && (
           <span className="mhead-end">
-            <Bell_ mobile />
+            {phoneEnd ?? <NotificationBell mobile />}
           </span>
         )}
       </header>
@@ -126,7 +134,7 @@ export function PublicHeader({ title }: { title?: React.ReactNode } = {}) {
                     <Ic i={ArrowRight} size={16} />
                   </Button>
                 )}
-                <Bell_ />
+                <NotificationBell />
                 <AccountMenu compact showName noRole />
               </>
             ) : (

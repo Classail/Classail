@@ -51,6 +51,7 @@ export {
 } from './Character';
 export { toast, Toaster } from './Toast';
 export { Menu, MenuButton, MenuItem, MenuSeparator, SubMenu } from './Menu';
+export { PopoverPanel } from './PopoverPanel';
 export { InfoTip } from './InfoTip';
 export { Drawer } from './Drawer';
 export { AriaProvider } from './AriaProvider';
