@@ -180,3 +180,58 @@ describe('Attempt: lỗi tạm thời khi lưu đáp án (SCRUM-289)', () => {
     },
   );
 });
+
+describe('Attempt: câu có hơn bốn lựa chọn', () => {
+  // Khảo sát cho tới 6 lựa chọn (QUESTION_LIMITS.pollOptions); bảng chữ cái màu của giao diện chỉ có A–D.
+  const poll: AttemptView = {
+    ...attempt,
+    questions: [
+      {
+        index: 0,
+        type: 'POLL',
+        text: 'Tuần tới lớp CSC10004 muốn ôn phần nào?',
+        options: [
+          'Danh sách liên kết',
+          'Ngăn xếp và hàng đợi',
+          'Cây nhị phân tìm kiếm',
+          'Bảng băm',
+          'Đồ thị',
+          'Sắp xếp',
+        ],
+      },
+    ] as AttemptView['questions'],
+    answers: [null],
+  };
+
+  it('khảo sát sáu lựa chọn: màn không sập, lựa chọn thứ năm và sáu mang chữ E, F và chọn được', async () => {
+    const puts: unknown[] = [];
+    apiFn.mockImplementation(async (path: string, opts?: ApiOptions) => {
+      if (opts?.method === 'PUT') {
+        puts.push(opts.body);
+        return { version: 4, savedAt: '2026-12-05T08:01:00.000Z' };
+      }
+      return path === '/attempts/att-1' ? poll : undefined;
+    });
+    render(<Attempt />);
+
+    const choices = (await screen.findByText('Đồ thị')).closest(
+      '[role="group"]',
+    );
+    const buttons = Array.from(choices?.querySelectorAll('button') ?? []);
+    expect(buttons.map((b) => b.querySelector('.key')?.textContent)).toEqual([
+      'A',
+      'B',
+      'C',
+      'D',
+      'E',
+      'F',
+    ]);
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('Sắp xếp'));
+    });
+
+    expect(puts).toEqual([{ choice: 5, response: null, version: 3 }]);
+    expect(buttons[5]).toHaveAttribute('aria-pressed', 'true');
+  });
+});
