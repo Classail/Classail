@@ -131,19 +131,20 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 
 5. **Environment Variables** (chỉ môi trường Production):
 
-   | Biến                                          | Giá trị                                                                          |
-   | --------------------------------------------- | -------------------------------------------------------------------------------- |
-   | `NEXT_PUBLIC_API_URL`                         | địa chỉ API production, thêm `/api/v1`                                           |
-   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của `classail-prod`                                  |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của `classail-prod`                                      |
-   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false`                                                                          |
-   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key của widget Turnstile production                                         |
-   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `classail-web`                                                         |
-   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`                                                                     |
-   | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help`                                       |
-   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên |
-   | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                            |
-   | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống ở bản beta (ẩn đăng ký và chuyển tổ chức, xem ghi chú dưới bảng)        |
+   | Biến                                          | Giá trị                                                                                                                                       |
+   | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `NEXT_PUBLIC_API_URL`                         | địa chỉ API production, thêm `/api/v1`                                                                                                        |
+   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của `classail-prod`                                                                                               |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của `classail-prod`                                                                                                   |
+   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false`                                                                                                                                       |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key của widget Turnstile production                                                                                                      |
+   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `classail-web`                                                                                                                      |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`                                                                                                                                  |
+   | `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`              | token trong đoạn JS snippet của Cloudflare Web Analytics ([operations/cloudflare.md](operations/cloudflare.md) mục 7.2); chỉ đặt ở production |
+   | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help`                                                                                                    |
+   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên                                                              |
+   | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                                                                                         |
+   | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống ở bản beta (ẩn đăng ký và chuyển tổ chức, xem ghi chú dưới bảng)                                                                     |
 
    Khi `NEXT_PUBLIC_ORGANIZATIONS` trống, `/org/new` trả 404 nhưng lớp vẫn cần một tổ chức ở phía sau (RB-46). Tạo tổ chức đó một lần bằng một email chỉ dùng để quản trị: làm trên bản web còn hiện đăng ký tổ chức (v0.0.1), hoặc đặt tạm cờ thành `on` rồi Redeploy. Sau đó tài khoản quản trị đăng nhập là vào trang Thành viên `/org/members` để mời giảng viên; sinh viên vào lớp do giảng viên nhập danh sách.
 
@@ -154,7 +155,7 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 
 ### 1.4b Vercel: trang quản trị Classail
 
-Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only): **Root Directory** `apps/admin`, Production build nhánh `release`, tắt **Branch Tracking** của Preview, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
+Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only khi thêm tên miền, xong thì khoá bằng Access và chuyển Proxied theo operations/cloudflare.md mục 7.1): **Root Directory** `apps/admin`, Production build nhánh `release`, tắt **Branch Tracking** của Preview, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
 
 ### 1.5 GitHub
 
