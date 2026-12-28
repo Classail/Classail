@@ -76,6 +76,7 @@ export function toPublicQuizSummary(
 ): PublicQuizSummary {
   return {
     id: item.id,
+    slug: item.slug,
     title: item.title,
     description: item.description,
     authorName: item.owner.name,
@@ -96,6 +97,7 @@ export function toPublicQuizDetail(
 ): PublicQuizDetail {
   return {
     id: quiz.id,
+    slug: quiz.slug,
     title: quiz.title,
     description: quiz.description,
     authorName: quiz.owner.name,

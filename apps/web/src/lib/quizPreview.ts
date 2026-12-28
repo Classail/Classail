@@ -3,13 +3,14 @@ import type { PublicQuizDetail } from '@classail/contracts';
 import { API_URL } from '@classail/web-core/api';
 import { formatMessage } from '@classail/web-core/i18n';
 import { pageTitles } from './i18n/messages/page-titles';
-import { pageMetadata } from './siteMetadata';
+import { P } from '../routes';
+import { pageMetadata, siteUrl } from './siteMetadata';
 
 /** Chờ API tối đa bấy lâu rồi mở trang với thông tin chung: API có thể đang ngủ hoặc lỗi. */
 export const QUIZ_PREVIEW_TIMEOUT_MS = 1500;
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Slug (RB-152) hoặc id: chữ, số nối bằng gạch ngang. */
+const QUIZ_REF_RE = /^(?=.{1,80}$)[a-z0-9]+(-[a-z0-9]+)*$/i;
 
 /**
  * Next.js trong trình duyệt gọi lại trang này khi chuyển trang và khi tải trước mọi link đang hiện (trang Cộng đồng có
@@ -24,11 +25,11 @@ export const isInAppRequest = (headers: Pick<Headers, 'get'>): boolean =>
  * nhận lỗi và trả null. Không lưu đệm: quiz vừa chuyển sang riêng tư thì lần đọc sau không còn thấy tên.
  */
 async function readPublicQuiz(
-  quizId: string,
+  quizRef: string,
 ): Promise<PublicQuizDetail | null> {
-  if (!UUID_RE.test(quizId)) return null;
+  if (!QUIZ_REF_RE.test(quizRef)) return null;
   try {
-    const res = await fetch(`${API_URL}/public-quizzes/${quizId}`, {
+    const res = await fetch(`${API_URL}/public-quizzes/${quizRef}`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(QUIZ_PREVIEW_TIMEOUT_MS),
     });
@@ -44,10 +45,10 @@ async function readPublicQuiz(
  * Messenger, Zalo tải ảnh về lúc gửi link nên hạn không ảnh hưởng tin đã gửi.
  */
 export async function quizPreviewMetadata(
-  quizId: string,
+  quizRef: string,
   fallbackImages: NonNullable<Metadata['openGraph']>['images'],
 ): Promise<Metadata> {
-  const quiz = await readPublicQuiz(quizId);
+  const quiz = await readPublicQuiz(quizRef);
   if (!quiz) return pageMetadata('practice');
   const description = formatMessage(
     pageTitles.vi.sharedQuiz,
@@ -60,6 +61,10 @@ export async function quizPreviewMetadata(
   return {
     title: quiz.title,
     description,
+    // Link cũ dạng id và link slug là một trang: báo địa chỉ chính cho máy tìm kiếm.
+    alternates: {
+      canonical: siteUrl() + P.practice(quiz.slug ?? quiz.id),
+    },
     openGraph: {
       title: quiz.title,
       description,

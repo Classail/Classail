@@ -200,6 +200,8 @@ export interface PublicQuizQuery {
 /** GET /public-quizzes (C-01, P-01). Chỉ tên hiển thị của tác giả, không có email (RB-45). */
 export interface PublicQuizSummary {
   id: Id;
+  /** Địa chỉ trang tự chơi theo tên quiz (RB-152); null thì dùng `id`. */
+  slug: string | null;
   title: string;
   description: string;
   authorName: string;
@@ -215,7 +217,7 @@ export interface PublicQuizSummary {
 }
 
 /**
- * GET /public-quizzes/{id}: câu hỏi không có đáp án (RB-16), mọi dạng câu. Câu Sắp xếp, Ghép cặp đã trộn; thứ tự trộn
+ * GET /public-quizzes/{id hoặc slug}: câu hỏi không có đáp án (RB-16), mọi dạng câu. Câu Sắp xếp, Ghép cặp đã trộn; thứ tự trộn
  * cố định cho mỗi câu nên practice-answers chấm theo đúng thứ tự trên màn hình. Câu Một đáp án giữ dạng cũ (không có
  * `type`).
  */

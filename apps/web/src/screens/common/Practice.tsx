@@ -75,7 +75,8 @@ function choiceName(
  * Không phải hoạt động (không lượt làm, không báo cáo); kết quả không lưu, chỉ tăng lượt chơi.
  */
 export function PracticePage() {
-  const { quizId = '' } = useParams();
+  /** Slug của quiz (RB-152), hoặc id ở link gửi từ trước. */
+  const { slug = '' } = useParams();
   const nav = useNavigate();
   const me = useMe();
   const t = useT(bPublic);
@@ -86,9 +87,9 @@ export function PracticePage() {
   const mobile = useIsMobile();
   // Route mở; đã đăng nhập thì vẫn gửi header để máy chủ chặn tài khoản quản trị (REGULAR_ACCOUNT_ONLY, RB-43).
   const q = useApiQuery(
-    ['public-quiz', quizId],
-    () => api<PublicQuizDetail>(`/public-quizzes/${quizId}`),
-    { enabled: !!quizId },
+    ['public-quiz', slug],
+    () => api<PublicQuizDetail>(`/public-quizzes/${slug}`),
+    { enabled: !!slug },
   );
   const setMode = useSession((s) => s.setMode);
   const [step, setStep] = useState<Step>('intro');
@@ -103,6 +104,16 @@ export function PracticePage() {
   );
   const quiz = q.data;
   usePageName(quiz?.title);
+  // Mở bằng link cũ dạng id: đổi địa chỉ sang slug, không tải lại trang và không thêm bước Quay lại (RB-152).
+  const address = quiz?.slug;
+  useEffect(() => {
+    if (address && address !== slug)
+      window.history.replaceState(
+        null,
+        '',
+        P.practice(address) + window.location.search + window.location.hash,
+      );
+  }, [address, slug]);
   /** Đích focus khi sang câu mới, màn kết quả (tiêu đề) và sau khi chấm (nút Câu tiếp): nút cũ đã gỡ hoặc bị khoá nên
    *  focus rơi về body, người dùng bàn phím phải Tab lại từ đầu trang. */
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -212,7 +223,7 @@ export function PracticePage() {
             {t('practice.copy')}
           </Button>
         )}
-        <ReportQuizButton quizId={quiz.id} />
+        <ReportQuizButton quizId={quiz.id} slug={quiz.slug} />
       </>
     );
     return (
@@ -272,14 +283,18 @@ export function PracticePage() {
           </Button>
         )}
         {!me && (
-          <Button variant="secondary" full to={P.login(P.practice(quiz.id))}>
+          <Button
+            variant="secondary"
+            full
+            to={P.login(P.practice(quiz.slug ?? quiz.id))}
+          >
             {t('practice.signInToCopy')}
           </Button>
         )}
         <Button variant="ghost" full to={P.explore}>
           {t('practice.otherQuizzes')}
         </Button>
-        <ReportQuizButton quizId={quiz.id} />
+        <ReportQuizButton quizId={quiz.id} slug={quiz.slug} />
       </>
     );
     return (

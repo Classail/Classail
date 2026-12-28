@@ -177,6 +177,8 @@ const QUIZZES: {
   title: string;
   description: string;
   status: 'DRAFT' | 'PUBLISHED';
+  /** Địa chỉ trang tự chơi, chỉ quiz công khai có (RB-152). */
+  slug?: string;
   visibility: 'PRIVATE' | 'PUBLIC' | 'PENDING_REVIEW';
   plays: number;
   questions: Q[];
@@ -185,6 +187,7 @@ const QUIZZES: {
     id: '0c000000-0000-4000-8000-000000000001',
     owner: 'ha',
     title: 'Cây AVL và cây đỏ-đen',
+    slug: 'cay-avl-va-cay-do-den',
     description: 'Ôn tập cây tìm kiếm nhị phân cân bằng cho CSC10004.',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
@@ -226,6 +229,7 @@ const QUIZZES: {
     id: '0c000000-0000-4000-8000-000000000002',
     owner: 'ha',
     title: 'Bảng băm và xử lý va chạm',
+    slug: 'bang-bam-va-xu-ly-va-cham',
     description: 'Hàm băm, nối chuỗi, dò tuyến tính, hệ số tải.',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
@@ -309,6 +313,7 @@ const QUIZZES: {
     id: '0c000000-0000-4000-8000-000000000005',
     owner: 'huy',
     title: 'Nhập môn lập trình: biến và vòng lặp',
+    slug: 'nhap-mon-lap-trinh-bien-va-vong-lap',
     description: 'Ôn nhanh CSC10001 trước giờ thực hành.',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
@@ -341,6 +346,7 @@ const QUIZZES: {
     id: '0c000000-0000-4000-8000-000000000006',
     owner: 'yen',
     title: 'Toán rời rạc: mệnh đề và đếm',
+    slug: 'toan-roi-rac-menh-de-va-dem',
     description: 'Logic mệnh đề, lượng từ, tổ hợp cơ bản.',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
@@ -478,6 +484,7 @@ const QUIZZES: {
     id: '0c000000-0000-4000-8000-000000000009',
     owner: 'canhan',
     title: 'Mạng máy tính: mô hình OSI',
+    slug: 'mang-may-tinh-mo-hinh-osi',
     description: 'Ôn bảy tầng OSI cho CSC10008.',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
@@ -908,7 +915,7 @@ async function main() {
     await prisma.quiz.upsert({
       where: { id: q.id },
       update: data,
-      create: { id: q.id, ...data },
+      create: { id: q.id, slug: q.slug, ...data },
     });
     await prisma.question.deleteMany({ where: { quizId: q.id } });
     await prisma.question.createMany({

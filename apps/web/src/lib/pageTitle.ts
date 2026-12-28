@@ -18,7 +18,7 @@ export const ROUTE_TITLES: Record<string, MessageKey<typeof pageTitles.vi>> = {
   '/lti/deep-link': 'lmsPick',
   '/lti/launch': 'lms',
   '/org/new': 'orgNew',
-  '/practice/[quizId]': 'practice',
+  '/practice/[slug]': 'practice',
   '/privacy': 'privacy',
   '/register': 'register',
   '/reset-password': 'resetPassword',

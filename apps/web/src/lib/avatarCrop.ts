@@ -61,13 +61,13 @@ export function cropSquare(image: Size, view: CropView) {
 const OUTPUT_EDGE = 512;
 
 /**
- * Cắt ô vuông ra tệp gửi lên. Ảnh JPEG giữ JPEG; PNG, WebP thành PNG để giữ nền trong (Safari không nén được WebP). Ở
- * 512 px cả hai loại đều dưới 2 MB.
+ * Cắt ô vuông ra tệp gửi lên. Ảnh có thể có nền trong (PNG, WebP) thành PNG vì Safari không nén được WebP, còn lại
+ * thành JPEG. Ở 512 px cả hai loại đều dưới 2 MB.
  */
 export async function cropToFile(
   image: HTMLImageElement,
   view: CropView,
-  type: string,
+  transparent: boolean,
 ): Promise<File> {
   const size = { w: image.naturalWidth, h: image.naturalHeight };
   const { x, y, side } = cropSquare(size, view);
@@ -75,13 +75,19 @@ export async function cropToFile(
   canvas.width = canvas.height = OUTPUT_EDGE;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas');
+  if (!transparent) {
+    // Tệp PNG mang đuôi `.heic` vẫn có thể trong suốt; JPEG sẽ thành đen nếu không tô trước.
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, OUTPUT_EDGE, OUTPUT_EDGE);
+  }
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(image, x, y, side, side, 0, 0, OUTPUT_EDGE, OUTPUT_EDGE);
-  const jpeg = type === 'image/jpeg';
-  const mime = jpeg ? 'image/jpeg' : 'image/png';
+  const mime = transparent ? 'image/png' : 'image/jpeg';
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, mime, 0.92),
   );
   if (!blob) throw new Error('canvas');
-  return new File([blob], jpeg ? 'avatar.jpg' : 'avatar.png', { type: mime });
+  return new File([blob], transparent ? 'avatar.png' : 'avatar.jpg', {
+    type: mime,
+  });
 }
