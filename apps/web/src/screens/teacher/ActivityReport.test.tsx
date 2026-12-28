@@ -26,9 +26,9 @@ jest.mock('@classail/web-core/router', () => ({
   useParams: () => ({ id: routeId }),
 }));
 
-// Khung trang giảng viên đọc phiên đăng nhập và thanh bên; test chỉ cần nội dung báo cáo và nút ở `actions`.
+// Khung trang đọc phiên đăng nhập; test chỉ cần nội dung báo cáo và nút ở `actions`.
 jest.mock('../../shells', () => ({
-  TeacherShell: ({
+  PageShell: ({
     children,
     actions,
   }: {

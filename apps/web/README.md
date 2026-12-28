@@ -19,18 +19,18 @@ src/
   app/            Next.js App Router: chỉ chứa layout và page.tsx (mỗi page.tsx import một màn hình)
     (public)/     trang công khai: / · /join · /room/[sid] · /login · /register · /emails/[id] · /activate/[token] …
     (app)/        trang cần đăng nhập (layout.tsx bọc RequireAuth): /account · /notifications · /invitations/[memberId]
-      quizzes/    quiz của tôi, soạn, xuất bản, mở live (/quizzes/[quizId]…), RequireAuthor: mọi tài khoản thường, không đổi giao diện
-      activities/ Hoạt động và báo cáo (/activities, /activities/[id]/report), RequireAuthor; host/ cũng vậy
-      groups/     Nhóm: nhóm mình quản lý và tham gia, tạo nhóm (/groups, /groups/new), RequireAuthor
-      teacher/    môn học, bài giao, phòng thi (/teacher/subjects, /teacher/assignments…), layout.tsx bọc RequireMode teacher
-      learn/      bài được giao, làm bài, kết quả, lịch sử, điểm (/learn, /learn/assignments/[aid]…), RequireMode learner
-      org/        Quản trị tổ chức (/org/members, /org/invite: RequireMode admin; /org/new: đăng ký tổ chức, ẩn sau cờ NEXT_PUBLIC_ORGANIZATIONS)
+      quizzes/    quiz của tôi, soạn, xuất bản, mở live (/quizzes/[quizId]…), RequireRegularAccount: mọi tài khoản thường
+      activities/ Hoạt động: Tôi tổ chức, Tôi tham gia (?tab=joined), báo cáo (/activities/[id]/report), RequireRegularAccount; host/ cũng vậy
+      groups/     Nhóm: nhóm mình quản lý và tham gia, tạo nhóm (/groups, /groups/new), RequireRegularAccount
+      teacher/    môn học, bài giao, phòng thi (/teacher/subjects, /teacher/assignments…), RequireRegularAccount
+      learn/      bài được giao, làm bài, kết quả, điểm (/learn, /learn/assignments/[aid]…), RequireRegularAccount
+      org/        Quản trị tổ chức (/org/members, /org/invite: RequireOrgAdmin; /org/new: đăng ký tổ chức, ẩn sau cờ NEXT_PUBLIC_ORGANIZATIONS)
     layout.tsx    font Be Vietnam Pro và Bricolage Grotesque (Fontsource, đóng gói cục bộ), metadata, Providers; icon.svg, apple-icon.png, opengraph-image.png
     not-found.tsx 404 (C-06)
     robots.ts, sitemap.ts   chỉ production cho máy tìm kiếm vào trang công khai (lib/siteMetadata.ts)
   screens/        màn hình theo nhóm: common · groups · teacher · live (host + khách + live lớp) · learner · admin
-  shells/         khung trang: PageShell (đầu trang năm tab), TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
-  components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
+  shells/         khung trang: PageShell (đầu trang năm tab, mọi trang của tài khoản thường), LearnerShell (làm bài, lời mời), OrgShell (quản trị tổ chức, có thanh bên), GuestShell, HostShell, PublicShell
+  components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireRegularAccount, RequireOrgAdmin)
   lib/            gradebook, features (cờ tính năng), i18n/messages của riêng web, sound/ (bộ phát âm thanh quiz live); gọi API, phiên, Supabase, i18n, điều hướng nằm ở @classail/web-core
   mock/           bản đặc tả hành vi cũ (store, scoring) để đối chiếu và vài hàm tiện ích (useIsMobile, fmtClock); màn hình không đọc dữ liệu từ đây nữa
   routes.ts       mọi đường dẫn (P.xxx), dùng thay cho chuỗi cứng
@@ -48,15 +48,13 @@ Chép `.env.example` thành `.env.local`. Có hai cách đăng nhập:
 
 Dữ liệu mẫu dùng HCMUS (Trường Đại học Khoa học Tự nhiên, ĐHQG TP.HCM, tên miền `hcmus.edu.vn`) và Trung tâm Tin học của trường (`csc.hcmus.edu.vn`, cho luồng lời mời từ tổ chức khác). Môn học mẫu: CSC10004, CSC10002. Không dùng dữ liệu của trường khác.
 
-| Email                    | Tên           | Giao diện                                                 |
-| ------------------------ | ------------- | --------------------------------------------------------- |
-| `ha.nt@hcmus.edu.vn`     | Nguyễn Thu Hà | Giáo viên (Giảng viên trong tổ chức: quiz, lớp, giao bài) |
-| `vinh.lq@hcmus.edu.vn`   | Lê Quang Vinh | Chỉ Quản trị tổ chức: thành viên, mời                     |
-| `minh.tran@hcmus.edu.vn` | Trần Minh     | Người học trong tổ chức, có thêm Soạn quiz cá nhân        |
+| Email                    | Tên           | Dùng để thử                                 |
+| ------------------------ | ------------- | ------------------------------------------- |
+| `ha.nt@hcmus.edu.vn`     | Nguyễn Thu Hà | Chủ nhóm: quiz, nhóm, giao bài, mở live     |
+| `vinh.lq@hcmus.edu.vn`   | Lê Quang Vinh | Tài khoản quản trị tổ chức: thành viên, mời |
+| `minh.tran@hcmus.edu.vn` | Trần Minh     | Thành viên nhóm: làm bài, xem điểm          |
 
-Quản trị là tài khoản riêng, không soạn quiz, không dạy lớp, không làm bài: vào trang `/teacher/*`, `/learn/*`, `/host/*` sẽ sang trang Không có quyền. Giao diện được dùng do API tính (`modes` trong `GET /me`, RB-43, RB-46); web chặn bằng `RequireMode` (`components/Guards.tsx`).
-
-Tài khoản tự đăng ký (chưa thuộc tổ chức) chỉ có giao diện **Soạn quiz** (nhãn "Cá nhân"): soạn, xuất bản, mở live bằng PIN; không có Lớp, Giao bài, giao diện Người học (BRD RB-46). Kiểm tra bằng `canTeachClasses`, `RequireOrgTeacher`; thiếu vai trò thì sang `/forbidden?type=org`.
+Tài khoản thường có **một giao diện**, không chọn vai trò (RB-46, RB-149): ai cũng soạn quiz, tạo nhóm, giao bài, vào nhóm và làm bài; trang một nhóm hiện khác nhau theo vai trò trong nhóm đó. Tài khoản quản trị tổ chức tách riêng (RB-43): vào `/quizzes`, `/groups`, `/activities`, `/teacher/*`, `/learn/*`, `/host/*` sẽ sang trang Không có quyền. Web chặn bằng `RequireRegularAccount`, `RequireOrgAdmin` (`components/Guards.tsx`), dựa trên `modes` trong `GET /me`; trường này còn ở hợp đồng API vì app di động và luồng LTI dùng.
 
 Quiz công khai (BRD RB-45): bật ở trang xuất bản; hiện ở trang vào `/` và `/explore`; ô tìm ở trang vào mở `/explore?q=<từ khoá>` (BR-GST-06); thẻ quiz có hai nút: **Tự chơi** tới `/practice/[slug]`, địa chỉ theo tên quiz, link dạng id vẫn mở được (RB-152; không lưu kết quả, chỉ tăng lượt chơi), **Chơi** mở phòng live mở từ quiz đó rồi vào sảnh chờ `/host/[sid]` (BR-42, RB-129; chưa đăng nhập thì popup nhắc Đăng nhập, Đăng ký hoặc tự chơi với tư cách khách, đăng nhập xong về `/play/[quizId]` để mở phòng). Sảnh chờ của mọi phiên live (`HostLobby`) có khung tham gia, Ẩn mã, "Tham gia trên thiết bị này" và cột cài đặt lối chơi, hiển thị, âm thanh (RB-130 đến RB-132); người soạn quiz khác bấm "Nhân bản về thư viện". Thư viện chỉ hiện quiz của chính mình; mở trang soạn, xuất bản, tổ chức của quiz người khác thì API trả lỗi không có quyền và màn chuyển sang trang Không có quyền.
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import type { MeResponse, Mode } from '@classail/contracts';
 import { ApiError } from '@classail/web-core/api';
-import { RequireMode } from '../../components/Guards';
+import { RequireOrgAdmin } from '../../components/Guards';
 import { Forbidden } from '../teacher/Gate';
 import { ForbiddenPage } from './StatusPages';
 
@@ -27,8 +27,6 @@ jest.mock('@classail/web-core/session', () => {
   return {
     ...actual,
     useMe: () => me,
-    useSession: (pick: (s: unknown) => unknown) =>
-      pick({ mode: 'teacher', setMode: jest.fn() }),
   };
 });
 
@@ -92,9 +90,9 @@ describe('Trang Không có quyền chọn thông báo theo ngữ cảnh', () => 
   it('Người học trong tổ chức mở /org/members: báo cần vai trò Quản trị viên', () => {
     me = learner();
     const text = followRedirect(
-      <RequireMode mode="admin">
+      <RequireOrgAdmin>
         <p>Thành viên</p>
-      </RequireMode>,
+      </RequireOrgAdmin>,
     );
     expect(
       screen.getByRole('heading', {

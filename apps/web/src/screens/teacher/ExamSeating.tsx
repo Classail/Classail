@@ -26,7 +26,7 @@ import {
   type SeatingSpacing,
 } from '@classail/contracts';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -94,9 +94,9 @@ export default function ExamSeating() {
       retry={q.retry}
       apiError={q.error}
       loading={
-        <TeacherShell active="examRooms" title={t('seating.loadingTitle')}>
+        <PageShell parent="examRooms" title={t('seating.loadingTitle')}>
           <SkelCards n={3} />
-        </TeacherShell>
+        </PageShell>
       }
       error={{ title: t('seating.loadFailed') }}
     >
@@ -138,12 +138,13 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
   }).toString()}`;
 
   return (
-    <TeacherShell
-      active="examRooms"
-      title={s.title}
+    <PageShell
+      parent="examRooms"
+      title={t('seating.loadingTitle')}
+      name={s.title}
       sub={`${t('seating.sub', { className: s.className, room: s.roomName, count: s.participants.length, seated: s.seatedCount })}${s.paperExamTitle ? ` · ${t('seating.paperSuffix', { title: s.paperExamTitle, count: s.versionCodes.length })}` : ''}`}
       actions={
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <>
           <Button variant="secondary" icon={Timer} to={clockUrl}>
             {t('seating.clock')}
           </Button>
@@ -193,7 +194,7 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
               }
             }}
           />
-        </div>
+        </>
       }
     >
       <div
@@ -262,7 +263,7 @@ function Seating({ initial }: { initial: ExamSeatingDetail }) {
           {tab === 'reconcile' && <ReconcileTab seatingId={s.id} />}
         </Tabs>
       </div>
-    </TeacherShell>
+    </PageShell>
   );
 }
 

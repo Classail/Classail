@@ -9,7 +9,7 @@ import {
   type CompletionStatus,
   type UpdateAssignmentRequest,
 } from '@classail/contracts';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -219,9 +219,10 @@ export default function AssignmentTracker() {
   };
 
   return (
-    <TeacherShell
-      active="activities"
-      title={asg?.title ?? t('fallbackTitle')}
+    <PageShell
+      parent="activities"
+      title={t('fallbackTitle')}
+      name={asg?.title}
       sub={sub}
       actions={
         q.state === 'ready' || q.state === 'empty' ? (
@@ -544,6 +545,6 @@ export default function AssignmentTracker() {
           </p>
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }

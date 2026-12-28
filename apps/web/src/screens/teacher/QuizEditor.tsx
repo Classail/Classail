@@ -25,7 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Link } from '@classail/web-core/router';
-import { LogoMark, TeacherShell } from '../../shells';
+import { LogoMark, PageShell } from '../../shells';
 import {
   AddSlidePicker,
   QuestionTypeIcon,
@@ -124,11 +124,7 @@ export default function QuizEditorPage() {
 
   if (q.state === 'loading')
     return (
-      <TeacherShell
-        active="quiz"
-        title={t('loadingTitle')}
-        sub={t('loadingSub')}
-      >
+      <PageShell parent="quiz" title={t('loadingTitle')} sub={t('loadingSub')}>
         <div
           style={{
             display: 'flex',
@@ -183,13 +179,13 @@ export default function QuizEditorPage() {
             ))}
           </Card>
         </div>
-      </TeacherShell>
+      </PageShell>
     );
 
   if (q.state === 'error' || !quiz)
     return (
-      <TeacherShell
-        active="quiz"
+      <PageShell
+        parent="quiz"
         title={t('pageTitle')}
         actions={
           <Button variant="secondary" to={P.quizzes}>
@@ -206,7 +202,7 @@ export default function QuizEditorPage() {
           }
           onRetry={q.retry}
         />
-      </TeacherShell>
+      </PageShell>
     );
 
   return <EditorBody key={quiz.id} quiz={quiz} onReload={q.retry} />;

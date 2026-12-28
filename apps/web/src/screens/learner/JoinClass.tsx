@@ -8,7 +8,7 @@ import type {
 } from '@classail/contracts';
 import { useNavigate, useSearchParams } from '@classail/web-core/router';
 import { Button, Notice, TextField, toast } from '@classail/ui';
-import { LearnerShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { api, errorMessage, isApiError } from '@classail/web-core/api';
 import { useMe, useSession } from '@classail/web-core/session';
 import { P } from '../../routes';
@@ -109,10 +109,10 @@ export function JoinClass() {
         : undefined;
 
   return (
-    <LearnerShell
+    <PageShell
       title={t('join.title')}
-      menu={false}
-      noBell
+      parent="groups"
+      width={560}
       footer={
         <Button
           full
@@ -127,7 +127,6 @@ export function JoinClass() {
         onSubmit={(e) => void submit(e)}
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
-        <h1 className="h3">{t('join.heading')}</h1>
         <TextField
           label={t('join.codeLabel')}
           value={code}
@@ -167,6 +166,6 @@ export function JoinClass() {
           </Notice>
         )}
       </form>
-    </LearnerShell>
+    </PageShell>
   );
 }

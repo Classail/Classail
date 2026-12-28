@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
-import type { Mode } from '@classail/contracts';
 import { Navigate, useLocation } from '@classail/web-core/router';
-import { isAdminAccount, useMe, useSession } from '@classail/web-core/session';
+import {
+  isAdminAccount,
+  managesOrg,
+  useMe,
+  useSession,
+} from '@classail/web-core/session';
 import { P } from '@/routes';
 import { ErrorState, SkelCards } from '@classail/ui';
 import { useT } from '@classail/web-core/i18n';
@@ -81,52 +84,26 @@ export function RequireTermsAccepted({
   return <>{children}</>;
 }
 
-/**
- * Nhóm màn thuộc một giao diện (Giáo viên, Người học, Quản trị). Tài khoản không có giao diện đó
- * sang C-06; có thì chuyển sang giao diện đó. Tài khoản chưa thuộc tổ chức nào vào Quản trị thì sang A-01.
- * Dùng bên trong RequireAuth.
- */
-export function RequireMode({
-  mode,
-  children,
-}: {
-  mode: Mode;
-  children: React.ReactNode;
-}) {
+/** Trang quản trị tổ chức (Thành viên, Mời). Tài khoản chưa thuộc tổ chức nào sang A-01. Dùng bên trong RequireAuth. */
+export function RequireOrgAdmin({ children }: { children: React.ReactNode }) {
   const me = useMe();
-  const current = useSession((s) => s.mode);
-  const setMode = useSession((s) => s.setMode);
-  const allowed = !!me && me.modes.includes(mode);
-  useEffect(() => {
-    if (allowed && current !== mode) setMode(mode);
-  }, [allowed, current, mode, setMode]);
-  if (mode === 'admin' && me && me.memberships.length === 0)
+  if (me && me.memberships.length === 0)
     return <Navigate to={P.orgCreate} replace />;
-  if (!allowed)
-    return (
-      <Navigate
-        to={isAdminAccount(me) ? P.forbiddenRole : P.forbiddenNeed(mode)}
-        replace
-      />
-    );
+  if (!managesOrg(me))
+    return <Navigate to={P.forbiddenNeed('admin')} replace />;
   return <>{children}</>;
 }
 
 /**
- * Soạn quiz, Hoạt động, báo cáo và host live: mọi tài khoản thường đều có (chế độ soạn quiz, `modesFor` ở API),
- * kể cả người đang ở giao diện Người học. Khác RequireMode, không đổi giao diện đang dùng: người học mở
- * Hoạt động của quiz mình soạn vẫn ở giao diện Người học, lần đăng nhập sau không bị mở sang giao diện khác.
- * Tài khoản quản trị tổ chức (RB-43) sang C-06. Dùng bên trong RequireAuth.
+ * Mọi trang dạy và học (Nhóm, Quiz, Hoạt động, bài được giao, host live): mọi tài khoản thường đều mở được, vai trò
+ * tính theo từng nhóm (RB-149) và do API kiểm. Tài khoản quản trị tổ chức (RB-43) sang C-06. Dùng bên trong RequireAuth.
  */
-export function RequireAuthor({ children }: { children: React.ReactNode }) {
-  const me = useMe();
-  if (!me || !me.modes.includes('teacher'))
-    return (
-      <Navigate
-        to={isAdminAccount(me) ? P.forbiddenRole : P.forbiddenNeed('teacher')}
-        replace
-      />
-    );
+export function RequireRegularAccount({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  if (isAdminAccount(useMe())) return <Navigate to={P.forbiddenRole} replace />;
   return <>{children}</>;
 }
 

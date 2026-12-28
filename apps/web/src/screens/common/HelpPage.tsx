@@ -13,7 +13,6 @@ import {
 } from '@classail/ui';
 import { Ic } from '@classail/ui';
 import { useSearchParams } from '@classail/web-core/router';
-import { useSession } from '@classail/web-core/session';
 import { useT, type MessageKey } from '@classail/web-core/i18n';
 import { SUPPORT_EMAIL } from '../../lib/support';
 import { gHelp } from '@/lib/i18n/messages/g-help';
@@ -242,12 +241,9 @@ function SectionAccordion({
 /** Trang Trợ giúp (F24): hướng dẫn ngắn cho giảng viên, sinh viên và cách liên hệ hỗ trợ. Ai cũng xem được. */
 export default function HelpPage() {
   const t = useT(gHelp);
-  const mode = useSession((s) => s.mode);
   const [params] = useSearchParams();
   const asked = params.get('for');
-  const [group, setGroup] = useState<Group>(
-    isGroup(asked) ? asked : mode === 'learner' ? 'learner' : 'teacher',
-  );
+  const [group, setGroup] = useState<Group>(isGroup(asked) ? asked : 'teacher');
   const sections =
     group === 'teacher' ? TEACHER : group === 'learner' ? LEARNER : ACCOUNT;
   const phone = useIsMobile(768);

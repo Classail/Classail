@@ -11,7 +11,7 @@ import {
   type CompletionStatus,
   type QuestionStat,
 } from '@classail/contracts';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -49,9 +49,6 @@ import {
   violationReportCsv,
 } from './violations';
 import { usePageName } from '@/lib/pageTitle';
-
-/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
-const NAV = 'activities' as const;
 
 const fmtPct = (v: number) =>
   `${(Math.round(v * 100) / 100).toLocaleString(localeTag())}%`;
@@ -239,9 +236,10 @@ export default function ActivityReport() {
   };
 
   return (
-    <TeacherShell
-      active={NAV}
-      title={report ? t('titleWith', { title }) : t('title')}
+    <PageShell
+      parent="activities"
+      title={t('title')}
+      name={report ? t('titleWith', { title }) : undefined}
       sub={sub}
       actions={
         q.state === 'ready' ? (
@@ -544,6 +542,6 @@ export default function ActivityReport() {
           )}
         </Tabs>
       </Gate>
-    </TeacherShell>
+    </PageShell>
   );
 }

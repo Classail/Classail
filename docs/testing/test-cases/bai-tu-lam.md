@@ -772,7 +772,7 @@ Mô-đun gồm giao bài cho lớp hoặc bằng link, vòng đời MỞ → Đ�
 - Bước:
   1. Minh gọi `GET /me/assignments` và mở `/learn`.
   2. Lọc theo lớp "CSC10001 · Nhóm 1" và trạng thái "Đã đóng".
-  3. Minh gọi `GET /me/history` và mở `/learn/history`.
+  3. Minh gọi `GET /me/history` và mở `/activities?tab=joined`.
 - Kết quả mong đợi:
   - Bước 1: thứ tự đang làm, chưa làm, chờ công bố, đã đóng; chỉ bài đã đóng có `correctCount` (3); thẻ hiện "Tiếp tục làm bài", "Bắt đầu làm bài", "Chờ công bố", "Đã chốt · 3/5 đúng".
   - Bước 2: chỉ còn bài của lớp đó; không khớp thì hiện "Không có bài phù hợp với bộ lọc."

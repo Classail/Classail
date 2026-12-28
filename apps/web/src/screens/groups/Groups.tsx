@@ -13,10 +13,12 @@ import { Link } from '@classail/web-core/router';
 import { useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { PageShell } from '../../shells';
 import { GroupFlag } from '../../components/GroupFlag';
 import { ProChip } from '../../components/ProChip';
 import { useIsMobile } from '../../lib/useIsMobile';
+import { FEATURES } from '../../lib/features';
 import { usePlan } from '../../lib/plan';
 import { useSettingsDialog } from '../../lib/settingsDialog';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
@@ -30,6 +32,7 @@ import { loadGroups, type GroupItem } from './data';
 export default function Groups() {
   const me = useMe();
   const t = useT(eGroups);
+  const ts = useT(aShell);
   const { allows } = usePlan();
   const q = useApiQuery(['groups', me?.id], loadGroups, { enabled: !!me });
   const managed = q.data?.managed ?? [];
@@ -42,6 +45,16 @@ export default function Groups() {
       onClasses
       actions={
         <>
+          {FEATURES.tournaments && (
+            <Button to={P.tournaments()} variant="ghost">
+              {ts('pageParent.tournaments')}
+            </Button>
+          )}
+          {FEATURES.examRooms && (
+            <Button to={P.examRooms} variant="ghost">
+              {ts('pageParent.examRooms')}
+            </Button>
+          )}
           <Button to={P.subjects} variant="ghost">
             {t('subjects')}
             {!allows('SUBJECTS') && <ProChip />}

@@ -19,7 +19,7 @@ import {
   useSearchParams,
 } from '@classail/web-core/router';
 import { canTeachClasses, useMe } from '@classail/web-core/session';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { ModerationNotice } from './ModerationNotice';
 import { AssignmentSettingsFields } from './AssignmentSettingsFields';
 import {
@@ -249,7 +249,7 @@ export default function QuizHost() {
   );
 
   return (
-    <TeacherShell active="quiz" title={t('title')} sub={quiz?.title}>
+    <PageShell parent="quiz" title={t('title')} sub={quiz?.title}>
       <div
         style={{
           maxWidth: 820,
@@ -562,6 +562,6 @@ export default function QuizHost() {
             </Card>
           )}
       </div>
-    </TeacherShell>
+    </PageShell>
   );
 }

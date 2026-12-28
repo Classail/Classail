@@ -73,7 +73,6 @@ export default function LtiLaunchPage() {
           setDevAccountId(r.accountId);
         } else throw new Error(t('launch.sessionFailed'));
         const session = useSession.getState();
-        session.setMode(r.mode);
         const me = await session.load();
         if (!me) throw new Error(t('launch.loadFailed'));
         nav(r.path, { replace: true });

@@ -33,6 +33,18 @@ export function dayTime(ts: number, now = Date.now()) {
     : dmy(ts);
 }
 
+/** "Hôm nay 09:30", "Hôm qua 20:41", "20/12 08:00"; năm khác thì chỉ ngày đầy đủ (bảng Hoạt động). */
+export function dayClock(ts: number, now = Date.now()) {
+  if (sameDay(ts, now)) return dayTime(ts, now);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (sameDay(ts, yesterday.getTime()))
+    return tr(dTeacherShared, 'time.yesterdayAt', { time: hhmm(ts) });
+  return new Date(ts).getFullYear() === new Date(now).getFullYear()
+    ? `${dm(ts)} ${hhmm(ts)}`
+    : dmy(ts);
+}
+
 /** "hôm nay" / "28/10" cho danh sách hoạt động của lớp. */
 export function dayShort(ts: number, now = Date.now()) {
   return sameDay(ts, now) ? tr(dTeacherShared, 'time.today') : dm(ts);

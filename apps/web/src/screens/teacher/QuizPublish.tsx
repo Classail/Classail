@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from '@classail/web-core/router';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import type { QuizDetail, QuizValidation } from '@classail/contracts';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -64,13 +64,13 @@ export default function QuizPublish() {
 
   if (q.state === 'loading' || !q.data)
     return (
-      <TeacherShell active="quiz" title={t('title')} sub={sub}>
+      <PageShell parent="quiz" title={t('title')} sub={sub}>
         {q.state === 'error' ? (
           <ErrorState onRetry={q.retry} />
         ) : (
           <SkelCards n={2} />
         )}
-      </TeacherShell>
+      </PageShell>
     );
 
   return (
@@ -153,8 +153,8 @@ function PublishBody({
   };
 
   return (
-    <TeacherShell
-      active="quiz"
+    <PageShell
+      parent="quiz"
       title={isRevision ? t('titleRevision') : t('title')}
       sub={sub}
     >
@@ -304,7 +304,7 @@ function PublishBody({
           </span>
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }
 

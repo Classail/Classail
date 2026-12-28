@@ -30,6 +30,7 @@ export const dTeacherShared = defineMessages(
     noContent: 'Chưa có nội dung',
     time: {
       todayAt: 'Hôm nay {time}',
+      yesterdayAt: 'Hôm qua {time}',
       today: 'hôm nay',
       justNow: 'vừa xong',
       minuteAgo: '{n} phút trước',
@@ -77,6 +78,7 @@ export const dTeacherShared = defineMessages(
     noContent: 'No content yet',
     time: {
       todayAt: 'Today {time}',
+      yesterdayAt: 'Yesterday {time}',
       today: 'today',
       justNow: 'just now',
       minuteAgo: '{n} minute ago',

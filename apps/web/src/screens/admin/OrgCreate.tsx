@@ -311,7 +311,6 @@ function OrgForm({
   const t = useT(cAdmin);
   const tc = useT(common);
   const load = useSession((s) => s.load);
-  const setMode = useSession((s) => s.setMode);
   const [name, setName] = useState('');
   const [domain, setDomain] = useState('');
   const [saving, setSaving] = useState(false);
@@ -333,7 +332,6 @@ function OrgForm({
       await api<OrganizationView>('/organizations', { method: 'POST', body });
       // API đặt tổ chức mới làm tổ chức đang làm việc; tải lại /me để có vai trò Quản trị.
       await load();
-      setMode('admin');
       toast(t('orgCreate.created'));
       nav(P.orgMembers);
     } catch (err) {

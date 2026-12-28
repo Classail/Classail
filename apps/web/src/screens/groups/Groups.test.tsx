@@ -29,7 +29,6 @@ jest.mock('@classail/web-core/api', () => ({
   api: (...a: unknown[]) => apiMock(...a),
 }));
 jest.mock('../../shells', () => ({
-  refreshTeacherClasses: jest.fn(),
   PageShell: ({
     actions,
     children,

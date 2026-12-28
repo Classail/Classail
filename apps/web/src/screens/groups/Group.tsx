@@ -21,7 +21,7 @@ import { useParams, useSearchParams } from '@classail/web-core/router';
 import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { common, useT } from '@classail/web-core/i18n';
-import { PageShell, refreshTeacherClasses } from '../../shells';
+import { PageShell } from '../../shells';
 import { GroupFlag } from '../../components/GroupFlag';
 import { ProChip } from '../../components/ProChip';
 import { refreshPlan, usePlan, usePlanDialog } from '../../lib/plan';
@@ -201,7 +201,6 @@ function OwnerGroup({
           method: 'POST',
         }),
       );
-      refreshTeacherClasses();
       void refreshPlan();
       toast(tk('detail.unarchive.done'));
     }, tk('detail.unarchive.failed'));

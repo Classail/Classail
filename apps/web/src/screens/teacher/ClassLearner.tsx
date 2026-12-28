@@ -7,7 +7,7 @@ import type {
 } from '@classail/contracts';
 import { Link, useParams } from '@classail/web-core/router';
 import { ArrowLeft, ClipboardList } from 'lucide-react';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -34,9 +34,6 @@ import {
 } from './classApi';
 import { useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
-
-/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
-const NAV = 'classes' as const;
 
 const ATTEMPT: Record<CompletionStatus, BadgeKind> = {
   NOT_STARTED: 'attempt-not-started',
@@ -122,7 +119,7 @@ export default function ClassLearner() {
 
   if (q.state === 'loading')
     return (
-      <TeacherShell active={NAV} title={t('learner.title')}>
+      <PageShell parent="groups" title={t('learner.title')}>
         <SkelTable
           heads={[
             t('learner.assigned'),
@@ -131,12 +128,12 @@ export default function ClassLearner() {
           ]}
           rows={4}
         />
-      </TeacherShell>
+      </PageShell>
     );
   if (q.state === 'error' || !q.data)
     return (
-      <TeacherShell
-        active={NAV}
+      <PageShell
+        parent="groups"
         title={t('learner.title')}
         actions={
           <Button variant="secondary" icon={ArrowLeft} to={P.group(classId)}>
@@ -145,7 +142,7 @@ export default function ClassLearner() {
         }
       >
         <ErrorState title={t('learner.loadFailed')} onRetry={q.retry} />
-      </TeacherShell>
+      </PageShell>
     );
 
   const { cls, member, asgRows } = q.data;
@@ -165,7 +162,7 @@ export default function ClassLearner() {
 
   if (q.state === 'empty')
     return (
-      <TeacherShell active={NAV} {...head}>
+      <PageShell parent="groups" {...head}>
         <Card>
           <EmptyState
             illustration={<IllNoAssignments size={140} />}
@@ -175,7 +172,7 @@ export default function ClassLearner() {
             action={<Button to={P.group(cls.id)}>{t('learner.assign')}</Button>}
           />
         </Card>
-      </TeacherShell>
+      </PageShell>
     );
 
   const done = asgRows.filter((r) => locked(r.attempt)).length;
@@ -189,7 +186,7 @@ export default function ClassLearner() {
     : null;
 
   return (
-    <TeacherShell active={NAV} {...head}>
+    <PageShell parent="groups" {...head}>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         <Stat
           label={t('learner.assigned')}
@@ -270,6 +267,6 @@ export default function ClassLearner() {
           </table>
         )}
       </Card>
-    </TeacherShell>
+    </PageShell>
   );
 }

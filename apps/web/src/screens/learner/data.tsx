@@ -47,9 +47,23 @@ export const fetchMyAssignments = () =>
 /** GET /me/classes (S-11). */
 export const fetchMyClasses = () => api<MyClassView[]>('/me/classes');
 
-/** GET /me/history (S-09), mới nhất trước. */
-export const fetchMyHistory = () =>
-  api<Paginated<HistoryItem>>('/me/history', { query: { pageSize: 100 } });
+const HISTORY_PAGE = 100;
+
+/** GET /me/history, mới nhất trước: tải hết các trang, vì mục Tôi tham gia lọc theo hình thức ở trình duyệt. */
+export async function fetchAllMyHistory(): Promise<HistoryItem[]> {
+  const load = (page: number) =>
+    api<Paginated<HistoryItem>>('/me/history', {
+      query: { page, pageSize: HISTORY_PAGE },
+    });
+  const first = await load(1);
+  const rest = await Promise.all(
+    Array.from(
+      { length: Math.ceil(first.meta.total / HISTORY_PAGE) - 1 },
+      (_, i) => load(i + 2),
+    ),
+  );
+  return [first, ...rest].flatMap((p) => p.data);
+}
 
 /**
  * Bài được giao cho tôi theo id trên URL, kèm id lượt làm nếu đã bắt đầu. Đường dẫn của người học dùng id bài

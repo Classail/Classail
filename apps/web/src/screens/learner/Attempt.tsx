@@ -751,7 +751,7 @@ export function Attempt() {
 
   if (q.state === 'loading')
     return (
-      <LearnerShell title={t('attempt.title')} menu={false} noBell fixedHeight>
+      <LearnerShell title={t('attempt.title')} fixedHeight>
         <div
           aria-busy="true"
           style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
@@ -776,13 +776,7 @@ export function Attempt() {
     return <Navigate to={P.attempt(aid, tournamentId)} replace />;
   if (q.state === 'error')
     return (
-      <LearnerShell
-        title={t('attempt.title')}
-        menu={false}
-        noBell
-        fixedHeight
-        footer={back}
-      >
+      <LearnerShell title={t('attempt.title')} fixedHeight footer={back}>
         <ErrorState
           title={t('attempt.loadErrorTitle')}
           text={t('attempt.loadErrorText')}
@@ -974,8 +968,6 @@ export function Attempt() {
   return (
     <LearnerShell
       title={t('attempt.questionTitle', { n: cur + 1, total: n })}
-      menu={false}
-      noBell
       fixedHeight
       right={<SaveIndicator state={save} time={savedAt ? hm(savedAt) : ''} />}
       banner={

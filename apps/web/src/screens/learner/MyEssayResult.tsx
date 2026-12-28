@@ -2,11 +2,12 @@
 
 import { useParams } from '@classail/web-core/router';
 import { Card, ErrorState, SkelCards } from '@classail/ui';
-import { LearnerShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { useApiQuery } from '@classail/web-core/query';
 import { formatPoints, getMyEssayResult } from '../teacher/essayApi';
 import { useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
+import { P } from '../../routes';
 import { useIsMobile } from '../../lib/useIsMobile';
 
 /**
@@ -22,26 +23,33 @@ export function MyEssayResult() {
     getMyEssayResult(examId),
   );
 
+  const crumb = { label: t('grades.title'), to: P.myGrades };
+
   if (q.state === 'loading')
     return (
-      <LearnerShell title={t('essay.title')} active="history">
+      <PageShell title={t('essay.title')} crumb={crumb} width={760}>
         <SkelCards n={2} />
-      </LearnerShell>
+      </PageShell>
     );
   if (q.state === 'error' || !q.data)
     return (
-      <LearnerShell title={t('essay.title')} active="history">
+      <PageShell title={t('essay.title')} crumb={crumb} width={760}>
         <ErrorState
           title={t('essay.errorTitle')}
           text={q.error?.message}
           onRetry={q.retry}
         />
-      </LearnerShell>
+      </PageShell>
     );
 
   const r = q.data;
   return (
-    <LearnerShell title={r.title} active="history">
+    <PageShell
+      title={t('essay.title')}
+      name={r.title}
+      crumb={crumb}
+      width={760}
+    >
       <div style={{ display: 'grid', gap: 16 }}>
         <Card style={{ padding: 20, display: 'grid', gap: 4 }}>
           <span className="sm muted">{r.className}</span>
@@ -109,6 +117,6 @@ export function MyEssayResult() {
           </Card>
         ))}
       </div>
-    </LearnerShell>
+    </PageShell>
   );
 }

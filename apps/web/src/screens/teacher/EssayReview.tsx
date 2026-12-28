@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { CheckCheck, Megaphone, ScanLine } from 'lucide-react';
 import type { EssayPageView } from '@classail/contracts';
 import { useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -67,15 +67,15 @@ export default function EssayReview() {
 
   if (exam.state === 'loading')
     return (
-      <TeacherShell active="classes" title={t('review.shellTitle')}>
+      <PageShell parent="groups" title={t('review.shellTitle')}>
         <SkelTable heads={heads} />
-      </TeacherShell>
+      </PageShell>
     );
   if (exam.state === 'error' || !exam.data)
     return (
-      <TeacherShell active="classes" title={t('review.shellTitle')}>
+      <PageShell parent="groups" title={t('review.shellTitle')}>
         <ErrorState title={t('loadFailed')} onRetry={exam.retry} />
-      </TeacherShell>
+      </PageShell>
     );
 
   const e = exam.data;
@@ -124,9 +124,10 @@ export default function EssayReview() {
   };
 
   return (
-    <TeacherShell
-      active="classes"
-      title={e.title}
+    <PageShell
+      parent="groups"
+      title={t('review.shellTitle')}
+      name={e.title}
       sub={t('review.sub', {
         className: e.className,
         count: list.length,
@@ -134,7 +135,7 @@ export default function EssayReview() {
         points: formatPoints(totalPoints),
       })}
       actions={
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <>
           <Button variant="ghost" to={P.essayExam(e.id)}>
             {t('review.examAndRubric')}
           </Button>
@@ -158,7 +159,7 @@ export default function EssayReview() {
               </Button>
             </>
           )}
-        </div>
+        </>
       }
     >
       <div style={{ display: 'grid', gap: 16 }}>
@@ -353,7 +354,7 @@ export default function EssayReview() {
           }}
         />
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }
 

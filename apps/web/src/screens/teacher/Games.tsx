@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Grid3x3, Plus, Rows3 } from 'lucide-react';
 import type { GameKind } from '@classail/contracts';
 import { useNavigate } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -53,12 +53,12 @@ export default function Games() {
   };
 
   return (
-    <TeacherShell
-      active="games"
+    <PageShell
+      parent="quiz"
       title={t('list.title')}
       sub={t('list.sub')}
       actions={
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <>
           <Button
             icon={Plus}
             onClick={() => void create('KEYWORD')}
@@ -74,7 +74,7 @@ export default function Games() {
           >
             {t('kind.PICTURE')}
           </Button>
-        </div>
+        </>
       }
     >
       <Gate
@@ -145,6 +145,6 @@ export default function Games() {
           })}
         </div>
       </Gate>
-    </TeacherShell>
+    </PageShell>
   );
 }
