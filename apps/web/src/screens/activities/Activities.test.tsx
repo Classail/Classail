@@ -271,6 +271,23 @@ describe('Tôi tham gia (?tab=joined, Lịch sử cũ)', () => {
     expect(await screen.findByText('7/10 câu đúng')).toBeInTheDocument();
   });
 
+  it('thiếu dòng bài được giao: lượt chưa nộp vẫn là đang làm, không ghi Đã nộp', async () => {
+    history = [
+      played({
+        activityId: 'h5',
+        title: 'Bài dở',
+        correctCount: null,
+        score: null,
+        finishedAt: null,
+      }),
+    ];
+    render(<Activities />);
+    await screen.findByText('Bài dở');
+    expect(cells(/Bài dở/)[2]).toMatch(/Đang làm/);
+    expect(cells(/Bài dở/)[3]).toBe('');
+    expect(link('Làm tiếp: Bài dở')).toBe('/learn/assignments/h5');
+  });
+
   it('chưa có gì: dẫn về ô nhập mã PIN', async () => {
     render(<Activities />);
     await screen.findByText('Bạn chưa tham gia hoạt động nào');

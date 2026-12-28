@@ -133,7 +133,7 @@ export const aShell = defineMessages(
       signOut: 'Sign out',
     },
     pageParent: {
-      subjects: 'Subjects',
+      subjects: 'Courses',
       games: 'Games',
       examRooms: 'Exam rooms',
       tournaments: 'Tournaments',

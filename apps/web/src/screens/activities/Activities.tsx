@@ -98,7 +98,7 @@ function hostedRow(t: Text, a: ActivityView): Row {
 
 /**
  * Bài đã làm hoặc live đã vào. HistoryItem không có trạng thái lượt hay bài nên nhãn và đích lấy từ dòng tương ứng của
- * GET /me/assignments; không có (hiếm, ví dụ bài cũ) thì suy từ việc đã có điểm hay chưa. Điểm chỉ có sau khi bài đóng
+ * GET /me/assignments; không có (hiếm, ví dụ bài cũ) thì suy từ giờ nộp và việc đã có điểm hay chưa. Điểm chỉ có sau khi bài đóng
  * (RB-16).
  */
 function joinedRow(t: Text, h: HistoryItem, mine: MyAssignmentView[]): Row {
@@ -106,7 +106,8 @@ function joinedRow(t: Text, h: HistoryItem, mine: MyAssignmentView[]): Row {
   const row = live ? undefined : mine.find((r) => r.id === h.activityId);
   const pending = !live && h.correctCount === null;
   // Lượt đang làm cũng có trong lịch sử: chưa có gì để chờ công bố, làm tiếp được.
-  const doing = !!row && phaseOf(row) === 'doing';
+  const doing =
+    !live && (row ? phaseOf(row) === 'doing' : h.finishedAt === null);
   const parts = [
     h.correctCount !== null &&
       t('correct', { correct: h.correctCount, total: h.questionCount }),
@@ -122,16 +123,22 @@ function joinedRow(t: Text, h: HistoryItem, mine: MyAssignmentView[]): Row {
       ? 'live-ended'
       : row
         ? badgeOf(row)
-        : pending
-          ? 'attempt-submitted'
-          : 'assign-closed',
+        : doing
+          ? 'attempt-in-progress'
+          : pending
+            ? 'attempt-submitted'
+            : 'assign-closed',
     result: doing ? '' : pending ? t('pending') : parts.join(', '),
     pending,
     time: h.finishedAt ? dayClock(Date.parse(h.finishedAt)) : '',
     go: live
       ? undefined
       : {
-          to: row ? cardTarget(row) : P.attemptResult(h.activityId),
+          to: row
+            ? cardTarget(row)
+            : doing
+              ? P.attempt(h.activityId)
+              : P.attemptResult(h.activityId),
           label: t(doing ? 'resume' : pending ? 'open' : 'viewResult'),
           quiet: !pending,
         },

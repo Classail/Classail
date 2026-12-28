@@ -148,7 +148,8 @@ export default function ClassLearner() {
   const { cls, member, asgRows } = q.data;
 
   const head = {
-    title: member.name,
+    title: t('learner.title'),
+    name: member.name,
     sub: t('learner.sub', {
       className: cls.name,
       date: dmy(ts(member.joinedAt)),
