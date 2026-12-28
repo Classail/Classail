@@ -155,7 +155,7 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 
 ### 1.4b Vercel: trang quản trị Classail
 
-Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only): **Root Directory** `apps/admin`, Production build nhánh `release`, tắt **Branch Tracking** của Preview, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
+Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only khi thêm tên miền, xong thì khoá bằng Access và chuyển Proxied theo operations/cloudflare.md mục 7.1): **Root Directory** `apps/admin`, Production build nhánh `release`, tắt **Branch Tracking** của Preview, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
 
 ### 1.5 GitHub
 

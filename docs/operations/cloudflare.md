@@ -27,7 +27,7 @@ Chỉ dùng tên con một cấp (`api-staging`, không dùng `api.staging`): ch
 | `docs`          | CNAME `classail.github.io`                                     | DNS only                                | Site tài liệu (repo `Classail/Classail`)    | Đang chạy                          |
 | `design`        | CNAME `classail.github.io`                                     | DNS only                                | Bản xem design (`Classail/classail-design`) | Đang chạy                          |
 | `@` và `www`    | Bản ghi Vercel đưa ra cho project `classail-web-prod`          | DNS only                                | Web production                              | Chưa có (F79)                      |
-| `admin`         | CNAME, giá trị Vercel đưa ra cho project `classail-admin-prod` | DNS only                                | Trang quản trị production                   | Chưa có (F79)                      |
+| `admin`         | CNAME, giá trị Vercel đưa ra cho project `classail-admin-prod` | Proxied từ 28/12/2026 (Access, mục 7.1) | Trang quản trị production                   | Đã có (23/12/2026)                 |
 | `api`           | CNAME `<dịch vụ production>.onrender.com`                      | Proxied                                 | API production trên Render                  | Chưa có (F79)                      |
 | Email           | MX, SPF, DKIM, DMARC theo nhà cung cấp SMTP                    | DNS only                                | Email gửi từ Supabase Auth                  | Đã có, DMARC `p=none` (24/12/2026) |
 
@@ -108,7 +108,7 @@ API không phục vụ đường dẫn nào bắt đầu bằng `/.` hay `/wp-` 
 | R2                | Ảnh bìa quiz, bucket riêng tư mỗi môi trường                    | [ADR-0012](../adr/0012-luu-tru-tep-r2-va-supabase.md), [production.md](../production.md) mục 1.1b | Code đã có (F88); bucket staging chưa tạo               |
 | Turnstile         | CAPTCHA ở đăng nhập, đăng ký, quên mật khẩu                     | [runbook.md](runbook.md) mục 8.2                                                                  | Chưa bật (F81)                                          |
 | Email Routing     | Nhận thư gửi tới `@classail.live` và chuyển về hộp thư của nhóm | [email.md](email.md) mục 1b                                                                       | Đã bật (24/12/2026)                                     |
-| Zero Trust Access | Lớp đăng nhập thêm cho trang quản trị và Swagger staging        | Mục 7.1, ADR-0014 mục "Ngoại lệ"                                                                  | Staging bật 28/12/2026; production chưa bật             |
+| Zero Trust Access | Lớp đăng nhập thêm cho trang quản trị và Swagger staging        | Mục 7.1, ADR-0014 mục "Ngoại lệ"                                                                  | Đã bật 28/12/2026 (staging và production)               |
 | Web Analytics     | Đếm lượt mở web production, không cookie                        | Mục 7.2, [data-policy.md](data-policy.md) mục 4                                                   | Code đã có (F87); có số liệu từ bản phát hành đặt token |
 
 ### 7.1 Access cho trang quản trị và Swagger staging
@@ -123,9 +123,9 @@ Access là lớp đăng nhập thêm, trang quản trị vẫn giữ đăng nh�
 4. **DNS → Records:** đổi bản ghi của trang quản trị sang **Proxied**. Làm sau bước 2 để trang bị khoá ngay khi đi qua Cloudflare.
 5. Vercel → project trang quản trị → **Settings → Domains:** cho địa chỉ `vercel.app` chuyển hướng về tên miền chính. Bỏ bước này thì địa chỉ `vercel.app` đi vòng qua Access.
 
-Kiểm 28/12/2026 trên staging: trang quản trị, `/api/docs`, `/api/docs-json` trả `302` sang trang đăng nhập của Access; địa chỉ `vercel.app` cũ chuyển hướng; hai đường dẫn `/.well-known/…` tới được Vercel; API, LTI, Socket.IO và CORS không đổi.
+Kiểm 28/12/2026 trên staging: trang quản trị, `/api/docs`, `/api/docs-json` trả `302` sang trang đăng nhập của Access; địa chỉ `vercel.app` cũ chuyển hướng; hai đường dẫn `/.well-known/…` tới được Vercel; API, LTI, Socket.IO và CORS không đổi. Cùng ngày trên production: trang quản trị trả `302` sang Access, hai đường dẫn `/.well-known/…` tới được Vercel, địa chỉ `vercel.app` chuyển hướng.
 
-Vercel tự gia hạn chứng chỉ trước hạn. Chứng chỉ `admin-staging` hết hạn 16/03/2027: đầu tháng 3 kiểm đã đổi chưa. Chưa đổi thì tạm chuyển bản ghi về **DNS only** cho Vercel cấp lại (lúc đó Access không còn khoá trang), rồi bật lại **Proxied**.
+Vercel tự gia hạn chứng chỉ trước hạn. Chứng chỉ ghi nhận ngày 28/12/2026: `admin-staging` hết hạn 16/03/2027, `admin` hết hạn 23/03/2027. Đầu tháng 3 kiểm đã đổi chưa. Chưa đổi thì tạm chuyển bản ghi về **DNS only** cho Vercel cấp lại (lúc đó Access không còn khoá trang), rồi bật lại **Proxied**.
 
 ### 7.2 Web Analytics
 
