@@ -6,5 +6,6 @@ export { PublicShell } from './PublicShell';
 export { PageShell } from './PageShell';
 export { PublicHeader } from './PublicHeader';
 export { PublicFooter } from './PublicFooter';
-export { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
+export { NotificationBell } from './NotificationBell';
+export { Brand, JoinPinButton, LogoMark } from './parts';
 export { AccountMenu } from './AccountMenu';

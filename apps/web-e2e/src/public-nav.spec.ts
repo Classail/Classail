@@ -198,7 +198,7 @@ test('đầu trang trên máy tính: tên người dùng, trải sát hai lề, 
       page.getByRole('banner').getByRole('link', { name: 'Hoạt động' }),
     );
     const bell = await box(
-      page.getByRole('banner').getByRole('link', { name: /Thông báo/ }),
+      page.getByRole('banner').getByRole('button', { name: /Thông báo/ }),
     );
     expect(tab.x + tab.width).toBeLessThanOrEqual(bell.x);
     const end = await box(account);

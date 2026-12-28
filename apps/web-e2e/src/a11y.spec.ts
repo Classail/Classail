@@ -41,6 +41,7 @@ const PAGES: { path: string; who: Who | null }[] = [
   { path: '/quizzes?tab=library', who: 'ha' },
   { path: '/activities', who: 'ha' },
   { path: '/learn', who: 'trang' },
+  { path: '/notifications', who: 'ha' },
 ];
 
 async function seriousViolations(page: Page, info: TestInfo) {

@@ -1,11 +1,10 @@
 'use client';
 
-import { Bell, Key } from 'lucide-react';
+import { Key } from 'lucide-react';
 import { Link } from '@classail/web-core/router';
 import { BoatMark, BrandLockup, Wordmark } from '@classail/ui';
 import { Ic } from '@classail/ui';
 import { P } from '../routes';
-import { useSession } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 
@@ -71,36 +70,6 @@ export function JoinPinButton() {
       title={t('join.pinTitle')}
     >
       <Ic i={Key} size={18} />
-    </Link>
-  );
-}
-
-/**
- * Chuông thông báo (mở N-01), có số chưa đọc. `mobile`: nút phẳng tròn 44×44 ở đầu trang có ☰ (artboard MobileHeader),
- * số chưa đọc 18px chữ 12px.
- */
-export function Bell_({ mobile }: { mobile?: boolean } = {}) {
-  const unread = useSession((s) => s.unread);
-  const t = useT(aShell);
-  return (
-    <Link
-      to={P.notifications}
-      className={
-        mobile
-          ? 'btn btn-secondary btn-icon mbell'
-          : 'btn btn-ghost btn-icon btn-sm'
-      }
-      aria-label={
-        unread ? t('bell.unread', { count: unread }) : t('bell.label')
-      }
-      style={{ position: 'relative', overflow: 'visible' }}
-    >
-      <Ic i={Bell} size={18} />
-      {unread > 0 && (
-        <span aria-hidden="true" className="notify-count">
-          {unread > 99 ? '99+' : unread}
-        </span>
-      )}
     </Link>
   );
 }

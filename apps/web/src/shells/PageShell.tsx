@@ -21,6 +21,8 @@ export function PageShell({
   crumb,
   width,
   onClasses = false,
+  phoneEnd,
+  phoneFooter,
   children,
 }: {
   /** Tên trang: tiêu đề h1 và đầu trang trên điện thoại. */
@@ -34,6 +36,10 @@ export function PageShell({
   width?: number;
   /** Trang có tính năng theo gói: dải nhắc cả khi gói đã về Miễn phí (PlanBanner). */
   onClasses?: boolean;
+  /** Điện thoại: nội dung bên phải đầu trang, thay cho chuông. */
+  phoneEnd?: React.ReactNode;
+  /** Điện thoại: nút dính ở đáy màn, xếp dọc, nút chính trên cùng. */
+  phoneFooter?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const phone = useIsMobile(768);
@@ -42,7 +48,7 @@ export function PageShell({
       className="aq page-bg"
       style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}
     >
-      <PublicHeader title={title} />
+      <PublicHeader title={title} phoneEnd={phoneEnd} />
       <main
         className="page-main"
         style={width ? { maxWidth: width + 80 } : undefined}
@@ -64,6 +70,7 @@ export function PageShell({
         </div>
         {children}
       </main>
+      {phone && phoneFooter && <div className="page-foot">{phoneFooter}</div>}
       <PublicFooter />
     </div>
   );

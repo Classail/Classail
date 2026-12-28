@@ -22,7 +22,8 @@ import { LiveBackdrop, liveStageProps } from '../lib/liveTheme';
 import { useIsMobile } from '../lib/useIsMobile';
 import { AccountMenu } from './AccountMenu';
 import { useSettingsDialog } from '../lib/settingsDialog';
-import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
+import { NotificationBell } from './NotificationBell';
+import { Brand, JoinPinButton, LogoMark } from './parts';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 
@@ -59,7 +60,7 @@ type Props = {
   /** Có thanh bên (Người học) hay không (Khách live: không thanh bên, cột 640). */
   sidebar?: boolean;
   /**
-   * Mobile: nút ☰ ở đầu trang mở drawer điều hướng (Kết quả bài, Lịch sử, Điểm của tôi, Thông báo). Màn làm bài, vào lớp, lời mời tắt đi và giữ đầu trang cũ. Không có thanh tab dưới.
+   * Mobile: nút ☰ ở đầu trang mở drawer điều hướng (Kết quả bài, Lịch sử, Điểm của tôi). Màn làm bài, vào lớp, lời mời tắt đi và giữ đầu trang cũ. Không có thanh tab dưới.
    */
   menu?: boolean;
   /** Bỏ chuông thông báo (màn làm bài, live). */
@@ -96,7 +97,7 @@ export function LearnerShell({
   const mobile = useIsMobile();
   const t = useT(aShell);
   const themeCls = `role-${role === 'invite' ? 'admin' : role}${stage ? ' theme-stage' : ''}`;
-  const bell = !noBell && role === 'learner' ? <Bell_ /> : null;
+  const bell = !noBell && role === 'learner' ? <NotificationBell /> : null;
   // Vai trò bằng ô tròn màu + biểu tượng; trang lời mời giữ nhãn chữ "Tổ chức" (ngữ cảnh tổ chức, không phải vai trò).
   // Đầu trang điện thoại không có ô vai trò: người học chỉ có ☰, tiêu đề và chuông (chốt 12/12); khách Phòng Live chỉ có logo, tên quiz, nhãn trạng thái
   // (chốt 14/12). Desktop giữ ô vai trò.
@@ -139,7 +140,7 @@ export function LearnerShell({
             <span className="mhead-title">{title}</span>
             <span className="mhead-end">
               {right}
-              {!noBell && role === 'learner' && <Bell_ mobile />}
+              {!noBell && role === 'learner' && <NotificationBell mobile />}
             </span>
           </header>
         ) : (

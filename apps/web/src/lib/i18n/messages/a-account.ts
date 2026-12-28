@@ -71,16 +71,22 @@ export const aAccount = defineMessages(
     notifications: {
       title: 'Thông báo',
       today: 'Hôm nay {time}',
+      yesterday: 'Hôm qua {time}',
       viewInvite: 'Xem lời mời',
       viewResult: 'Xem kết quả',
+      viewGroups: 'Xem nhóm',
+      viewAll: 'Xem tất cả thông báo',
       markFailed: 'Chưa đánh dấu được thông báo.',
       markRead: 'Đánh dấu đã đọc',
+      markAllRead: 'Đọc tất cả',
+      unread: 'Chưa đọc',
       unreadCount: '{count} thông báo mới',
       noUnread: 'Không có thông báo mới',
       loading: 'Đang tải',
       loadFailedTitle: 'Không tải được thông báo',
       loadFailedText:
         'Máy chủ không phản hồi. Kiểm tra mạng rồi bấm Thử lại; lời mời và bài giao của bạn không bị mất.',
+      loadFailedShort: 'Kiểm tra kết nối mạng rồi bấm Thử lại.',
       emptyTitle: 'Chưa có thông báo',
       emptyText:
         'Lời mời tham gia, bài mới được giao và kết quả được công bố sẽ hiện ở đây.',
@@ -209,10 +215,15 @@ export const aAccount = defineMessages(
     notifications: {
       title: 'Notifications',
       today: 'Today {time}',
+      yesterday: 'Yesterday {time}',
       viewInvite: 'View invitation',
       viewResult: 'View results',
+      viewGroups: 'View groups',
+      viewAll: 'View all notifications',
       markFailed: "Couldn't mark the notification as read.",
       markRead: 'Mark as read',
+      markAllRead: 'Mark all as read',
+      unread: 'Unread',
       unreadCount:
         '{count, plural, one {# new notification} other {# new notifications}}',
       noUnread: 'No new notifications',
@@ -220,6 +231,7 @@ export const aAccount = defineMessages(
       loadFailedTitle: "Couldn't load notifications",
       loadFailedText:
         "The server isn't responding. Check your connection, then select Try again; your invitations and assignments are safe.",
+      loadFailedShort: 'Check your connection, then select Try again.',
       emptyTitle: 'No notifications yet',
       emptyText:
         'Invitations, new assignments and published results will show up here.',

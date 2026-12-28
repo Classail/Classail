@@ -1,14 +1,7 @@
 'use client';
 
 import { useNavigate } from '@classail/web-core/router';
-import {
-  Bell,
-  Building2,
-  CheckCheck,
-  FileText,
-  Trophy,
-  type LucideIcon,
-} from 'lucide-react';
+import { Bell, CheckCheck } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -18,137 +11,33 @@ import {
   Ic,
   IllNoNotifications,
   Skel,
-  toast,
 } from '@classail/ui';
-import type { NotificationView, Paginated } from '@classail/contracts';
+import { useSession } from '@classail/web-core/session';
+import { useT } from '@classail/web-core/i18n';
 import { useIsMobile } from '../../lib/useIsMobile';
-import { api, errorMessage } from '@classail/web-core/api';
-import { useApiQuery } from '@classail/web-core/query';
-import { useMe, useSession } from '@classail/web-core/session';
+import {
+  noticeAction,
+  noticeIcon,
+  noticeTime,
+  useNotifications,
+} from '../../lib/notifications';
 import { P } from '../../routes';
-import { localeTag, tr, useT } from '@classail/web-core/i18n';
 import { aAccount } from '../../lib/i18n/messages/a-account';
-import { LearnerShell, TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 
 /** Số thông báo tải một lần (tối đa của API); thông báo cũ hơn không hiện ở N-01. */
 const PAGE_SIZE = 100;
 
-const pad = (n: number) => String(n).padStart(2, '0');
-function when(iso: string) {
-  const d = new Date(iso);
-  const now = new Date();
-  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (d.toDateString() === now.toDateString())
-    return tr(aAccount, 'notifications.today', { time: hm });
-  return d.toLocaleDateString(localeTag(), {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
-
-// Tiêu đề thông báo do máy chủ tạo theo ngôn ngữ người nhận (tiếng Việt hoặc tiếng Anh): so khớp đầu câu để chọn
-// icon, nút; không phải chữ hiển thị.
-const RESULT_PREFIXES = ['Bài đã đóng', 'Kết quả', 'Assignment closed']; // i18n-ignore
-
-/** Thông báo bài đã đóng, kết quả được công bố: có nút "Xem kết quả". */
-export const isResultNotice = (n: Pick<NotificationView, 'title'>) =>
-  RESULT_PREFIXES.some((p) => n.title.startsWith(p));
-
-type Action = {
-  label: string;
-  to: string;
-  variant: 'primary' | 'secondary' | 'ghost';
-};
-/** Thông báo không kèm id bài giao nên "Xem kết quả" mở Lịch sử (S-09) thay cho trang kết quả của từng bài. */
-function actionFor(n: NotificationView): Action | null {
-  if (n.kind === 'INVITE' && n.memberId)
-    return {
-      label: tr(aAccount, 'notifications.viewInvite'),
-      to: P.invitation(n.memberId),
-      variant: 'secondary',
-    };
-  if (isResultNotice(n))
-    return {
-      label: tr(aAccount, 'notifications.viewResult'),
-      to: P.history,
-      variant: 'ghost',
-    };
-  return null;
-}
-function iconFor(n: NotificationView): LucideIcon {
-  if (n.kind === 'INVITE') return Building2;
-  if (isResultNotice(n)) return Trophy;
-  if (n.title.startsWith('Bài mới')) return FileText; // i18n-ignore
-  return Bell;
-}
-
-/** N-01 Thông báo: lời mời vào tổ chức (TH1), thông báo hệ thống; đánh dấu đã đọc. */
+/**
+ * N-01 Thông báo: lời mời vào tổ chức (TH1), thông báo hệ thống; đánh dấu đã đọc. Mọi tài khoản dùng đầu trang năm tab,
+ * không thanh bên (chốt 28/12/2026). Năm thông báo mới nhất xem ngay ở chuông (NotificationBell).
+ */
 export function NotificationsPage() {
   const nav = useNavigate();
-  const me = useMe();
-  const mode = useSession((s) => s.mode);
   const unread = useSession((s) => s.unread);
-  const setUnread = useSession((s) => s.setUnread);
-  const loadUnread = useSession((s) => s.loadUnread);
-  const q = useApiQuery(
-    ['notifications', me?.id],
-    async () => {
-      const page = await api<Paginated<NotificationView>>('/me/notifications', {
-        query: { pageSize: PAGE_SIZE },
-      });
-      // Đồng bộ chuông với số chưa đọc thật trên máy chủ (kể cả thông báo ngoài trang đã tải).
-      void loadUnread();
-      return page.data;
-    },
-    { enabled: !!me, isEmpty: (d) => d.length === 0 },
-  );
-  const mobile = useIsMobile();
+  const { query: q, markRead, markAllRead } = useNotifications(PAGE_SIZE);
+  const phone = useIsMobile(768);
   const t = useT(aAccount);
-
-  const markRead = async (id: string) => {
-    const wasUnread = q.data?.some((n) => n.id === id && !n.read);
-    try {
-      const updated = await api<NotificationView>(`/me/notifications/${id}`, {
-        method: 'PATCH',
-        body: { read: true },
-      });
-      q.setData((list) => (list ?? []).map((n) => (n.id === id ? updated : n)));
-      if (wasUnread) setUnread(Math.max(0, useSession.getState().unread - 1));
-    } catch (e) {
-      toast(
-        errorMessage(e, tr(aAccount, 'notifications.markFailed')),
-        'danger',
-      );
-    }
-  };
-  const markAllRead = async () => {
-    try {
-      await api('/me/notifications/mark-all-read', { method: 'POST' });
-      q.setData((list) => (list ?? []).map((n) => ({ ...n, read: true })));
-      setUnread(0);
-    } catch (e) {
-      toast(
-        errorMessage(e, tr(aAccount, 'notifications.markFailed')),
-        'danger',
-      );
-    }
-  };
-
-  const markAll = (
-    <Button
-      variant="secondary"
-      size="sm"
-      icon={CheckCheck}
-      disabled={unread === 0}
-      onClick={() => void markAllRead()}
-    >
-      {t('notifications.markRead')}
-    </Button>
-  );
-  const sub = unread
-    ? t('notifications.unreadCount', { count: unread })
-    : t('notifications.noUnread');
 
   const content = (() => {
     if (q.state === 'loading')
@@ -211,7 +100,7 @@ export function NotificationsPage() {
     return (
       <ul style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {(q.data ?? []).map((n) => {
-          const a = actionFor(n);
+          const a = noticeAction(n);
           return (
             <li
               key={n.id}
@@ -236,7 +125,7 @@ export function NotificationsPage() {
                   flex: 'none',
                 }}
               >
-                <Ic i={iconFor(n)} size={18} />
+                <Ic i={noticeIcon(n)} size={18} />
               </span>
               <span
                 style={{
@@ -263,7 +152,7 @@ export function NotificationsPage() {
                   )}
                 </span>
                 <span className="sm muted">{n.text}</span>
-                <span className="cap muted">{when(n.createdAt)}</span>
+                <span className="cap muted">{noticeTime(n.createdAt)}</span>
                 <span
                   style={{
                     marginTop: 8,
@@ -302,48 +191,46 @@ export function NotificationsPage() {
     );
   })();
 
-  if (mode === 'learner')
-    return (
-      <LearnerShell
-        title={t('notifications.title')}
-        right={
-          mobile
-            ? unread > 0 && (
-                <span className="sm md" style={{ color: 'var(--primary)' }}>
-                  {t('notifications.newCount', { count: unread })}
-                </span>
-              )
-            : markAll
-        }
-        footer={
-          // Điện thoại: hai nút xếp dọc, trải ngang; nút chính "Về trang chính" ở trên (chốt 18/12).
-          mobile && (
-            <>
-              <Button to={P.enter} full>
-                {t('notifications.home')}
-              </Button>
-              {unread > 0 && (
-                <Button
-                  variant="secondary"
-                  icon={CheckCheck}
-                  full
-                  onClick={() => void markAllRead()}
-                >
-                  {t('notifications.markRead')}
-                </Button>
-              )}
-            </>
-          )
-        }
-        active={null}
-        noBell
-      >
-        {content}
-      </LearnerShell>
-    );
+  const markAll = (
+    <Button
+      variant="secondary"
+      size={phone ? 'md' : 'sm'}
+      icon={CheckCheck}
+      full={phone}
+      disabled={unread === 0}
+      onClick={() => void markAllRead()}
+    >
+      {t('notifications.markAllRead')}
+    </Button>
+  );
   return (
-    <TeacherShell title={t('notifications.title')} sub={sub} actions={markAll}>
-      <div style={{ maxWidth: 760 }}>{content}</div>
-    </TeacherShell>
+    <PageShell
+      title={t('notifications.title')}
+      width={840}
+      sub={
+        phone
+          ? undefined
+          : unread
+            ? t('notifications.unreadCount', { count: unread })
+            : t('notifications.noUnread')
+      }
+      actions={phone ? undefined : markAll}
+      phoneEnd={
+        <span className="sm md" style={{ color: 'var(--primary)' }}>
+          {unread > 0 && t('notifications.newCount', { count: unread })}
+        </span>
+      }
+      phoneFooter={
+        // Hai nút xếp dọc, trải ngang; nút chính "Về trang chính" ở trên (chốt 18/12).
+        <>
+          <Button to={P.enter} full>
+            {t('notifications.home')}
+          </Button>
+          {unread > 0 && markAll}
+        </>
+      }
+    >
+      {content}
+    </PageShell>
   );
 }
