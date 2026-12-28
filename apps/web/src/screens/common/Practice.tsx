@@ -23,6 +23,7 @@ import {
   type PublicQuizDetail,
   type QuizDetail,
 } from '@classail/contracts';
+import { AccountAvatar } from '../../components/AccountAvatar';
 import { PublicShell } from '../../shells';
 import { api, errorMessage, isApiError } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
@@ -225,9 +226,16 @@ export function PracticePage() {
         >
           <span className="cap muted">{t('practice.kicker')}</span>
           <h1 className="h1">{quiz.title}</h1>
+          <p className="person">
+            <AccountAvatar
+              avatar={quiz.authorAvatar}
+              name={quiz.authorName}
+              size={24}
+            />
+            <span>{quiz.authorName}</span>
+          </p>
           <p className="muted" style={{ fontWeight: 600 }}>
             {t('practice.meta', {
-              author: quiz.authorName,
               count: n,
               plays: quiz.plays.toLocaleString(localeTag),
             })}

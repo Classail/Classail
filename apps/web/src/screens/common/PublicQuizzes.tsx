@@ -13,6 +13,7 @@ import {
   Skel,
   TextField,
 } from '@classail/ui';
+import { AccountAvatar } from '../../components/AccountAvatar';
 import { PublicShell } from '../../shells';
 import { api } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
@@ -75,11 +76,18 @@ export function PublicQuizCard({
           <h3 className="h3" style={{ overflowWrap: 'anywhere' }}>
             {quiz.title}
           </h3>
-          <p className="sm muted quiz-card-author">
-            {quiz.authorName} ·{' '}
-            {t('quizzes.questions', { count: quiz.questionCount })}
+          <p className="sm person quiz-card-author">
+            <AccountAvatar
+              avatar={quiz.authorAvatar}
+              name={quiz.authorName}
+              size={24}
+            />
+            <span>{quiz.authorName}</span>
           </p>
           <div className="quiz-card-stats">
+            <span className="sm muted">
+              {t('quizzes.questions', { count: quiz.questionCount })}
+            </span>
             <span
               className="sm muted"
               style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}

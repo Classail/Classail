@@ -24,6 +24,8 @@ const resetPasswordForEmail = jest.fn();
 const resendVerificationEmail = jest.fn();
 const signInWithPassword = jest.fn();
 const signInWithOAuth = jest.fn();
+const takeOAuthProvider = jest.fn();
+const syncMicrosoftPhoto = jest.fn();
 const isOAuthProviderEnabled = jest.fn();
 const toast = jest.fn();
 const signUpWithPassword = jest.fn();
@@ -54,6 +56,7 @@ jest.mock('@classail/web-core/supabase', () => {
     resetPasswordForEmail: (...a: unknown[]) => resetPasswordForEmail(...a),
     resendVerificationEmail: (...a: unknown[]) => resendVerificationEmail(...a),
     signInWithOAuth: (...a: unknown[]) => signInWithOAuth(...a),
+    takeOAuthProvider: () => takeOAuthProvider(),
     isOAuthProviderEnabled: (...a: unknown[]) => isOAuthProviderEnabled(...a),
     getSupabase: () => ({ auth: { getSession } }),
     signOut: (...a: unknown[]) => signOut(...a),
@@ -62,6 +65,10 @@ jest.mock('@classail/web-core/supabase', () => {
     updatePassword: jest.fn(),
   };
 });
+
+jest.mock('@classail/web-core/microsoft-photo', () => ({
+  syncMicrosoftPhoto: (...a: unknown[]) => syncMicrosoftPhoto(...a),
+}));
 
 jest.mock('@classail/ui', () => ({
   ...jest.requireActual('@classail/ui'),
@@ -516,6 +523,24 @@ describe('OAuthCallbackPage (F65)', () => {
     await waitFor(() =>
       expect(nav).toHaveBeenCalledWith('/', { replace: true }),
     );
+  });
+
+  it('chỉ lấy ảnh bằng token của lần đăng nhập Microsoft, không đưa token Google sang Microsoft', async () => {
+    getSession.mockResolvedValue({
+      data: { session: { access_token: 'a', provider_token: 'token-ncc' } },
+      error: null,
+    });
+    load.mockResolvedValue({ memberships: [], modes: ['teacher'] });
+    takeOAuthProvider.mockReturnValueOnce('google');
+    const first = render(<OAuthCallbackPage />);
+    await waitFor(() => expect(nav).toHaveBeenCalledTimes(1));
+    expect(syncMicrosoftPhoto).not.toHaveBeenCalled();
+    first.unmount();
+
+    takeOAuthProvider.mockReturnValueOnce('azure');
+    render(<OAuthCallbackPage />);
+    await waitFor(() => expect(nav).toHaveBeenCalledTimes(2));
+    expect(syncMicrosoftPhoto).toHaveBeenCalledWith('token-ncc');
   });
 
   it('đăng xuất cục bộ và chặn callback cho tài khoản quản trị', async () => {

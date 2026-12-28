@@ -53,6 +53,7 @@ import {
   type SettingsSection,
 } from '../../routes';
 import { AppVersion } from '../../components/AppVersion';
+import { AvatarSettings } from './AvatarSettings';
 import { AccountPrivacyControls } from './AccountPrivacyControls';
 import { LmsSection } from './LmsSection';
 import { PlanSection } from './PlanSection';
@@ -536,6 +537,7 @@ function AccountBody({ me }: { me: MeResponse }) {
       >
         <h2 className="h3">{t('account.profile')}</h2>
         {phone && saveFailedNotice}
+        <AvatarSettings me={me} />
         <TextField
           label={t('account.name')}
           hint={t('account.nameHint')}

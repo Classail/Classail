@@ -251,6 +251,7 @@ export function Dialog({
   blur,
   width = 512,
   closeOnBackdrop = false,
+  panel = false,
 }: {
   title: string;
   children?: React.ReactNode;
@@ -263,6 +264,8 @@ export function Dialog({
    * hộp có form để tắt, tránh mất chữ khi lỡ tay.
    */
   closeOnBackdrop?: boolean;
+  /** Hộp nhiều nội dung (AV-02): hàng nút có vạch ngăn; dưới 768px phủ cả màn, hàng nút ghim ở đáy. */
+  panel?: boolean;
 }) {
   const t = useT(aUi);
   const ref = useRef<HTMLDivElement>(null);
@@ -322,7 +325,7 @@ export function Dialog({
     >
       <div
         ref={ref}
-        className="card aq dlg"
+        className={`card aq dlg ${panel ? 'dlg-panel' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
