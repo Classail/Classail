@@ -382,15 +382,15 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Bước:
   1. Gọi `GET /api/v1/me`.
   2. Mở `/quizzes`, `/learn`, `/notifications`.
-  3. Bấm liên kết "Điều khoản sử dụng" và "Chính sách quyền riêng tư".
-  4. Quay lại, bấm "Tôi đã đọc và đồng ý".
+  3. Xem nút "Tôi đã đọc và đồng ý", rồi cuộn văn bản tới cuối (chuột, chạm, hoặc bàn phím: Tab vào khung văn bản, bấm End).
+  4. Bấm "Tôi đã đọc và đồng ý".
   5. Gọi lại `GET /api/v1/me`, tải lại `/quizzes`.
 - Kết quả mong đợi:
   - Bước 1: `termsAcceptedVersion: null`, `mustAcceptTerms: true`.
-  - Bước 2: mọi trang làm việc chỉ hiện màn điều khoản có tiêu đề "Đồng ý điều khoản sử dụng", phiên bản `1.0` và nút "Tôi đã đọc và đồng ý"; không hiện nội dung trang.
-  - Bước 3: mở `/terms`, `/privacy` không cần đăng nhập, ghi phiên bản và ngày hiệu lực.
+  - Bước 2: mọi trang làm việc chỉ hiện màn điều khoản có tiêu đề "Đồng ý điều khoản sử dụng", phiên bản `1.1`, toàn văn Điều khoản và Chính sách, nút "Tôi đã đọc và đồng ý" và nút Đăng xuất; không hiện nội dung trang. `/terms`, `/privacy` vẫn mở được.
+  - Bước 3: nút bị khoá kèm câu "Cuộn đến cuối văn bản để bấm đồng ý."; tới cuối thì nút mở, cuộn ngược lên vẫn bấm được. Màn đủ cao để thấy hết văn bản thì nút mở ngay.
   - Bước 4: `POST /me/terms-acceptance` trả `200`, trang làm việc hiện ra.
-  - Bước 5: `termsAcceptedVersion: "1.0"`, `mustAcceptTerms: false`; database lưu thời điểm đồng ý; tải lại không hỏi lại.
+  - Bước 5: `termsAcceptedVersion: "1.1"`, `mustAcceptTerms: false`; database lưu thời điểm đồng ý; tải lại không hỏi lại.
 
 ## TC-ACC-020: Đổi phiên bản điều khoản thì hỏi lại
 
@@ -815,13 +815,13 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   2. Gửi `{ "read": false }`.
   3. `PATCH /me/notifications/<nTrang>` với `{ "read": true }`.
   4. `PATCH /me/notifications/<uuid không tồn tại>` và `/me/notifications/abc`.
-  5. `POST /me/notifications/mark-all-read` hai lần; bấm "Đánh dấu đã đọc" trên `/notifications`.
+  5. `POST /me/notifications/mark-all-read` hai lần; bấm "Đọc tất cả" trên `/notifications` hoặc trong danh sách xổ từ chuông.
 - Kết quả mong đợi:
   - Bước 1: `200`, `readAt` theo giờ máy chủ, lần hai giữ nguyên `readAt` cũ.
   - Bước 2: `200`, `readAt: null`.
   - Bước 3: `403 NOT_OWNER`; thông báo của Trang không đổi, không lộ nội dung.
   - Bước 4: `404 NOT_FOUND`; id không phải UUID trả `400`.
-  - Bước 5: cả hai lần `204`; thông báo của Trang không đổi; số chưa đọc về 0 và nút bị khoá.
+  - Bước 5: cả hai lần `204`; thông báo của Trang không đổi; số chưa đọc về 0; nút trên trang bị khoá, nút trong danh sách ẩn đi.
 
 ## TC-ACC-044: Nút hành động trong thông báo mở đúng trang
 
