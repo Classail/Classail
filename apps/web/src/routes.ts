@@ -98,6 +98,8 @@ export const P = {
   subjects: '/teacher/subjects', // F10
   subjectDetail: (id: string) => `/teacher/subjects/${id}`,
   paperExam: (id: string) => `/teacher/paper-exams/${id}`, // F21: tạo bài, mã đề, in đề và phiếu
+  paperScan: (id: string) => `/teacher/paper-exams/${id}/scan`, // F27: quét phiếu bằng camera, tải ảnh và PDF
+  paperSheet: (id: string) => `/teacher/paper-sheets/${id}`, // F22: xem lại một phiếu
   essayExam: (id: string) => `/teacher/essay-exams/${id}`, // F28: soạn câu và rubric
   essayReview: (id: string) => `/teacher/essay-exams/${id}/review`, // F30: bài làm, trang chờ, công bố
   essayScript: (id: string) => `/teacher/essay-scripts/${id}`, // F30: duyệt một bài làm

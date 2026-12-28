@@ -6,8 +6,8 @@
 
 1. **Tạo bài (F21):** giảng viên chọn quiz đã xuất bản và lớp, bố cục phiếu (`Q20`, `Q40`, `Q60`), 1 đến 4 mã đề, có trộn câu, trộn lựa chọn hay không. Bài chụp các câu in được (một đáp án, nhiều đáp án, Đúng/Sai); câu khác ghi vào `excludedQuestions` (RB-47).
 2. **Chốt đề và in (F21):** `POST /paper-exams/{id}/lock` chuyển `DRAFT` sang `SCANNING`. In đề theo từng mã đề và phiếu tô (trống hoặc in sẵn họ tên, MSSV cả lớp).
-3. **Quét (F22, app giảng viên F27):** mỗi ảnh gửi `POST /paper-exams/{id}/sheets`. API nhận dạng, khớp sinh viên, chấm và lưu. Phiếu chắc chắn thành `CONFIRMED`; phiếu có vấn đề thành `NEEDS_REVIEW` kèm `issues` (RB-50).
-4. **Xem lại (F22):** giảng viên mở hàng chờ (`GET …/sheets?status=NEEDS_REVIEW`), xem ảnh, sửa MSSV, mã đề, ô tô, rồi xác nhận hoặc loại.
+3. **Quét (F22, web ở mục 8, app giảng viên F27):** mỗi ảnh gửi `POST /paper-exams/{id}/sheets`. API nhận dạng, khớp sinh viên, chấm và lưu. Phiếu chắc chắn thành `CONFIRMED`; phiếu có vấn đề thành `NEEDS_REVIEW` kèm `issues` (RB-50).
+4. **Xem lại (F22, mục 8):** giảng viên mở hàng chờ (`GET …/sheets?status=NEEDS_REVIEW`), xem ảnh, sửa MSSV, mã đề, ô tô, rồi xác nhận hoặc loại.
 5. **Kết quả và công bố (F23):** sửa đáp án thì chấm lại mọi phiếu (RB-52); xem kết quả và thống kê; xuất Excel; công bố vào bảng điểm lớp (F16). Còn phiếu chờ xem lại thì chưa công bố được (RB-51).
 
 Trạng thái bài: `DRAFT` → `SCANNING` → `PUBLISHED`, không quay lại (RB-48).
@@ -66,7 +66,7 @@ Nhận dạng chạy ở API (`SharpSheetRecognizer`, `paper-exams.recognizer.ts
 - Có mã đề thì chấm. Có lý do nào thì `NEEDS_REVIEW`, không thì `CONFIRMED`.
 - Giảng viên sửa ở `PATCH /paper-sheets/{id}`: đánh giá lại, sửa ô thì bỏ lý do ô mờ. Xác nhận cần mã đề, MSSV và không trùng phiếu khác; MSSV ngoài lớp vẫn xác nhận được nhưng không vào bảng điểm.
 
-Gửi từ app (F27, BRD v0.9 RB-73): app sinh `clientUploadId` (UUID) lúc chụp và gửi kèm ảnh. Máy chủ lưu mã này ở `paper_sheets.client_upload_id` (unique theo bài); gửi lại cùng mã sau khi mất mạng giữa chừng thì trả phiếu đã có, không nhận dạng lại. Hai lần gửi cùng mã chạy song song thì lần thua xoá ảnh vừa lưu và trả phiếu của lần thắng. Web không gửi mã này.
+Gửi từ app và web (F27, BRD RB-73): máy sinh `clientUploadId` (UUID) lúc chụp và gửi kèm ảnh. Máy chủ lưu mã này ở `paper_sheets.client_upload_id` (unique theo bài); gửi lại cùng mã sau khi mất mạng giữa chừng thì trả phiếu đã có, không nhận dạng lại. Hai lần gửi cùng mã chạy song song thì lần thua xoá ảnh vừa lưu và trả phiếu của lần thắng. PDF không có mã này.
 
 Tiêu chí của F22: bộ 40 ảnh thử chụp bằng điện thoại, nhiều điều kiện ánh sáng, đọc đúng ít nhất 98% ô tô; mọi phiếu đọc sai đều nằm trong hàng chờ.
 
@@ -98,3 +98,23 @@ Tiêu chí của F22: bộ 40 ảnh thử chụp bằng điện thoại, nhiều
 | F27 app giảng viên (SCRUM-163) | Đã làm (21/11/2026, PR #98): app giảng viên (nay ở repo `Classail/classail-mobile`) quét hàng loạt, gọi `POST /paper-exams/{id}/sheets` với `source = CAMERA` (`src/scan/upload.ts` ở repo đó). Phát hành cho người dùng ở v1.1.                                                                    |
 
 Đã làm sẵn: repository Prisma, mapper, policy, DTO, controller, `list` và `get` của bài, `list` của phiếu, các hàm thuần ở contracts (bố cục, QR, đổi mã đề, chấm).
+
+## 8. Quét trên web
+
+Từ 28/12/2026 (SCRUM-461) giảng viên quét phiếu trắc nghiệm trên web, ẩn sau cờ `NEXT_PUBLIC_PAPER_EXAMS`. API không đổi: web chỉ tìm mốc góc để biết lúc nào chụp, còn đọc phiếu và chấm vẫn ở máy chủ.
+
+| Phần                   | Tệp trong `apps/web/src`                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| Màn quét, tải tệp      | `screens/teacher/PaperScan.tsx`, route `/teacher/paper-exams/[examId]/scan`          |
+| Camera trong trang     | `screens/teacher/PaperScanCamera.tsx`                                                |
+| Danh sách, xem lại     | `screens/teacher/PaperSheets.tsx`, `PaperSheetReview.tsx`                            |
+| Tìm mốc góc, đo độ nét | `lib/paperScan/detect.ts`                                                            |
+| Quyết định tự chụp     | `lib/paperScan/autoCapture.ts`                                                       |
+| Đổi định dạng, thu nhỏ | `lib/paperScan/image.ts`                                                             |
+| Hàng đợi khi mất mạng  | `lib/paperScan/queue.ts`, `uploads.ts`; chạy nền ở `components/PaperScanUploads.tsx` |
+
+- **Tự chụp:** mỗi khung hình thu nhỏ về cạnh dài 480 điểm ảnh để tìm bốn mốc. Chụp khi đủ bốn mốc, phiếu đủ lớn, nằm yên và đủ nét. Chụp xong thì chờ tờ cũ rời khung; đặt lại đúng tờ vừa chụp thì không chụp lần hai.
+- **Hàng đợi:** ảnh nằm trong IndexedDB cùng mã tài khoản, bài và `clientUploadId`. Lỗi mạng, 429 và lỗi máy chủ thì thử lại với thời gian chờ tăng dần; lỗi do ảnh hoặc do bài đã đóng thì bỏ ảnh và báo. Chỉ gửi bằng đúng tài khoản đã chụp. Gửi xong xoá ngay, quá 7 ngày thì xoá ở lần đăng nhập mở web kế tiếp (RB-73).
+- **PDF:** gửi thẳng tới `sheet-files`, không qua hàng đợi, nên mất mạng thì phải chọn lại tệp. API lấy ảnh JPEG nhúng trong từng trang; một trang không lấy được ảnh thì cả tệp bị từ chối, kèm số trang.
+- **HEIC, WebP:** đổi sang JPEG trên trình duyệt nếu trình duyệt mở được (Safari mở được HEIC), không thì báo người dùng đổi định dạng.
+- **Camera** chỉ mở được trên HTTPS hoặc `localhost`. Không mở được thì màn chuyển sang ứng dụng camera của máy.

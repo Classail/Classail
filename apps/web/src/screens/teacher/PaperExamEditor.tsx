@@ -12,6 +12,8 @@ import {
   FileSpreadsheet,
   Lock,
   RefreshCw,
+  ScanLine,
+  ScanText,
   Send,
   Shuffle,
   Trash2,
@@ -56,6 +58,8 @@ import {
 import { PAPER_EXAM_STATUS, VERSION_OPTIONS } from './PaperExams';
 import { common, tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { fPaper } from '@/lib/i18n/messages/f-paper';
+import { fPaperScan } from '@/lib/i18n/messages/f-paper-scan';
+import { PaperSheets } from './PaperSheets';
 
 /** Bỏ kiểu mặc định của <button> để ô đáp án trông như thẻ chọn mà vẫn bấm được bằng bàn phím. */
 const OPTION_BUTTON_RESET: React.CSSProperties = {
@@ -69,6 +73,7 @@ export default function PaperExamEditor() {
   const { examId = '' } = useParams<{ examId: string }>();
   const navigate = useNavigate();
   const t = useT(fPaper);
+  const ts = useT(fPaperScan);
   const tc = useT(common);
   const localeTag = useLocaleTag();
 
@@ -77,10 +82,10 @@ export default function PaperExamEditor() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
 
-  // Active view section when SCANNING or PUBLISHED: 'results' | 'versions'
-  const [activeSection, setActiveSection] = useState<'results' | 'versions'>(
-    'results',
-  );
+  // Khu đang mở khi bài nhận phiếu hoặc đã công bố; null là khu mặc định theo trạng thái bài.
+  const [section, setActiveSection] = useState<
+    'sheets' | 'results' | 'versions' | null
+  >(null);
 
   // Form edit states for DRAFT
   const [title, setTitle] = useState<string | null>(null);
@@ -100,6 +105,9 @@ export default function PaperExamEditor() {
 
   const q = useApiQuery(['paper-exam', examId], () => getPaperExam(examId));
   const exam = q.data;
+
+  const activeSection =
+    section ?? (exam?.status === 'PUBLISHED' ? 'results' : 'sheets');
 
   const isScanningOrPublished =
     exam?.status === 'SCANNING' || exam?.status === 'PUBLISHED';
@@ -161,7 +169,7 @@ export default function PaperExamEditor() {
       const locked = await lockPaperExam(exam.id);
       q.setData(locked);
       setConfirmLock(false);
-      setActiveSection('results');
+      setActiveSection('versions');
       toast(tr(fPaper, 'editor.locked'), 'success');
     } catch (e) {
       toast(errorMessage(e, tr(fPaper, 'editor.lockFailed')), 'danger');
@@ -301,7 +309,14 @@ export default function PaperExamEditor() {
       }
       actions={
         exam ? (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
             <Button
               variant="secondary"
               icon={ArrowLeft}
@@ -354,14 +369,19 @@ export default function PaperExamEditor() {
                   {t('editor.exportExcel')}
                 </Button>
                 {exam.status === 'SCANNING' && (
-                  <Button
-                    variant="deep"
-                    icon={Send}
-                    onClick={() => setConfirmPublish(true)}
-                    disabled={busy}
-                  >
-                    {t('editor.publish')}
-                  </Button>
+                  <>
+                    <Button
+                      variant="secondary"
+                      icon={Send}
+                      onClick={() => setConfirmPublish(true)}
+                      disabled={busy}
+                    >
+                      {t('editor.publish')}
+                    </Button>
+                    <Button icon={ScanLine} to={P.paperScan(exam.id)}>
+                      {ts('scan.open')}
+                    </Button>
+                  </>
                 )}
               </>
             )}
@@ -422,7 +442,7 @@ export default function PaperExamEditor() {
                     className="sm info"
                     style={{ display: 'flex', alignItems: 'center', gap: 6 }}
                   >
-                    <CheckCircle2 size={16} />
+                    <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
                     <span>{t('editor.scanningInfo')}</span>
                   </div>
                 )}
@@ -496,11 +516,22 @@ export default function PaperExamEditor() {
               <div
                 style={{
                   display: 'flex',
+                  flexWrap: 'wrap',
                   gap: 8,
                   borderBottom: '1px solid var(--border)',
                   paddingBottom: 4,
                 }}
               >
+                <Button
+                  variant="soft"
+                  aria-pressed={activeSection === 'sheets'}
+                  icon={ScanText}
+                  onClick={() => setActiveSection('sheets')}
+                >
+                  {exam.needsReviewCount > 0
+                    ? ts('list.tabCount', { count: exam.needsReviewCount })
+                    : ts('list.tab')}
+                </Button>
                 <Button
                   variant="soft"
                   aria-pressed={activeSection === 'results'}
@@ -518,6 +549,10 @@ export default function PaperExamEditor() {
                   {t('editor.tabVersions')}
                 </Button>
               </div>
+            )}
+
+            {isScanningOrPublished && activeSection === 'sheets' && (
+              <PaperSheets exam={exam} />
             )}
 
             {/* RESULTS VIEW */}
@@ -553,7 +588,7 @@ export default function PaperExamEditor() {
                   <Card style={{ padding: 16 }}>
                     <Stat
                       label={t('results.accuracy')}
-                      value={`${Math.round((results?.averageAccuracy ?? 0) * 100)}%`}
+                      value={`${Math.round(results?.averageAccuracy ?? 0)}%`}
                     />
                   </Card>
                 </div>

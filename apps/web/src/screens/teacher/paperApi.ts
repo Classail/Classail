@@ -4,10 +4,15 @@ import type {
   PaperExamDetail,
   PaperExamResults,
   PaperExamSummary,
+  PaperPdfPageResult,
+  PaperSheetDetail,
   PaperSheetLayout,
+  PaperSheetStatus,
+  PaperSheetView,
   PublishPaperExamResponse,
   UpdatePaperAnswerKeyRequest,
   UpdatePaperExamRequest,
+  UpdatePaperSheetRequest,
 } from '@classail/contracts';
 import { api, downloadFile } from '@classail/web-core/api';
 
@@ -77,3 +82,25 @@ export const publishPaperExam = (id: string) =>
   api<PublishPaperExamResponse>(`/paper-exams/${id}/publish`, {
     method: 'POST',
   });
+
+/** Danh sách phiếu đã quét. Ảnh từng tờ gửi qua hàng đợi (lib/paperScan/uploads.ts). */
+export const listPaperSheets = (
+  examId: string,
+  query: { status?: PaperSheetStatus; page?: number; pageSize: number },
+) => api<Paginated<PaperSheetView>>(`/paper-exams/${examId}/sheets`, { query });
+
+export const getPaperSheet = (id: string) =>
+  api<PaperSheetDetail>(`/paper-sheets/${id}`);
+
+export const updatePaperSheet = (id: string, body: UpdatePaperSheetRequest) =>
+  api<PaperSheetView>(`/paper-sheets/${id}`, { method: 'PATCH', body });
+
+/** PDF từ máy scan, mỗi trang một phiếu. Gửi lại cùng tệp thì trang đã nhận không tạo phiếu thứ hai. */
+export const uploadPaperPdf = (examId: string, file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return api<PaperPdfPageResult[]>(`/paper-exams/${examId}/sheet-files`, {
+    method: 'POST',
+    body: form,
+  });
+};

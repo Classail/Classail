@@ -81,7 +81,8 @@ export const fPaper = defineMessages(
       loadFailed: 'Không tải được thông tin bài kiểm tra giấy',
       overview:
         'Bố cục {layout} (chứa tối đa {capacity} câu) · {questions} câu hỏi hợp lệ · {versions} mã đề',
-      scanningInfo: 'Đề đã chốt. Sẵn sàng quét phiếu bằng app giảng viên.',
+      scanningInfo:
+        'Đề đã chốt. In đề và phiếu, rồi quét bài làm bằng camera hoặc máy scan.',
       publishedAt: 'Đã công bố điểm vào bảng điểm lớp lúc {time}.',
       name: 'Tên bài kiểm tra',
       layout: 'Bố cục phiếu',
@@ -260,7 +261,8 @@ export const fPaper = defineMessages(
       loadFailed: "Couldn't load the paper test",
       overview:
         'Layout {layout} (up to {capacity, plural, one {# question} other {# questions}}) · Valid questions: {questions} · Versions: {versions}',
-      scanningInfo: 'Test locked. Ready to scan sheets with the teacher app.',
+      scanningInfo:
+        'Test locked. Print the tests and sheets, then scan them with a camera or scanner.',
       publishedAt: 'Scores published to the class gradebook at {time}.',
       name: 'Test name',
       layout: 'Sheet layout',
