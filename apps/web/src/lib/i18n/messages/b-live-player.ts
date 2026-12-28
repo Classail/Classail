@@ -24,7 +24,6 @@ export const bLivePlayer = defineMessages(
       otherPin: 'Nhập mã PIN khác',
     },
     join: {
-      docTitle: 'Vào phòng · Classail',
       title: 'Vào phòng',
       lookupFailed: 'Chưa tìm được phòng. Kiểm tra mã PIN và thử lại.',
       classJoinFailed: 'Không vào được live của lớp.',
@@ -199,7 +198,6 @@ export const bLivePlayer = defineMessages(
       otherPin: 'Enter another PIN',
     },
     join: {
-      docTitle: 'Join room · Classail',
       title: 'Join room',
       lookupFailed: "Couldn't find the room. Check the PIN and try again.",
       classJoinFailed: "Couldn't join the class live.",

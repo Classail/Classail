@@ -47,6 +47,7 @@ import { liveApi } from '../live/api';
 import { usePlan, usePlanDialog } from '../../lib/plan';
 import { common, useT } from '@classail/web-core/i18n';
 import { eSubject } from '../../lib/i18n/messages/e-subject';
+import { usePageName } from '@/lib/pageTitle';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
 const NAV = 'subjects' as const;
@@ -106,6 +107,7 @@ export default function SubjectDetail() {
     { enabled: Boolean(subjectId) },
   );
   const subject = q.data?.subject;
+  usePageName(subject?.name);
   const classes = useMemo(() => {
     if (!subject) return [];
     return [

@@ -59,6 +59,7 @@ import { SoundControl } from './SoundControl';
 import { useSettingsQueue, withSettingsDraft } from './useSettingsQueue';
 import { HostLobby } from './HostLobby';
 import { useIsMobile } from '../../lib/useIsMobile';
+import { usePageName } from '@/lib/pageTitle';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,6 +73,7 @@ export default function RealHostLive() {
   const tc = useT(common);
   /** Bản máy chủ trả về; `session` bên dưới là bản này kèm cài đặt đang lưu. */
   const [savedSession, setSession] = useState<LiveHostView | null>(null);
+  usePageName(savedSession?.title);
   /** Bản mới nhất của `savedSession`, đọc được ngay trong callback của socket (không chờ lượt vẽ lại). */
   const sessionRef = useRef<LiveHostView | null>(null);
   const [people, setPeople] = useState<ParticipantView[]>([]);

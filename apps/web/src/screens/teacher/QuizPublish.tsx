@@ -25,6 +25,7 @@ import { common, tr, useT } from '@classail/web-core/i18n';
 import { dQuizPublish } from '../../lib/i18n/messages/d-quiz-publish';
 import { moderation } from '../../lib/i18n/messages/moderation';
 import { ModerationNotice } from './ModerationNotice';
+import { usePageName } from '@/lib/pageTitle';
 
 type PublishData = {
   quiz: QuizDetail;
@@ -50,6 +51,7 @@ export default function QuizPublish() {
   const q = useApiQuery(['quiz-publish', quizId], () => loadPublish(quizId), {
     enabled: !!quizId,
   });
+  usePageName(q.data?.quiz.title);
   const t = useT(dQuizPublish);
 
   if (isQuizForbidden(q.error)) return <Navigate to={QUIZ_FORBIDDEN} replace />;

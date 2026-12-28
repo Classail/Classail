@@ -39,6 +39,7 @@ import {
   isAssignmentNotFound,
 } from './data';
 import { resultAnswerText } from './resultAnswer';
+import { usePageName } from '@/lib/pageTitle';
 
 type Loaded =
   /** Không có bài, hoặc bài không giao cho tôi (RB-19). */
@@ -95,6 +96,7 @@ export function Result() {
   );
   const d = q.data;
   const asg = d && d.kind !== 'none' ? d.row : undefined;
+  usePageName(asg?.title);
 
   const home = (
     <Button to={tournamentId ? P.tournament(tournamentId) : P.enter} full>

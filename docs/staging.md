@@ -147,7 +147,7 @@ Lưu biến ở **Environment** làm Render deploy lại bằng **Image URL** tr
    | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false` (không bật ở staging)                                                          |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key Turnstile (runbook mục 8.2)                                                   |
    | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `classail-web` trên Sentry                                                   |
-   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `staging`                                                                              |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `staging`; khác `production` nên `robots.txt` chặn máy tìm kiếm                        |
    | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống như bản v1.0; đặt `on` khi cần thử bài kiểm tra giấy                          |
    | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống như bản v1.0; đặt `on` khi cần thử Trò chơi, Phòng thi                        |
    | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống như bản beta; đặt `on` khi cần thử đăng ký, chuyển tổ chức                    |

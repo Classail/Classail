@@ -139,7 +139,7 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
    | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false`                                                                                                                                       |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key của widget Turnstile production                                                                                                      |
    | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `classail-web`                                                                                                                      |
-   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`                                                                                                                                  |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`; cũng là điều kiện để `robots.txt` cho máy tìm kiếm vào trang công khai                                                          |
    | `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`              | token trong đoạn JS snippet của Cloudflare Web Analytics ([operations/cloudflare.md](operations/cloudflare.md) mục 7.2); chỉ đặt ở production |
    | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help`                                                                                                    |
    | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên                                                              |
