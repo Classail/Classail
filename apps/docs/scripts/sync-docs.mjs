@@ -101,7 +101,7 @@ const ROUTES = [
   {
     src: 'docs/mobile.md',
     dest: 'mobile/index.md',
-    title: 'App giảng viên (apps/mobile)',
+    title: 'App giảng viên',
     order: 0,
   },
 ];
