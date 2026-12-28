@@ -7,7 +7,6 @@ import {
   type QuizReport,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
-import { avatarSelect } from '../accounts/avatar.image-store';
 import type {
   PublicQuizListFilter,
   PublicQuizListItem,
@@ -60,7 +59,7 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
     filter: PublicQuizListFilter,
   ): Promise<{ items: PublicQuizListItem[]; total: number }> {
     const include = {
-      owner: { select: { name: true, ...avatarSelect } },
+      owner: { select: { name: true } },
       _count: { select: { questions: true } },
     } as const;
     // Thêm id vào cuối thứ tự để phân trang ổn định khi nhiều quiz cùng số lượt chơi (Tải thêm không trùng, không sót).
@@ -140,7 +139,7 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
     return this.prisma.db.quiz.findUnique({
       where: { id },
       include: {
-        owner: { select: { name: true, suspendedAt: true, ...avatarSelect } },
+        owner: { select: { name: true, suspendedAt: true } },
         questions: { orderBy: { position: 'asc' } },
       },
     });

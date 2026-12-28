@@ -17,14 +17,10 @@ import {
 } from 'lucide-react';
 import { Button, Drawer, Ic } from '@classail/ui';
 import { Link, useNavigate } from '@classail/web-core/router';
-import {
-  initials,
-  isAdminAccount,
-  useMe,
-  useSession,
-} from '@classail/web-core/session';
+import { isAdminAccount, useMe, useSession } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
+import { MyAvatar } from '../components/AccountAvatar';
 import { P, homeFor } from '../routes';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useSettingsDialog } from '../lib/settingsDialog';
@@ -266,9 +262,7 @@ function PublicDrawer({ active }: { active: TabId | null }) {
                 {t('menu.signOut')}
               </button>
               <div className="mdrawer-account">
-                <span className="avatar" aria-hidden="true">
-                  {initials(me.name)}
-                </span>
+                <MyAvatar />
                 <span>
                   <span className="mdrawer-name">{me.name}</span>
                   <span className="cap muted">{me.email}</span>

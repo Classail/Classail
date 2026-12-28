@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { PublicQuizzesController } from './public-quizzes.controller';
-import { AvatarImageStore } from '../accounts/avatar.image-store';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
 import { PublicQuizzesPrismaRepository } from './public-quizzes.prisma-repository';
 import { PUBLIC_QUIZZES_REPOSITORY } from './public-quizzes.repository';
@@ -14,8 +13,6 @@ import {
   controllers: [PublicQuizzesController],
   providers: [
     PublicQuizzesService,
-    // Ảnh đại diện (RB-150): đọc cùng kho `avatars` với mô-đun accounts.
-    AvatarImageStore,
     PublicQuizzesPolicy,
     // Repository pattern: service nhận interface qua token; đổi cài đặt chỉ sửa dòng này.
     {

@@ -48,7 +48,7 @@ export const gPrivacy = defineMessages(
         'Classail xử lý email, tên hiển thị, vai trò, lớp, mã sinh viên nếu được nhập, bài làm, câu trả lời, điểm, dữ liệu phiên live và thông tin điều khoản đã đồng ý để cung cấp đăng nhập, dạy học, chấm điểm và báo cáo. Khách vào live bằng PIN không cần email hay tài khoản. Ảnh đại diện không bắt buộc: nếu bạn đăng nhập bằng Google hoặc Microsoft, Classail chép ảnh hồ sơ của bạn từ đó; bạn cũng có thể tải ảnh lên hoặc chọn ảnh có sẵn. Vị trí và thông tin máy chụp trong ảnh bị bỏ trước khi lưu.',
       accessTitle: 'Ai được xem',
       accessBody:
-        'Giáo viên xem dữ liệu lớp, bài và báo cáo thuộc phạm vi của mình. Người học xem dữ liệu và kết quả của mình theo trạng thái công bố. Email không hiển thị trong bảng xếp hạng hoặc quiz công khai. Ảnh đại diện hiện cạnh tên bạn trong danh sách thành viên và bảng điểm của lớp; nếu bạn có quiz công khai thì ai cũng xem được ảnh, kể cả khách. Bạn đổi hoặc gỡ ảnh được bất cứ lúc nào.',
+        'Giáo viên xem dữ liệu lớp, bài và báo cáo thuộc phạm vi của mình. Người học xem dữ liệu và kết quả của mình theo trạng thái công bố. Email không hiển thị trong bảng xếp hạng hoặc quiz công khai. Ảnh đại diện hiện cạnh tên bạn trong danh sách thành viên và bảng điểm của lớp; quiz công khai chỉ hiện tên bạn. Bạn đổi hoặc gỡ ảnh được bất cứ lúc nào.',
       storageTitle: 'Lưu trữ và bên cung cấp',
       storageBody:
         'Dữ liệu ứng dụng lưu ở Supabase tại Singapore; ảnh đại diện lưu ở kho tệp riêng tư của Supabase hoặc Cloudflare; API và giao diện được vận hành qua các nhà cung cấp nêu trong chính sách dữ liệu của dự án. Kết nối dùng HTTPS và quyền truy cập được giới hạn theo vai trò.',
@@ -134,7 +134,7 @@ export const gPrivacy = defineMessages(
         'Classail processes email, display name, role, class membership, student ID when provided, work, answers, scores, live session data, and records of accepted terms to provide sign-in, teaching, grading, and reports. Guests joining with a PIN do not need an email or account. A profile photo is optional: if you sign in with Google or Microsoft, Classail copies your profile photo from there, and you can also upload a photo or choose a built-in one. Location and camera details are removed from photos before they are stored.',
       accessTitle: 'Who can see your data',
       accessBody:
-        'Teachers can see class, assignment, and report data within their scope. Learners can see their own data and results when released. Email addresses are not shown on leaderboards or public quizzes. Your profile photo appears next to your name in class member lists and gradebooks. If you have a public quiz, anyone can see your photo, including guests. You can change or remove it at any time.',
+        'Teachers can see class, assignment, and report data within their scope. Learners can see their own data and results when released. Email addresses are not shown on leaderboards or public quizzes. Your profile photo appears next to your name in class member lists and gradebooks. Public quizzes show only your name. You can change or remove it at any time.',
       storageTitle: 'Storage and providers',
       storageBody:
         'Application data is stored in Supabase in Singapore. Profile photos are kept in private file storage at Supabase or Cloudflare. The API and web interface use the providers listed in the project data policy. Connections use HTTPS and access is limited by role.',

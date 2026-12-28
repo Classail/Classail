@@ -27,6 +27,7 @@ import {
   useSession,
 } from '@classail/web-core/session';
 import type { Mode } from '@classail/contracts';
+import { MyAvatar } from '../components/AccountAvatar';
 import { P, homeFor } from '../routes';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { tr, useT } from '@classail/web-core/i18n';
@@ -102,9 +103,7 @@ export function AccountMenu({
     admin && roleAvatar ? (
       <RoleAvatar role="admin" initials={initials(me.name)} />
     ) : (
-      <span className="avatar" aria-hidden="true">
-        {initials(me.name)}
-      </span>
+      <MyAvatar />
     );
   const items = (
     <>
