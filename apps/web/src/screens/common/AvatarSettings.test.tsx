@@ -66,7 +66,11 @@ beforeEach(() => {
   URL.createObjectURL = jest.fn(() => 'blob:anh');
   URL.revokeObjectURL = jest.fn();
   Object.defineProperties(HTMLImageElement.prototype, {
-    decode: { configurable: true, value: async () => undefined },
+    decode: {
+      configurable: true,
+      writable: true,
+      value: async () => undefined,
+    },
     naturalWidth: { configurable: true, get: () => 1600 },
     naturalHeight: { configurable: true, get: () => 900 },
   });
@@ -136,18 +140,32 @@ describe('Đổi ảnh đại diện (BR-50, RB-150)', () => {
   it('báo ngay ảnh quá nặng, sai loại, tệp không phải ảnh; không gửi gì', async () => {
     const box = await open(google);
     const alert = () => box.getByRole('alert').textContent;
-    const png = (size: number) =>
-      sized(new File(['x'], 'a.png', { type: 'image/png' }), size);
-    await pickFile(png(4.8 * 1024 * 1024));
-    expect(alert()).toContain('Ảnh này nặng 4,8 MB, quá mức 2 MB.');
-    await pickFile(png(2 * 1024 * 1024 + 1));
-    expect(alert()).toContain('nặng 2,1 MB');
-    // Chrome trên Windows, Linux không biết loại của HEIC nên để trống `type`.
-    await pickFile(new File(['x'], 'IMG_1.heic', { type: '' }));
-    expect(alert()).toContain('Classail chưa nhận ảnh HEIC.');
+    await pickFile(
+      sized(
+        new File(['x'], 'a.png', { type: 'image/png' }),
+        15.8 * 1024 * 1024,
+      ),
+    );
+    expect(alert()).toContain('Ảnh này nặng 15,8 MB, quá mức 15 MB.');
+    await pickFile(new File(['x'], 'a.gif', { type: 'image/gif' }));
+    expect(alert()).toContain('Classail chưa nhận ảnh GIF.');
     await pickFile(new File(['x'], 'de.pdf', { type: 'application/pdf' }));
     expect(alert()).toContain('Tệp này không phải ảnh.');
     expect(apiMock).not.toHaveBeenCalled();
+  });
+
+  it('đang mở ảnh thì nút tải ảnh báo và khoá; mở xong thì sang chỉnh khung', async () => {
+    const box = await open(google);
+    let finish: () => void = () => undefined;
+    HTMLImageElement.prototype.decode = () =>
+      new Promise((resolve) => (finish = resolve));
+    await pickFile(new File(['x'], 'IMG_1.heic', { type: 'image/heic' }));
+    expect(box.getByRole('button', { name: 'Đang mở ảnh…' })).toBeDisabled();
+    await act(async () => finish());
+    expect(
+      screen.getByRole('dialog', { name: 'Chỉnh khung ảnh' }),
+    ).toBeInTheDocument();
+    expect(button('Chọn ảnh khác')).toBeEnabled();
   });
 
   it('tải ảnh lên: chỉnh khung bằng phím mũi tên và nút phóng to rồi lưu ngay', async () => {
@@ -164,10 +182,10 @@ describe('Đổi ảnh đại diện (BR-50, RB-150)', () => {
     jest.mocked(cropToFile).mockResolvedValue(file);
     apiMock.mockResolvedValue({ ...google, avatarChoice: 'UPLOAD' });
     await act(async () => void fireEvent.click(button('Lưu ảnh')));
-    const [, view, type] = jest.mocked(cropToFile).mock.calls[0];
+    const [, view, transparent] = jest.mocked(cropToFile).mock.calls[0];
     expect(view.zoom).toBeCloseTo(1.1);
     expect(view.x).toBeLessThan(800);
-    expect(type).toBe('image/jpeg');
+    expect(transparent).toBe(false);
     const [path, options] = apiMock.mock.calls[0];
     expect(path).toBe('/me/avatar/image');
     expect(options.query).toEqual({ source: 'UPLOAD' });
