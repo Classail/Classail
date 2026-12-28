@@ -7,6 +7,7 @@ import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
 import { COVER_PRESETS, coverPresetFile } from './coverPresets';
 import { quizApi } from './quizApi';
 import { QuizCoverField } from './QuizCoverField';
+import { photoToUpload } from '../../lib/photo';
 
 jest.mock('./quizApi', () => ({
   quizApi: { putCover: jest.fn(), removeCover: jest.fn() },
@@ -15,6 +16,12 @@ jest.mock('./quizApi', () => ({
 jest.mock('./coverPresets', () => ({
   ...jest.requireActual('./coverPresets'),
   coverPresetFile: jest.fn(),
+}));
+
+// Đổi, thu nhỏ ảnh thật kiểm ở lib/photo.test.ts và apps/web-e2e/src/photo-upload.spec.ts.
+jest.mock('../../lib/photo', () => ({
+  ...jest.requireActual('../../lib/photo'),
+  photoToUpload: jest.fn(),
 }));
 
 const putCover = jest.mocked(quizApi.putCover);
@@ -119,5 +126,49 @@ describe('Nền mẫu ảnh bìa quiz (BR-22, RB-101)', () => {
     expect(
       screen.queryByRole('button', { name: t('cover.presets.open') }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('Tải ảnh bìa từ máy (RB-101)', () => {
+  beforeEach(() => jest.clearAllMocks());
+  const pick = async (container: HTMLElement, file: File) => {
+    const input = container.querySelector('input[type=file]') as Element;
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+    });
+  };
+  const heic = new File(['x'], 'IMG_1.HEIC', { type: '' });
+
+  it('ảnh HEIC đổi xong mới gửi', async () => {
+    const ready = new File(['j'], 'photo.jpg', { type: 'image/jpeg' });
+    jest.mocked(photoToUpload).mockResolvedValue(ready);
+    putCover.mockResolvedValue(quiz());
+    const { container } = render(
+      <QuizCoverField quiz={quiz()} onChange={jest.fn()} />,
+    );
+    await pick(container, heic);
+    expect(photoToUpload).toHaveBeenCalledWith(heic, {
+      maxBytes: 2 * 1024 * 1024,
+      maxEdge: 1600,
+    });
+    expect(putCover).toHaveBeenCalledWith('q1', ready);
+  });
+
+  it('sai loại hay ảnh hỏng thì báo rõ, không gửi và chọn lại được', async () => {
+    const { container } = render(
+      <QuizCoverField quiz={quiz()} onChange={jest.fn()} />,
+    );
+    await pick(container, new File(['x'], 'a.gif', { type: 'image/gif' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('chưa nhận ảnh GIF');
+    expect(photoToUpload).not.toHaveBeenCalled();
+    jest.mocked(photoToUpload).mockRejectedValue(new Error('hỏng'));
+    await pick(container, heic);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Không đọc được ảnh này',
+    );
+    expect(putCover).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: t('cover.upload') }),
+    ).toBeEnabled();
   });
 });

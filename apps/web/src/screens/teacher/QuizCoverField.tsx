@@ -2,15 +2,18 @@
 
 import { useRef, useState } from 'react';
 import { ImagePlus, Images, Trash2 } from 'lucide-react';
-import {
-  QUIZ_COVER_MAX_BYTES,
-  QUIZ_COVER_MIME_TYPES,
-  type QuizDetail,
-} from '@classail/contracts';
+import { QUIZ_COVER_MAX_BYTES, type QuizDetail } from '@classail/contracts';
 import { Button, Dialog, toast } from '@classail/ui';
 import { errorMessage } from '@classail/web-core/api';
 import { tr, useT } from '@classail/web-core/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
+import {
+  PHOTO_ACCEPT,
+  PHOTO_MAX_BYTES,
+  photoErrorText,
+  photoProblem,
+  photoToUpload,
+} from '../../lib/photo';
 import { QuizCover } from '../common/QuizCover';
 import {
   COVER_PRESETS,
@@ -21,11 +24,14 @@ import {
 import styles from './coverPresets.module.css';
 import { quizApi } from './quizApi';
 
+/** API lưu ảnh bìa cạnh dài 1600 px nên gửi to hơn chỉ tốn mạng. */
+const COVER_EDGE = 1600;
+
 /**
  * Ô ảnh bìa trong Cài đặt của editor (BR-22, RB-101): tải, đổi, gỡ. Chỉ chủ quiz mở được editor; đổi ảnh được ở mọi
  * trạng thái kể cả đã xuất bản (không cần bản sửa). Bản sửa không có ảnh riêng: hiện ảnh của quiz gốc, không có nút.
- * Kiểm loại và cỡ tệp ở máy khách để báo ngay; API kiểm lại (QUIZ_COVER_INVALID). Chưa có ảnh riêng thì chọn một nền
- * mẫu: bấm là lưu ngay, đi cùng đường với ảnh tự tải.
+ * Ảnh HEIC hay nặng hơn mức API nhận thì web đổi, thu nhỏ trước khi gửi; API kiểm lại (QUIZ_COVER_INVALID). Chưa có
+ * ảnh riêng thì chọn một nền mẫu: bấm là lưu ngay, đi cùng đường với ảnh tự tải.
  */
 export function QuizCoverField({
   quiz,
@@ -60,18 +66,24 @@ export function QuizCoverField({
   };
 
   const upload = async (file: File | undefined) => {
+    if (input.current) input.current.value = '';
     if (!file) return;
+    const problem = photoProblem(file);
+    if (problem) return setError(problem);
     setError('');
-    if (
-      !(QUIZ_COVER_MIME_TYPES as readonly string[]).includes(file.type) ||
-      file.size > QUIZ_COVER_MAX_BYTES
-    ) {
-      setError(tr(dQuizEditor, 'cover.invalid'));
-      if (input.current) input.current.value = '';
+    setBusy('upload');
+    let ready: File;
+    try {
+      ready = await photoToUpload(file, {
+        maxBytes: QUIZ_COVER_MAX_BYTES,
+        maxEdge: COVER_EDGE,
+      });
+    } catch (e) {
+      setError(photoErrorText(e));
+      setBusy(null);
       return;
     }
-    await save(() => file);
-    if (input.current) input.current.value = '';
+    await save(() => ready);
   };
 
   const choose = async (preset: CoverPreset) => {
@@ -120,12 +132,12 @@ export function QuizCoverField({
       ) : (
         <>
           <p className="sm muted" id="quiz-cover-hint">
-            {t('cover.hint')}
+            {t('cover.hint', { max: PHOTO_MAX_BYTES / (1024 * 1024) })}
           </p>
           <input
             ref={input}
             type="file"
-            accept={QUIZ_COVER_MIME_TYPES.join(',')}
+            accept={PHOTO_ACCEPT}
             hidden
             aria-describedby="quiz-cover-hint"
             onChange={(e) => void upload(e.target.files?.[0])}

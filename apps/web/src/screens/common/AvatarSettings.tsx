@@ -3,8 +3,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Upload } from 'lucide-react';
 import {
-  AVATAR_MAX_BYTES,
-  AVATAR_MIME_TYPES,
   AVATAR_PRESETS,
   type AvatarPreset,
   type AvatarView,
@@ -13,7 +11,7 @@ import {
 } from '@classail/contracts';
 import { Button, Dialog, Ic, Notice, toast } from '@classail/ui';
 import { api, errorMessage } from '@classail/web-core/api';
-import { common, localeTag, tr, useT } from '@classail/web-core/i18n';
+import { common, tr, useT } from '@classail/web-core/i18n';
 import { useSession } from '@classail/web-core/session';
 import {
   getPhotoProvider,
@@ -25,69 +23,27 @@ import {
   avatarPresetUrl,
 } from '../../components/AccountAvatar';
 import { GoogleMark, MicrosoftMark } from '../../components/ProviderMarks';
-import {
-  centerView,
-  cropToFile,
-  type CropView,
-  type Size,
-} from '../../lib/avatarCrop';
+import { centerView, cropToFile, type CropView } from '../../lib/avatarCrop';
 import { aAccount } from '../../lib/i18n/messages/a-account';
+import { photo } from '../../lib/i18n/messages/photo';
+import {
+  openPhoto,
+  PHOTO_ACCEPT,
+  PHOTO_MAX_BYTES,
+  photoErrorText,
+  photoProblem,
+  type OpenPhoto,
+} from '../../lib/photo';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { AvatarCropper } from './AvatarCropper';
 
 /** Ảnh vừa chọn trong hộp, chưa lưu. */
 type Draft =
   { choice: 'PRESET'; preset: AvatarPreset } | { choice: 'PROVIDER' | 'NONE' };
-type Picked = {
-  src: string;
-  type: string;
-  element: HTMLImageElement;
-  size: Size;
-};
 
 const MB = 1024 * 1024;
 /** Đủ thời gian xem và chọn ảnh trong hộp trước khi URL ký hết hạn. */
 const URL_MARGIN_MS = 5 * 60_000;
-
-/** Loại ảnh theo tên người dùng quen (HEIC, GIF…); tệp không phải ảnh thì null. */
-function imageKind(file: File) {
-  const ext = file.name.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toUpperCase();
-  if (file.type.startsWith('image/') || ext === 'HEIC' || ext === 'HEIF')
-    return ext ?? file.type.slice('image/'.length).toUpperCase();
-  return null;
-}
-
-/** Báo ngay tệp sai loại hay quá nặng; API kiểm lại (ACCOUNT_AVATAR_INVALID). */
-function fileProblem(file: File): string | null {
-  if (!(AVATAR_MIME_TYPES as readonly string[]).includes(file.type)) {
-    const kind = imageKind(file);
-    return kind
-      ? tr(aAccount, 'avatar.wrongImage', { kind })
-      : tr(aAccount, 'avatar.wrongFile');
-  }
-  if (file.size > AVATAR_MAX_BYTES)
-    // Làm tròn lên để ảnh 2,01 MB không thành "2 MB, quá mức 2 MB".
-    return tr(aAccount, 'avatar.tooBig', {
-      size: (Math.ceil((file.size / MB) * 10) / 10).toLocaleString(localeTag()),
-      max: AVATAR_MAX_BYTES / MB,
-    });
-  return null;
-}
-
-async function readImage(file: File): Promise<Picked> {
-  const src = URL.createObjectURL(file);
-  try {
-    const element = new Image();
-    element.src = src;
-    await element.decode();
-    const size = { w: element.naturalWidth, h: element.naturalHeight };
-    if (!size.w || !size.h) throw new Error('empty image');
-    return { src, type: file.type, element, size };
-  } catch (e) {
-    URL.revokeObjectURL(src);
-    throw e;
-  }
-}
 
 /** Google hay Microsoft, theo phiên Supabase; null khi nối cả hai hay chưa biết. */
 function usePhotoProvider(me: MeResponse) {
@@ -167,14 +123,17 @@ export function AvatarDialog({
 }) {
   const t = useT(aAccount);
   const tc = useT(common);
+  const tp = useT(photo);
   const phone = useIsMobile(768);
   const group = useId();
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [picked, setPicked] = useState<OpenPhoto | null>(null);
   const [view, setView] = useState<CropView>({ x: 0, y: 0, zoom: 1 });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Đang mở tệp vừa chọn: ảnh HEIC có thể mất vài giây. */
+  const [opening, setOpening] = useState(false);
   /** Tăng khi đóng hộp hay chọn tệp khác: kết quả đọc tệp cũ thì bỏ. */
   const reading = useRef(0);
 
@@ -228,24 +187,28 @@ export function AvatarDialog({
     if (!file) return;
     const turn = ++reading.current;
     setError('');
-    const problem = fileProblem(file);
+    const problem = photoProblem(file);
     if (problem) {
+      setOpening(false);
       setPicked(null);
       setError(problem);
       return;
     }
+    setOpening(true);
     try {
-      const next = await readImage(file);
+      const next = await openPhoto(file);
       if (turn !== reading.current) {
         URL.revokeObjectURL(next.src);
         return;
       }
       setView(centerView(next.size));
       setPicked(next);
-    } catch {
+    } catch (e) {
       if (turn !== reading.current) return;
       setPicked(null);
-      setError(tr(aAccount, 'avatar.unreadable'));
+      setError(photoErrorText(e));
+    } finally {
+      if (turn === reading.current) setOpening(false);
     }
   };
 
@@ -281,11 +244,14 @@ export function AvatarDialog({
     );
   };
 
-  const upload = (photo: Picked) =>
+  const upload = (chosen: OpenPhoto) =>
     run(
       async () => {
         const body = new FormData();
-        body.append('file', await cropToFile(photo.element, view, photo.type));
+        body.append(
+          'file',
+          await cropToFile(chosen.element, view, chosen.transparent),
+        );
         return api<MeResponse>('/me/avatar/image', {
           method: 'PUT',
           query: { source: 'UPLOAD' },
@@ -320,7 +286,7 @@ export function AvatarDialog({
       <input
         ref={input}
         type="file"
-        accept={AVATAR_MIME_TYPES.join(',')}
+        accept={PHOTO_ACCEPT}
         hidden
         data-testid="avatar-file"
         onChange={(e) => void pick(e.target.files?.[0])}
@@ -340,10 +306,11 @@ export function AvatarDialog({
                 type="button"
                 variant="ghost"
                 className="dlg-lead"
-                disabled={busy}
+                disabled={busy || opening}
+                aria-busy={opening}
                 onClick={openFiles}
               >
-                {t('avatar.pickOther')}
+                {opening ? tp('opening') : t('avatar.pickOther')}
               </Button>
               {!phone && (
                 <Button
@@ -357,7 +324,7 @@ export function AvatarDialog({
               )}
               <Button
                 type="button"
-                disabled={busy}
+                disabled={busy || opening}
                 aria-busy={busy}
                 onClick={() => void upload(picked)}
               >
@@ -437,11 +404,12 @@ export function AvatarDialog({
                   variant="secondary"
                   size={phone ? 'sm' : 'md'}
                   icon={Upload}
-                  disabled={busy}
+                  disabled={busy || opening}
+                  aria-busy={opening}
                   aria-describedby={`${group}-types`}
                   onClick={openFiles}
                 >
-                  {t('avatar.upload')}
+                  {opening ? tp('opening') : t('avatar.upload')}
                 </Button>
                 {providerView && !usingProvider && (
                   <Button
@@ -458,7 +426,7 @@ export function AvatarDialog({
                 )}
               </div>
               <p className="hint avnow-types" id={`${group}-types`}>
-                {t('avatar.types', { max: AVATAR_MAX_BYTES / MB })}
+                {t('avatar.types', { max: PHOTO_MAX_BYTES / MB })}
               </p>
             </div>
             {alert}
