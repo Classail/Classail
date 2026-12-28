@@ -37,8 +37,7 @@ jest.mock('@classail/web-core/session', () => {
   return {
     ...actual,
     useMe: () => null,
-    useSession: (pick: (s: unknown) => unknown) =>
-      pick({ mode: 'learner', setMode: jest.fn() }),
+    useSession: (pick: (s: unknown) => unknown) => pick({ me: null }),
   };
 });
 jest.mock('../../shells', () => ({

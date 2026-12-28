@@ -43,7 +43,6 @@ export const ROUTE_TITLES: Record<string, MessageKey<typeof pageTitles.vi>> = {
   '/learn/assignments/[aid]/result': 'result',
   '/learn/essay-exams/[examId]': 'essayResult',
   '/learn/grades': 'grades',
-  '/learn/history': 'history',
   '/learn/join-class': 'joinGroup',
   '/learn/live': 'groupLive',
   '/notifications': 'notifications',

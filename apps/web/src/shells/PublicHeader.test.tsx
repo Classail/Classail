@@ -1,7 +1,7 @@
 import type { AnchorHTMLAttributes } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { MeResponse, Mode } from '@classail/contracts';
+import type { MeResponse } from '@classail/contracts';
 import { useSession } from '@classail/web-core/session';
 import { useLocale } from '@classail/web-core/i18n';
 import { useSettingsDialog } from '../lib/settingsDialog';
@@ -31,15 +31,15 @@ const me = {
   memberships: [],
 } as unknown as MeResponse;
 
-const signIn = (mode: Mode) =>
-  act(() => useSession.setState({ me, status: 'ready', mode, unread: 0 }));
+const signIn = () =>
+  act(() => useSession.setState({ me, status: 'ready', unread: 0 }));
 
 beforeEach(() => {
   phone = false;
   path = '/';
   act(() => {
     useLocale.setState({ locale: 'vi' });
-    useSession.setState({ me: null, status: 'anonymous', mode: 'teacher' });
+    useSession.setState({ me: null, status: 'anonymous' });
   });
 });
 
@@ -47,31 +47,28 @@ const href = (name: string) =>
   screen.getByRole('link', { name }).getAttribute('href');
 
 describe('PublicHeader: máy tính', () => {
-  it.each(['learner' as const, 'teacher' as const])(
-    'đã đăng nhập (giao diện cũ %s): cùng năm tab, không gắn vai trò',
-    (mode) => {
-      signIn(mode);
-      render(<PublicHeader />);
-      const tabs = within(
-        screen.getByRole('navigation', { name: 'Điều hướng' }),
-      ).getAllByRole('link');
-      expect(tabs.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-        ['Trang chủ', '/'],
-        ['Cộng đồng', '/explore'],
-        ['Nhóm', '/groups'],
-        ['Quiz', '/quizzes'],
-        ['Hoạt động', '/activities'],
-      ]);
-      expect(screen.queryByRole('link', { name: 'Vào làm việc' })).toBeNull();
-      const account = screen.getByRole('button', {
-        name: 'Tài khoản: Trần Minh Anh',
-      });
-      expect(within(account).getByText('Trần Minh Anh')).toBeTruthy();
-    },
-  );
+  it('đã đăng nhập: năm tab, không gắn vai trò', () => {
+    signIn();
+    render(<PublicHeader />);
+    const tabs = within(
+      screen.getByRole('navigation', { name: 'Điều hướng' }),
+    ).getAllByRole('link');
+    expect(tabs.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Trang chủ', '/'],
+      ['Cộng đồng', '/explore'],
+      ['Nhóm', '/groups'],
+      ['Quiz', '/quizzes'],
+      ['Hoạt động', '/activities'],
+    ]);
+    expect(screen.queryByRole('link', { name: 'Vào làm việc' })).toBeNull();
+    const account = screen.getByRole('button', {
+      name: 'Tài khoản: Trần Minh Anh',
+    });
+    expect(within(account).getByText('Trần Minh Anh')).toBeTruthy();
+  });
 
   it('menu tài khoản không còn mục đổi giao diện', async () => {
-    signIn('teacher');
+    signIn();
     render(<PublicHeader />);
     await userEvent.click(
       screen.getByRole('button', { name: 'Tài khoản: Trần Minh Anh' }),
@@ -93,7 +90,6 @@ describe('PublicHeader: máy tính', () => {
           memberships: [{ role: 'ADMIN' }],
         } as unknown as MeResponse,
         status: 'ready',
-        mode: 'admin',
       }),
     );
     render(<PublicHeader />);
@@ -115,14 +111,23 @@ describe('PublicHeader: máy tính', () => {
     ['/explore', 'Cộng đồng'],
     ['/practice/q1', 'Cộng đồng'],
     ['/learn', 'Trang chủ'],
+    ['/learn/grades', 'Trang chủ'],
+    ['/learn/assignments/a1/result', 'Trang chủ'],
+    ['/learn/join-class', 'Nhóm'],
     ['/groups/new', 'Nhóm'],
     ['/groups/0d000000-0000-4000-8000-000000000001', 'Nhóm'],
     ['/quizzes', 'Quiz'],
+    ['/quizzes/q1/publish', 'Quiz'],
     ['/activities', 'Hoạt động'],
+    ['/activities/a1/report', 'Hoạt động'],
+    ['/teacher/assignments/a1', 'Hoạt động'],
+    ['/teacher/subjects', 'Nhóm'],
+    ['/teacher/games', 'Quiz'],
+    ['/tournaments', 'Nhóm'],
     ['/help', null],
   ])('trang %s đánh dấu tab %s', (at, tab) => {
     path = at;
-    signIn('teacher');
+    signIn();
     render(<PublicHeader />);
     const marked = screen
       .getAllByRole('link')
@@ -164,7 +169,7 @@ describe('PublicHeader: điện thoại', () => {
   });
 
   it('đã đăng nhập: ☰ có năm mục, Trợ giúp, Cài đặt, Đăng xuất và tên tài khoản', async () => {
-    signIn('learner');
+    signIn();
     render(<PublicHeader title="Nhóm" />);
     const menu = await openMenu();
     expect(menu.getAllByRole('link').map((a) => a.textContent)).toEqual([
@@ -182,7 +187,7 @@ describe('PublicHeader: điện thoại', () => {
 
   it('chọn Trợ giúp thì ☰ đóng, kể cả khi đang ở trang Trợ giúp', async () => {
     path = '/help';
-    signIn('teacher');
+    signIn();
     render(<PublicHeader />);
     const menu = await openMenu();
     await userEvent.click(menu.getByRole('link', { name: 'Trợ giúp' }));
@@ -192,7 +197,7 @@ describe('PublicHeader: điện thoại', () => {
   });
 
   it('chọn Cài đặt thì ☰ đóng và hộp Cài đặt mở', async () => {
-    signIn('teacher');
+    signIn();
     render(<PublicHeader />);
     const menu = await openMenu();
     await userEvent.click(menu.getByRole('button', { name: 'Cài đặt' }));

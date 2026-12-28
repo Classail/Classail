@@ -16,7 +16,7 @@ import {
   type PictureGameContent,
 } from '@classail/contracts';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -60,9 +60,9 @@ export default function GameEditor() {
       retry={q.retry}
       apiError={q.error}
       loading={
-        <TeacherShell active="games" title={t('editor.loadingTitle')}>
+        <PageShell parent="games" title={t('editor.loadingTitle')}>
           <SkelCards n={3} />
-        </TeacherShell>
+        </PageShell>
       }
       error={{ title: t('editor.loadFailed') }}
     >
@@ -133,12 +133,13 @@ function Editor({ initial }: { initial: GameDetail }) {
   };
 
   return (
-    <TeacherShell
-      active="games"
-      title={title || t(`kind.${content.kind}`)}
+    <PageShell
+      parent="games"
+      title={t('editor.loadingTitle')}
+      name={title || t(`kind.${content.kind}`)}
       sub={`${t(`kind.${content.kind}`)} · ${issues.length ? t(issues.length === 1 ? 'editor.issuesLeftOne' : 'editor.issuesLeft', { count: issues.length }) : t('editor.valid')}${dirty ? ` · ${t('editor.unsaved')}` : ''}`}
       actions={
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <>
           <Button
             variant="ghost"
             icon={Trash2}
@@ -161,7 +162,7 @@ function Editor({ initial }: { initial: GameDetail }) {
           >
             {t('editor.present')}
           </Button>
-        </div>
+        </>
       }
     >
       <div style={{ display: 'grid', gap: 16 }}>
@@ -199,7 +200,7 @@ function Editor({ initial }: { initial: GameDetail }) {
           </Notice>
         )}
       </div>
-    </TeacherShell>
+    </PageShell>
   );
 }
 

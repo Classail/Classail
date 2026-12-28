@@ -10,10 +10,11 @@ import { api, errorMessage, isApiError } from '@classail/web-core/api';
 import {
   canRegisterOrg,
   isAdminAccount,
+  managesOrg,
   useMe,
   useSession,
 } from '@classail/web-core/session';
-import { P, homeFor } from '../../routes';
+import { P } from '../../routes';
 import { PublicFooter, PublicHeader } from '../../shells';
 import { PlanBanner } from '../../components/PlanBanner';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
@@ -34,7 +35,6 @@ export function Landing() {
   const mobile = useIsMobile();
   const nav = useNavigate();
   const me = useMe();
-  const mode = useSession((s) => s.mode);
   const loading = useSession((s) => s.status === 'loading');
   // Tài khoản quản trị tổ chức không có nhóm, quiz: xem Trang chủ như khách, kèm nút Vào làm việc.
   const working = !!me && !isAdminAccount(me);
@@ -209,8 +209,8 @@ export function Landing() {
           <Button type="submit" full disabled={checking}>
             {t('landing.join')}
           </Button>
-          {me ? (
-            <Button to={homeFor(mode)} variant="secondary" full>
+          {managesOrg(me) ? (
+            <Button to={P.orgMembers} variant="secondary" full>
               {ts('publicNav.work')}
               <Ic i={ArrowRight} size={18} />
             </Button>

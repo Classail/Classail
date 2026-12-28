@@ -17,7 +17,7 @@ import {
   StatusBadge,
   toast,
 } from '@classail/ui';
-import { LearnerShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { useApiQuery } from '@classail/web-core/query';
 import { api, errorMessage, isApiError } from '@classail/web-core/api';
 import { useMe } from '@classail/web-core/session';
@@ -74,14 +74,15 @@ export function Intro() {
     </Button>
   );
   const shell = (children: React.ReactNode, footer?: React.ReactNode) => (
-    <LearnerShell
-      title={asg?.title ?? t('intro.fallbackTitle')}
-      menu={false}
-      noBell
+    <PageShell
+      title={t('intro.fallbackTitle')}
+      name={asg?.title}
+      parent="home"
+      width={640}
       footer={footer}
     >
       {children}
-    </LearnerShell>
+    </PageShell>
   );
 
   if (q.state === 'loading')
@@ -147,12 +148,11 @@ export function Intro() {
           alignItems: 'flex-start',
         }}
       >
-        <h1 className="h3">{asg.title}</h1>
+        <p className="sm muted">{asg.className ?? t('card.viaLink')}</p>
         <StatusBadge
           kind={asg.status === 'OPEN' ? 'assign-open' : 'assign-closed'}
         />
       </div>
-      <p className="sm muted">{asg.className ?? t('card.viaLink')}</p>
       <div
         className="sm"
         style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}

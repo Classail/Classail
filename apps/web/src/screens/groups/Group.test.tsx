@@ -29,7 +29,6 @@ let me: {
 let search: URLSearchParams;
 const apiMock = jest.fn();
 const nav = jest.fn();
-const refreshTeacherClasses = jest.fn();
 
 jest.mock('@classail/web-core/router', () => {
   const { useReducer } = jest.requireActual('react');
@@ -63,7 +62,6 @@ jest.mock('@classail/web-core/session', () => ({
 // jsdom không có matchMedia.
 jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => false }));
 jest.mock('../../shells', () => ({
-  refreshTeacherClasses: () => refreshTeacherClasses(),
   PageShell: ({
     heading,
     actions,
@@ -192,7 +190,6 @@ beforeEach(() => {
   search = new URLSearchParams();
   usePlanDialog.setState({ feature: null });
   nav.mockReset();
-  refreshTeacherClasses.mockReset();
   apiMock.mockReset();
   apiMock.mockImplementation(
     async (
@@ -485,7 +482,7 @@ describe('Thành viên của nhóm', () => {
 });
 
 describe('Cài đặt nhóm', () => {
-  it('đổi tên thì tiêu đề và danh sách ở thanh bên cập nhật', async () => {
+  it('đổi tên thì tiêu đề cập nhật', async () => {
     const user = userEvent.setup();
     render(<Group />);
     await openTab(/Cài đặt/);
@@ -496,7 +493,6 @@ describe('Cài đặt nhóm', () => {
     expect(
       await screen.findByRole('heading', { name: 'CSC10004 · Nhóm 5' }),
     ).toBeInTheDocument();
-    expect(refreshTeacherClasses).toHaveBeenCalled();
   });
 
   it('tên trống thì báo dưới ô, không gọi máy chủ', async () => {
@@ -561,7 +557,6 @@ describe('Cài đặt nhóm', () => {
     expect(
       await screen.findByRole('button', { name: 'Mở live' }),
     ).toBeInTheDocument();
-    expect(refreshTeacherClasses).toHaveBeenCalledTimes(2);
   });
 });
 

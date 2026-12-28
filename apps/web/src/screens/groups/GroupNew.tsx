@@ -14,7 +14,7 @@ import {
 import { useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { common, useT } from '@classail/web-core/i18n';
-import { PageShell, refreshTeacherClasses } from '../../shells';
+import { PageShell } from '../../shells';
 import { PLAN_OFFER, refreshPlan, usePlan } from '../../lib/plan';
 import { useSettingsDialog } from '../../lib/settingsDialog';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
@@ -67,7 +67,6 @@ export default function GroupNew() {
         body: { name: name.trim(), kind: 'CLASS' },
       });
       toast(t('form.created'));
-      refreshTeacherClasses();
       void refreshPlan();
       nav(P.group(created.id));
     } catch (e2) {

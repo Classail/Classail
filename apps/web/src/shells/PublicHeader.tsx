@@ -17,11 +17,16 @@ import {
 } from 'lucide-react';
 import { Button, Drawer, Ic } from '@classail/ui';
 import { Link, useNavigate } from '@classail/web-core/router';
-import { isAdminAccount, useMe, useSession } from '@classail/web-core/session';
+import {
+  isAdminAccount,
+  managesOrg,
+  useMe,
+  useSession,
+} from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { MyAvatar } from '../components/AccountAvatar';
-import { P, homeFor } from '../routes';
+import { P } from '../routes';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { gHelp } from '../lib/i18n/messages/g-help';
@@ -45,18 +50,26 @@ const TABS: TabItem[] = [
 ];
 
 /**
- * Tab của trang đang mở. Tự chơi và mở phòng từ quiz công khai thuộc Cộng đồng; danh sách bài được giao (`/learn`) mở
- * từ Trang chủ nên thuộc Trang chủ. Trang khác (Trợ giúp, đăng nhập…) không chọn tab nào.
+ * Tab của trang đang mở. Tự chơi và mở phòng từ quiz công khai thuộc Cộng đồng; bài được giao, kết quả và điểm của mình
+ * (`/learn`) mở từ Trang chủ nên thuộc Trang chủ, riêng vào nhóm bằng mã thuộc Nhóm. Theo dõi bài giao thuộc Hoạt động;
+ * môn học, bài kiểm tra giấy, phòng thi, giải đấu mở từ Nhóm. Trang khác (Trợ giúp, đăng nhập…) không chọn tab nào.
  */
 function activeTab(path: string): TabId | null {
-  if (path === P.enter || path === P.myAssignments) return 'home';
+  if (path === P.enter) return 'home';
+  if (path === P.joinClass()) return 'groups';
+  if (path.startsWith('/teacher/assignments/')) return 'activities';
+  if (path.startsWith(P.games)) return 'quiz';
   const top = /^\/([a-z]+)/.exec(path);
   switch (top?.[1]) {
+    case 'learn':
+      return 'home';
     case 'explore':
     case 'practice':
     case 'play':
       return 'community';
     case 'groups':
+    case 'teacher':
+    case 'tournaments':
       return 'groups';
     case 'quizzes':
       return 'quiz';
@@ -75,8 +88,8 @@ function useTabs() {
 
 /**
  * Đầu trang chung của web (RB-149, DESIGN.md §3b): năm tab Trang chủ, Cộng đồng, Nhóm, Quiz, Hoạt động, chuông và menu
- * tài khoản. Khách thấy Trang chủ, Cộng đồng và Đăng nhập, Đăng ký. Tài khoản quản trị tổ chức không có nhóm, quiz nên
- * giữ nút Vào làm việc sang trang Thành viên. Điện thoại: các mục nằm trong drawer mở bằng ☰, `title` thay logo ở giữa.
+ * tài khoản. Khách thấy Trang chủ, Cộng đồng và Đăng nhập, Đăng ký. Tài khoản quản trị một tổ chức có thêm nút Vào làm
+ * việc sang trang Thành viên. Điện thoại: các mục nằm trong drawer mở bằng ☰, `title` thay logo ở giữa.
  */
 export function PublicHeader({
   title,
@@ -89,7 +102,6 @@ export function PublicHeader({
   const phone = useIsMobile(768);
   const me = useMe();
   const loading = useSession((s) => s.status === 'loading');
-  const mode = useSession((s) => s.mode);
   const t = useT(aShell);
   const active = activeTab(usePathname());
   const tabs = useTabs();
@@ -128,14 +140,14 @@ export function PublicHeader({
           <div className="topnav-end">
             {me ? (
               <>
-                {isAdminAccount(me) && (
-                  <Button to={homeFor(mode)} variant="secondary" size="sm">
+                {managesOrg(me) && (
+                  <Button to={P.orgMembers} variant="secondary" size="sm">
                     {t('publicNav.work')}
                     <Ic i={ArrowRight} size={16} />
                   </Button>
                 )}
                 <NotificationBell />
-                <AccountMenu compact showName noRole />
+                <AccountMenu compact showName />
               </>
             ) : (
               <>
@@ -174,7 +186,6 @@ function HomeLogo({ size }: { size: number }) {
 function PublicDrawer({ active }: { active: TabId | null }) {
   const me = useMe();
   const loading = useSession((s) => s.status === 'loading');
-  const mode = useSession((s) => s.mode);
   const signOut = useSession((s) => s.signOut);
   const nav = useNavigate();
   const t = useT(aShell);
@@ -224,8 +235,8 @@ function PublicDrawer({ active }: { active: TabId | null }) {
                 {t(`publicNav.${tab.id}`)}
               </Link>
             ))}
-            {me && isAdminAccount(me) && (
-              <Link to={homeFor(mode)} className="navitem" onClick={close}>
+            {managesOrg(me) && (
+              <Link to={P.orgMembers} className="navitem" onClick={close}>
                 <Ic i={ArrowRight} size={20} />
                 {t('publicNav.work')}
               </Link>

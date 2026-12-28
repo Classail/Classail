@@ -348,14 +348,7 @@ export function ActivatePage() {
   }
 
   return (
-    <LearnerShell
-      role="invite"
-      sidebar={false}
-      menu={false}
-      noBell
-      title={t('activate.title')}
-      footer={footer}
-    >
+    <LearnerShell role="invite" title={t('activate.title')} footer={footer}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <LogoMark wordmark />
       </div>

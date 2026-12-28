@@ -1,38 +1,5 @@
 /* Giải đấu (F61): chỉ bố cục riêng của các màn giải; nút, thẻ, nhãn, bảng dùng class chung ở clay.css. */
 
-.actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.footerActions {
-  display: grid;
-  gap: 10px;
-}
-.footerActions > * {
-  width: 100%;
-}
-
-.learnerHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-.learnerHead p {
-  max-width: 64ch;
-}
-/* Khung mobile của LearnerShell đã cách các khối 16px. */
-@media (max-width: 767.98px) {
-  .learnerHead {
-    margin-bottom: 0;
-  }
-}
-
 .scope {
   display: inline-flex;
   align-items: center;

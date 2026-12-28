@@ -6,7 +6,6 @@ import { validateLiveForm } from '@classail/contracts';
 import { Button, Dialog, TextField, toast } from '@classail/ui';
 import { api, errorMessage, fieldErrors } from '@classail/web-core/api';
 import { common, useT } from '@classail/web-core/i18n';
-import { refreshTeacherClasses } from '../../shells';
 import { ProChip } from '../../components/ProChip';
 import { refreshPlan, usePlan, usePlanDialog } from '../../lib/plan';
 import { eClass } from '../../lib/i18n/messages/e-class';
@@ -61,7 +60,6 @@ function NameSection({ cls, onChange, onFail, draft, onDraft }: Props) {
       });
       onChange(saved);
       onDraft({ ...draft, name: undefined });
-      refreshTeacherClasses();
       toast(t('detail.rename.done'));
     } catch (cause) {
       const fe = fieldErrors(cause);
@@ -189,7 +187,6 @@ function ArchiveSection({ cls, onChange, onFail }: Props) {
       });
       setOpen(false);
       onChange(next);
-      refreshTeacherClasses();
       void refreshPlan();
       toast(t('detail.archive.done'));
     }, t('detail.archive.failed'));

@@ -1237,12 +1237,7 @@
   .mdrawer-close:hover {
     background: var(--side-hover);
   }
-  .m .btn.mdrawer-pin {
-    height: 44px;
-    min-height: 44px;
-    margin: 2px 0 10px;
-  }
-  /* Mục trong drawer cao 44 (vùng chạm), mục Tài khoản là nút, kiểu nút mặc định đã bỏ ở `.navitem`. */
+  /* Mục trong drawer cao 44 (vùng chạm), mục Cài đặt là nút, kiểu nút mặc định đã bỏ ở `.navitem`. */
   .mdrawer .navitem {
     height: 44px;
   }

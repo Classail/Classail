@@ -14,7 +14,7 @@ import {
   type PictureGameContent,
 } from '@classail/contracts';
 import { useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -84,9 +84,9 @@ export default function GamePlay() {
       retry={q.retry}
       apiError={q.error}
       loading={
-        <TeacherShell active="games" title={t('play.loadingTitle')}>
+        <PageShell parent="games" title={t('play.loadingTitle')}>
           <SkelCards n={2} />
-        </TeacherShell>
+        </PageShell>
       }
       error={{ title: t('play.loadFailed') }}
     >
@@ -94,7 +94,11 @@ export default function GamePlay() {
         (q.data.valid ? (
           <Play game={q.data} />
         ) : (
-          <TeacherShell active="games" title={q.data.title}>
+          <PageShell
+            parent="games"
+            title={t('play.loadingTitle')}
+            name={q.data.title}
+          >
             <EmptyState
               title={t('play.invalidTitle')}
               text={t(
@@ -107,7 +111,7 @@ export default function GamePlay() {
             <div style={{ marginTop: 12 }}>
               <Button to={P.gameEdit(q.data.id)}>{t('play.openToEdit')}</Button>
             </div>
-          </TeacherShell>
+          </PageShell>
         ))}
     </Gate>
   );
@@ -174,9 +178,10 @@ function Setup({
   };
   const picked = withGroups.find((c) => c.id === fromClass);
   return (
-    <TeacherShell
-      active="games"
-      title={game.title}
+    <PageShell
+      parent="games"
+      title={t('play.loadingTitle')}
+      name={game.title}
       sub={`${t(`kind.${game.kind}`)} · ${t(game.itemCount === 1 ? 'itemsOne' : 'items', { count: game.itemCount })} · ${t('play.onScreen')}`}
       actions={
         <Button variant="secondary" to={P.gameEdit(game.id)}>
@@ -291,7 +296,7 @@ function Setup({
           </Button>
         </div>
       </Card>
-    </TeacherShell>
+    </PageShell>
   );
 }
 

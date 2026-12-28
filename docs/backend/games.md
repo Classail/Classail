@@ -39,8 +39,8 @@ Bảng `games` (DR-23): chủ, loại (`GameKind`), tên, `content` (JSON `GameC
 
 ## 5. Màn hình web
 
-| Đường dẫn                  | Màn                                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------------------- |
-| `/teacher/games`           | Danh sách, tạo Ô chữ hay Lật tranh (mục "Trò chơi" ở thanh bên, chỉ Giảng viên trong tổ chức) |
-| `/teacher/games/{id}`      | Soạn: báo lỗi tại chỗ, xem trước bảng ô chữ, tải ảnh và chọn lưới                             |
-| `/teacher/games/{id}/play` | Trình chiếu                                                                                   |
+| Đường dẫn                  | Màn                                                                         |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `/teacher/games`           | Danh sách, tạo Ô chữ hay Lật tranh (nút "Trò chơi" ở trang Quiz khi bật cờ) |
+| `/teacher/games/{id}`      | Soạn: báo lỗi tại chỗ, xem trước bảng ô chữ, tải ảnh và chọn lưới           |
+| `/teacher/games/{id}/play` | Trình chiếu                                                                 |

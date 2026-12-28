@@ -837,7 +837,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   3. Mở `/?settings=account`, xem khối lời mời đang chờ.
 - Kết quả mong đợi:
   - Bước 1: mở `/invitations/<memberId>` đúng lời mời; thông báo được đánh dấu đã đọc.
-  - Bước 2: mở `/learn/history`.
+  - Bước 2: mở `/activities?tab=joined`.
   - Bước 3: hộp Cài đặt liệt kê lời mời đang chờ (`GET /me/invitations`), lời mời quá 7 ngày ghi đã hết hạn theo giờ máy chủ.
 
 ## TC-ACC-045: Thông báo viết theo ngôn ngữ người nhận

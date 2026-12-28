@@ -97,7 +97,7 @@ export const gHelp = defineMessages(
       },
       grades: {
         title: 'Xem điểm',
-        s1: 'Điểm bài về nhà hiện khi giảng viên đóng bài. Ở mục Hoạt động, bấm Lịch sử của tôi rồi mở bài đã nộp để xem điểm và Xem lại từng câu.',
+        s1: 'Điểm bài về nhà hiện khi giảng viên đóng bài. Ở mục Hoạt động, mở Tôi tham gia rồi bấm vào bài đã nộp để xem điểm và Xem lại từng câu.',
         s2: 'Ở Trang chủ, bấm Mọi bài rồi Điểm của tôi để xem điểm từng lớp theo thang 10 và điểm trung bình. Mục chưa làm ghi Chưa tham gia.',
         s3: 'Điểm live hiện khi phiên kết thúc.',
       },
@@ -218,7 +218,7 @@ export const gHelp = defineMessages(
       },
       grades: {
         title: 'See your grades',
-        s1: 'Homework scores appear when your teacher closes the assignment. Under Activities, select My history and open a submitted assignment to see the score and Review each question.',
+        s1: 'Homework scores appear when your teacher closes the assignment. Under Activities, open Joined and select a submitted assignment to see the score and Review each question.',
         s2: 'On Home, select All assignments, then My grades to see your scores for each class out of 10 and your average. Items you did not take show Not taken.',
         s3: 'Live scores appear when the session ends.',
       },

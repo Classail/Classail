@@ -12,7 +12,7 @@ import {
   type QuestionImportFormat,
   type QuestionType,
 } from '@classail/contracts';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { Button, Card, Tabs, toast } from '@classail/ui';
 import { downloadFile, errorMessage } from '@classail/web-core/api';
 import { tr, useT } from '@classail/web-core/i18n';
@@ -203,7 +203,7 @@ export default function ImportFormatGuide() {
           : t('columns.options', { max: QUESTION_LIMITS.optionMaxLength });
 
   return (
-    <TeacherShell active="quiz" title={t('title')} sub={t('sub')}>
+    <PageShell parent="quiz" title={t('title')} sub={t('sub')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <Card as="section" style={sectionStyle} aria-labelledby="import-rules">
           <h2 id="import-rules" className="h3">
@@ -415,6 +415,6 @@ export default function ImportFormatGuide() {
           </Card>
         </Tabs>
       </div>
-    </TeacherShell>
+    </PageShell>
   );
 }

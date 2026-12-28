@@ -80,6 +80,12 @@ const nextConfig = {
         destination: '/groups',
         permanent: false,
       },
+      // Lịch sử của giao diện Người học cũ là mục Tôi tham gia của Hoạt động (RB-149).
+      {
+        source: '/learn/history',
+        destination: '/activities?tab=joined',
+        permanent: false,
+      },
     ];
   },
 };
