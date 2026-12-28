@@ -387,10 +387,10 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   5. Gọi lại `GET /api/v1/me`, tải lại `/quizzes`.
 - Kết quả mong đợi:
   - Bước 1: `termsAcceptedVersion: null`, `mustAcceptTerms: true`.
-  - Bước 2: mọi trang làm việc chỉ hiện màn điều khoản có tiêu đề "Đồng ý điều khoản sử dụng", phiên bản `1.1`, toàn văn Điều khoản và Chính sách, nút "Tôi đã đọc và đồng ý" và nút Đăng xuất; không hiện nội dung trang. `/terms`, `/privacy` vẫn mở được.
+  - Bước 2: mọi trang làm việc chỉ hiện màn điều khoản có tiêu đề "Đồng ý điều khoản sử dụng", phiên bản `1.2`, toàn văn Điều khoản và Chính sách, nút "Tôi đã đọc và đồng ý" và nút Đăng xuất; không hiện nội dung trang. `/terms`, `/privacy` vẫn mở được.
   - Bước 3: nút bị khoá kèm câu "Cuộn đến cuối văn bản để bấm đồng ý."; tới cuối thì nút mở, cuộn ngược lên vẫn bấm được. Màn đủ cao để thấy hết văn bản thì nút mở ngay.
   - Bước 4: `POST /me/terms-acceptance` trả `200`, trang làm việc hiện ra.
-  - Bước 5: `termsAcceptedVersion: "1.1"`, `mustAcceptTerms: false`; database lưu thời điểm đồng ý; tải lại không hỏi lại.
+  - Bước 5: `termsAcceptedVersion: "1.2"`, `mustAcceptTerms: false`; database lưu thời điểm đồng ý; tải lại không hỏi lại.
 
 ## TC-ACC-020: Đổi phiên bản điều khoản thì hỏi lại
 
@@ -399,12 +399,12 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Loại: Chức năng
 - Mức: API e2e
 - Tự động: Ứng viên: API e2e
-- Tiền điều kiện: Postgres e2e; `ha.nt@hcmus.edu.vn` đã đồng ý `1.1`.
+- Tiền điều kiện: Postgres e2e; `ha.nt@hcmus.edu.vn` đã đồng ý `1.2`.
 - Bước:
   1. Đặt `accounts.terms_version = '1.0'` cho Hà (giả lập điều khoản lên phiên bản mới).
   2. Gọi `GET /api/v1/me` bằng tài khoản Hà.
   3. Trên web, mở `/quizzes`.
-  4. Gọi `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "1.1" }`.
+  4. Gọi `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "1.2" }`.
 - Kết quả mong đợi:
   - Bước 2: `termsAcceptedVersion: "1.0"`, `mustAcceptTerms: true`.
   - Bước 3: web chặn trang làm việc và hiện màn điều khoản.
@@ -421,7 +421,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Bước:
   1. `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "0.9" }`.
   2. Gửi body rỗng `{}`.
-  3. Gửi `{ "termsVersion": "1.1" }` hai lần liên tiếp.
+  3. Gửi `{ "termsVersion": "1.2" }` hai lần liên tiếp.
 - Kết quả mong đợi:
   - Bước 1: `409 TERMS_VERSION_OUTDATED`, "Điều khoản đã được cập nhật. Hãy tải lại trang và xem phiên bản mới."; không ghi gì.
   - Bước 2: `400 VALIDATION_FAILED`, lỗi ở trường `termsVersion`, câu tiếng Việt.

@@ -183,9 +183,9 @@ export interface UpdateNotificationRequest {
 // ---------- Quyền dữ liệu cá nhân (BR-14, RB-62 đến RB-66, F36) ----------
 
 /** Phiên bản điều khoản sử dụng và chính sách quyền riêng tư hiện hành. Đổi nội dung trang pháp lý thì tăng số này. */
-export const LEGAL_TERMS_VERSION = '1.1';
+export const LEGAL_TERMS_VERSION = '1.2';
 /** Ngày hiệu lực hiện trên trang pháp lý (YYYY-MM-DD). */
-export const LEGAL_TERMS_EFFECTIVE_DATE = '2026-12-27';
+export const LEGAL_TERMS_EFFECTIVE_DATE = '2026-12-28';
 
 /** Tên hiện thay cho tài khoản đã xoá ở báo cáo, bảng điểm, danh sách lớp (RB-64). */
 export const DELETED_ACCOUNT_NAME = 'Tài khoản đã xoá';

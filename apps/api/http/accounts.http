@@ -87,7 +87,7 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "termsVersion": "1.1"
+  "termsVersion": "1.2"
 }
 
 ### Có xoá được tài khoản không, lý do chặn (RB-65, F36)
