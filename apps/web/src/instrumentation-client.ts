@@ -1,3 +1,5 @@
+import { startWebAnalytics } from '@/lib/webAnalytics';
+
 // Theo dõi lỗi trình duyệt bằng Sentry (F37, NFR-11). Chỉ bật khi có NEXT_PUBLIC_SENTRY_DSN; tải SDK sau để không làm
 // nặng lần mở trang đầu. Không gửi email, tên, đáp án hay token: tắt thu thập dữ liệu người dùng, bỏ query và hash
 // của mọi URL (liên kết kích hoạt, đặt lại mật khẩu mang token trong URL).
@@ -47,3 +49,5 @@ if (dsn) {
     });
   });
 }
+
+startWebAnalytics(process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN);
