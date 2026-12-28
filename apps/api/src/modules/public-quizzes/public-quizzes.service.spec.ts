@@ -17,20 +17,10 @@ import {
   type PublicQuizzesRepository,
 } from './public-quizzes.repository';
 import { PublicQuizzesService } from './public-quizzes.service';
-import { avatarSelect, AvatarImageStore } from '../accounts/avatar.image-store';
 import { QUIZ_COVER_IMAGE_STORE } from '../quizzes/quiz-cover.image-store';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
 // Kiểm tra quyền, điều kiện quiz và dữ liệu truyền xuống repository.
-
-const AVATAR = { kind: 'PRESET', preset: 'avatar-01' };
-/** Cột ảnh đại diện của tài khoản chưa có ảnh (RB-150). */
-const NO_AVATAR = {
-  avatarChoice: 'PROVIDER' as const,
-  avatarPreset: null,
-  avatarImagePath: null,
-  providerAvatarPath: null,
-};
 
 const QUAN_TRI: AuthUser = {
   kind: 'ORG_ADMIN',
@@ -72,7 +62,7 @@ const publicQuizListItem = (
 ): PublicQuizListItem => ({
   id: QUIZ_ID,
   ownerId: '11111111-1111-4111-8111-111111111111',
-  owner: { ...NO_AVATAR, name: 'Nguyễn Thu Hà' },
+  owner: { name: 'Nguyễn Thu Hà' },
   title: 'Cây AVL và cây đỏ-đen',
   description: 'Ôn tập CSC10004',
   status: 'PUBLISHED',
@@ -94,7 +84,7 @@ const publicQuiz = (
 ): PublicQuizWithQuestions => ({
   id: '33333333-3333-4333-8333-333333333333',
   ownerId: '11111111-1111-4111-8111-111111111111',
-  owner: { ...NO_AVATAR, name: 'Nguyễn Thu Hà', suspendedAt: null },
+  owner: { name: 'Nguyễn Thu Hà', suspendedAt: null },
   title: 'Cây AVL và cây đỏ-đen',
   description: 'Ôn tập CSC10004',
   status: 'PUBLISHED',
@@ -140,13 +130,6 @@ async function setup() {
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: ConfigService, useValue: { get: jest.fn() } },
       { provide: QUIZ_COVER_IMAGE_STORE, useValue: covers },
-      {
-        provide: AvatarImageStore,
-        useValue: {
-          views: (accounts: unknown[]) =>
-            Promise.resolve(accounts.map(() => AVATAR)),
-        },
-      },
     ],
   }).compile();
   return { service: moduleRef.get(PublicQuizzesService), repo, covers };
@@ -278,7 +261,6 @@ describe('PublicQuizzesService', () => {
         title: item.title,
         description: item.description,
         authorName: 'Nguyễn Thu Hà',
-        authorAvatar: AVATAR,
         questionCount: 2,
         plays: 128,
         updatedAt: NOW.toISOString(),
@@ -302,7 +284,7 @@ describe('PublicQuizzesService', () => {
       ],
       [
         'của tác giả bị quản trị nền tảng khoá (RB-118)',
-        { owner: { ...NO_AVATAR, name: 'Nguyễn Thu Hà', suspendedAt: NOW } },
+        { owner: { name: 'Nguyễn Thu Hà', suspendedAt: NOW } },
       ],
     ])('trả QUIZ_NOT_PUBLIC với quiz %s (RB-45)', async (_label, patch) => {
       const { service, repo } = await setup();
@@ -327,7 +309,6 @@ describe('PublicQuizzesService', () => {
       );
       const detail = await service.get(QUIZ_ID);
       expect(detail.authorName).toBe('Nguyễn Thu Hà');
-      expect(detail.authorAvatar).toEqual(AVATAR);
       expect(detail.questionCount).toBe(2);
       expect(detail.questions).toEqual([
         { index: 0, text: first.text, options: first.options },
@@ -507,9 +488,7 @@ describe('PublicQuizzesService', () => {
     it('tác giả bị khoá (RB-118) thì không tự chơi, không ghi lượt', async () => {
       const { service, repo } = await setup();
       repo.findById.mockResolvedValue(
-        publicQuiz({
-          owner: { ...NO_AVATAR, name: 'Nguyễn Thu Hà', suspendedAt: NOW },
-        }),
+        publicQuiz({ owner: { name: 'Nguyễn Thu Hà', suspendedAt: NOW } }),
       );
       await expect(
         service.recordPlay(undefined, QUIZ_ID),
@@ -572,7 +551,7 @@ describe('PublicQuizzesService', () => {
       expect(findMany).toHaveBeenCalledWith({
         where: { id: { in: [OTHER_QUIZ_ID, QUIZ_ID] } },
         include: {
-          owner: { select: { name: true, ...avatarSelect } },
+          owner: { select: { name: true } },
           _count: { select: { questions: true } },
         },
       });
@@ -618,7 +597,7 @@ describe('PublicQuizzesService', () => {
         skip: 20,
         take: 10,
         include: {
-          owner: { select: { name: true, ...avatarSelect } },
+          owner: { select: { name: true } },
           _count: { select: { questions: true } },
         },
       });
@@ -633,7 +612,7 @@ describe('PublicQuizzesService', () => {
       expect(findUnique).toHaveBeenCalledWith({
         where: { id: QUIZ_ID },
         include: {
-          owner: { select: { name: true, suspendedAt: true, ...avatarSelect } },
+          owner: { select: { name: true, suspendedAt: true } },
           questions: { orderBy: { position: 'asc' } },
         },
       });

@@ -20,7 +20,6 @@ import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { toQuestionInput } from '../../common/questions';
-import { AvatarImageStore } from '../accounts/avatar.image-store';
 import {
   toPracticeSnapshot,
   toPublicQuizDetail,
@@ -65,7 +64,6 @@ export class PublicQuizzesService {
     // Ảnh bìa quiz (RB-101), cùng bucket `quiz-covers` với mô-đun quizzes.
     @Inject(QUIZ_COVER_IMAGE_STORE)
     private readonly covers: QuizCoverImageStore,
-    private readonly avatars: AvatarImageStore,
   ) {}
 
   /**
@@ -75,7 +73,7 @@ export class PublicQuizzesService {
    * - `q` (bỏ khoảng trắng hai đầu, rỗng thì như không tìm) tìm trong tên quiz, mô tả và tên tác giả, không phân
    *   biệt hoa thường và dấu tiếng Việt (repository); sort mặc định "-plays", cho phép plays, updatedAt, title
    *   (toOrderBy ở common/http/paginated.ts), phân trang bằng toSkipTake và paginate, thứ tự ổn định giữa các trang;
-   * - chỉ tên hiển thị và ảnh đại diện (RB-150) của tác giả, không email (RB-45) — toPublicQuizSummary;
+   * - chỉ tên hiển thị của tác giả, không email (RB-45) — toPublicQuizSummary;
    * - mỗi thẻ có URL ảnh bìa có hạn (RB-101) và ratingAverage, ratingCount (RB-102; dưới 3 lượt thì ratingAverage
    *   null). Kho ảnh lỗi thì thẻ không có ảnh, danh sách vẫn trả.
    */
@@ -87,19 +85,15 @@ export class PublicQuizzesService {
         plays: 'desc',
       }),
     });
-    const [covers, avatars] = await Promise.all([
-      this.covers.signedUrls(
-        items.flatMap((item) =>
-          item.coverImagePath ? [item.coverImagePath] : [],
-        ),
+    const covers = await this.covers.signedUrls(
+      items.flatMap((item) =>
+        item.coverImagePath ? [item.coverImagePath] : [],
       ),
-      this.avatars.views(items.map((item) => item.owner)),
-    ]);
+    );
     const ratings = await this.repo.ratingStats(items.map((item) => item.id));
     return paginate(
-      items.map((item, i) =>
+      items.map((item) =>
         toPublicQuizSummary(item, {
-          authorAvatar: avatars[i],
           cover: item.coverImagePath
             ? (covers.get(item.coverImagePath) ?? null)
             : null,
@@ -121,17 +115,13 @@ export class PublicQuizzesService {
    */
   async get(quizId: string, user?: AuthUser): Promise<PublicQuizDetail> {
     const quiz = await this.findPlayable(quizId);
-    const [cover, [authorAvatar]] = await Promise.all([
-      this.coverOf(quiz.coverImagePath),
-      this.avatars.views([quiz.owner]),
-    ]);
+    const cover = await this.coverOf(quiz.coverImagePath);
     const [stats, mine] = await Promise.all([
       this.repo.ratingStats([quiz.id]),
       user ? this.repo.findRating(quiz.id, user.id) : Promise.resolve(null),
     ]);
     return toPublicQuizDetail(quiz, {
       cover,
-      authorAvatar,
       rating: stats.get(quiz.id),
       myRating: mine?.stars ?? null,
     });

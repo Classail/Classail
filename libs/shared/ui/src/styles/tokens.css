@@ -29,6 +29,8 @@
   /* Cát: chỉ dùng cho ảnh đại diện (.avatar), không dùng cho nhãn hay trạng thái */
   --sand: #dec6a2;
   --on-sand: #443b2c;
+  /* Viền mảnh quanh ảnh đại diện (.avatar.has-img) */
+  --avatar-edge: rgba(4, 48, 66, 0.14);
   --coral: #e4572e;
 
   /* Thương hiệu (ui/Brand.tsx): viền trong ô logo (chỉ có trên nền tối), màu chữ Classail */
@@ -166,6 +168,7 @@
  * luôn là sân khấu dù khu làm việc đang tối.
  */
 :root[data-theme='dark'] {
+  --avatar-edge: rgba(246, 240, 231, 0.28);
   --bg: #061822;
   --surface: #0c2533;
   --muted: #12303f;

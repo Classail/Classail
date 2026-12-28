@@ -118,6 +118,34 @@ export async function isOAuthProviderEnabled(
   return settings.external?.[provider] === true;
 }
 
+/** Nhà cung cấp của lần đăng nhập đang dở, giữ trong tab qua lúc rời trang rồi quay về `/auth/callback`. */
+const OAUTH_PROVIDER_KEY = 'aq-oauth-provider';
+
+/**
+ * Lấy một lần nhà cung cấp vừa đăng nhập. Không đọc từ `app_metadata.provider` vì đó là nhà cung cấp đầu tiên của tài
+ * khoản: tài khoản nối cả Google lẫn Microsoft sẽ nhầm token của bên này sang bên kia.
+ */
+export function takeOAuthProvider(): string | null {
+  try {
+    const provider = sessionStorage.getItem(OAUTH_PROVIDER_KEY);
+    sessionStorage.removeItem(OAUTH_PROVIDER_KEY);
+    return provider;
+  } catch {
+    return null;
+  }
+}
+
+/** Nhà cung cấp của ảnh đại diện đăng nhập; null khi tài khoản nối cả hai hay không rõ. */
+export async function getPhotoProvider(): Promise<OAuthProvider | null> {
+  const session = await getSession().catch(() => null);
+  const linked: unknown = session?.user.app_metadata.providers;
+  if (!Array.isArray(linked)) return null;
+  const google = linked.includes('google');
+  const azure = linked.includes('azure');
+  if (google === azure) return null;
+  return google ? 'google' : 'azure';
+}
+
 /** Bắt đầu đăng nhập hoặc đăng ký bằng Google/Microsoft (F65, BR-TEA-01). */
 export async function signInWithOAuth(
   provider: OAuthProvider,
@@ -134,12 +162,19 @@ export async function signInWithOAuth(
   const callback = new URL('/auth/callback', window.location.origin);
   if (returnTo) callback.searchParams.set('returnTo', returnTo);
 
+  try {
+    sessionStorage.setItem(OAUTH_PROVIDER_KEY, provider);
+  } catch {
+    // Trình duyệt chặn lưu: vẫn đăng nhập được, chỉ không lấy ảnh Microsoft.
+  }
+
   const { data, error } = await sb.auth.signInWithOAuth({
     provider,
     options: {
       redirectTo: callback.toString(),
       // Supabase chỉ tự xin `openid` với Microsoft; thiếu `profile` thì Microsoft không gửi họ tên (SCRUM-374).
-      ...(provider === 'azure' ? { scopes: 'email profile' } : {}),
+      // `User.Read` để đọc ảnh đại diện từ Microsoft Graph (microsoft-photo.ts).
+      ...(provider === 'azure' ? { scopes: 'email profile User.Read' } : {}),
     },
   });
   if (error) throw error;

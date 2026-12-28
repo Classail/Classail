@@ -1261,6 +1261,15 @@
     gap: 10px;
     padding-top: 4px;
   }
+  /* Nút phụ đứng riêng ở đầu hàng nút, ví dụ Gỡ ảnh. */
+  .dlg-actions > .dlg-lead {
+    margin-right: auto;
+  }
+  .dlg-panel .dlg-actions {
+    margin: 0 -24px;
+    padding: 16px 24px 0;
+    border-top: 1px solid var(--border);
+  }
   @keyframes dlgSheetUp {
     from {
       transform: translateY(100%);
@@ -1527,6 +1536,25 @@
     }
     .dlg-actions > .btn {
       width: 100%;
+    }
+    .dlg.dlg-panel {
+      height: 100dvh;
+      max-height: none;
+      padding-bottom: 0;
+      border-radius: 0;
+    }
+    .dlg-panel .dlg-grab {
+      display: none;
+    }
+    .dlg-panel .dlg-body {
+      flex: 1 0 auto;
+    }
+    .dlg-panel .dlg-actions {
+      position: sticky;
+      bottom: 0;
+      margin: 0 -16px;
+      padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+      background: var(--surface);
     }
   }
   /* app.css tắt mọi animation khi giảm chuyển động (luật ngoài layer, !important); luật !important trong layer thắng

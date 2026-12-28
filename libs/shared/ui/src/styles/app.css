@@ -319,6 +319,25 @@
   background: var(--rk-bg);
   color: var(--rk-fg);
 }
+/* Có ảnh (AccountAvatar): ảnh vuông cắt tròn, viền mảnh để ảnh sáng không lẫn vào nền. Chữ cái đầu giữ `.avatar`. */
+.avatar.has-img {
+  position: relative;
+  overflow: hidden;
+  background: var(--muted);
+}
+.avatar.has-img > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar.has-img::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--avatar-edge);
+}
 /* Ảnh đại diện ở chân thanh bên: nền màu vai trò, chữ trắng, huy hiệu 18px chứa biểu tượng ở góc dưới phải */
 .avatar.role-avatar {
   position: relative;
@@ -796,6 +815,174 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
+  }
+  /* Ảnh nhỏ đứng trước tên (bảng điểm). */
+  .person {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* Ô tên đầu dòng bảng điểm: chữ như ô dữ liệu, không như tiêu đề cột. */
+  .table .th-person {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--ink);
+  }
+  .table .th-person > .person {
+    gap: 10px;
+  }
+  .table tr:last-child > .th-person {
+    border-bottom: 0;
+  }
+  /* Hộp Đổi ảnh đại diện (AvatarSettings, AV-02…AV-06). */
+  .avdlg {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .avnow {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 20px;
+  }
+  .avnow > .avatar {
+    grid-row: 1 / span 3;
+  }
+  .avnow-name {
+    overflow-wrap: anywhere;
+  }
+  .avnow-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 12px 0 8px;
+  }
+  .avset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .avset > legend {
+    padding: 0 0 14px;
+  }
+  .avpick {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .avpick-item {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .avpick-item > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  .avpick-item > .avatar {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .avpick-item:hover {
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 5px var(--border-strong);
+  }
+  .avpick-item:has(> input:checked) {
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 6px var(--primary);
+  }
+  .avpick-item:has(> input:focus-visible) {
+    outline: 3px solid var(--focus, var(--primary));
+    outline-offset: 7px;
+  }
+  .avpick-tick {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--surface);
+    box-shadow: 0 0 0 2px var(--surface);
+    pointer-events: none;
+  }
+  .avcrop {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #043042;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .avcrop:active {
+    cursor: grabbing;
+  }
+  .avcrop:focus-visible {
+    outline: 3px solid var(--focus, var(--primary));
+    outline-offset: 3px;
+  }
+  .avcrop > img {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+  }
+  .avcrop > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .avzoom {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 24px;
+    margin: 0;
+    accent-color: var(--primary);
+  }
+  @media (max-width: 767.98px) {
+    .avnow {
+      column-gap: 16px;
+    }
+    .avnow > .avatar {
+      grid-row: 1;
+    }
+    .avnow-actions,
+    .avnow-types {
+      grid-column: 1 / -1;
+    }
+    .avnow-actions {
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .avpick {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .avcrop {
+      margin: 0 -16px;
+      border-radius: 0;
+    }
+    .btn.avremove {
+      color: var(--danger);
+    }
   }
   .member-cell {
     display: flex;

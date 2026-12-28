@@ -23,6 +23,10 @@
       "types": "./src/i18n/messages/*.ts",
       "default": "./src/i18n/messages/*.ts"
     },
+    "./microsoft-photo": {
+      "types": "./src/microsoft-photo.ts",
+      "default": "./src/microsoft-photo.ts"
+    },
     "./query": {
       "types": "./src/query.ts",
       "default": "./src/query.ts"

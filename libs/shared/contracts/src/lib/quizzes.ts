@@ -1,6 +1,5 @@
 // Nhóm quiz (SCRUM-91), quiz công khai (BR-GST-06, RB-45), ảnh bìa (BR-22, RB-101), đánh giá sao (BR-23, RB-102) và
 // giải thích đáp án (BR-24, RB-103: trường `explanation` ở question-types.ts).
-import type { AvatarView } from './accounts';
 import type { Id, IsoDate } from './http';
 import type {
   AnswerGrade,
@@ -204,8 +203,6 @@ export interface PublicQuizSummary {
   title: string;
   description: string;
   authorName: string;
-  /** Ảnh đại diện của tác giả (RB-150); null thì hiện chữ cái đầu của tên. */
-  authorAvatar?: AvatarView | null;
   questionCount: number;
   plays: number;
   updatedAt: IsoDate;

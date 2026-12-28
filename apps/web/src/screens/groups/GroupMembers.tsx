@@ -27,9 +27,10 @@ import {
 } from '@classail/ui';
 import { Link, useNavigate } from '@classail/web-core/router';
 import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
-import { initials, useMe } from '@classail/web-core/session';
+import { useMe } from '@classail/web-core/session';
 import { common, useT } from '@classail/web-core/i18n';
 import { refreshTeacherClasses } from '../../shells';
+import { AccountAvatar } from '../../components/AccountAvatar';
 import { ProChip } from '../../components/ProChip';
 import { SearchBox } from '../../components/SearchBox';
 import { foldText } from '../../lib/foldText';
@@ -56,7 +57,7 @@ import { useAction } from './useAction';
 
 type Row = Pick<
   ClassMemberView,
-  'accountId' | 'name' | 'email' | 'joinedAt'
+  'accountId' | 'name' | 'email' | 'joinedAt' | 'avatar'
 > & {
   /** null: dòng của chính Chủ nhóm, không có menu. */
   member: ClassMemberView | null;
@@ -131,6 +132,7 @@ export function GroupMembers({
             name: me.name,
             email: me.email,
             joinedAt: cls.createdAt,
+            avatar: me.avatar,
             member: null,
           },
         ]
@@ -146,9 +148,11 @@ export function GroupMembers({
 
   const person = (r: Row) => (
     <span className="member-cell">
-      <span className="avatar" aria-hidden="true">
-        {initials(r.name)}
-      </span>
+      <AccountAvatar
+        avatar={r.avatar}
+        name={r.name}
+        size={phone ? 40 : undefined}
+      />
       <span className="row-text">
         {r.member ? (
           <Link to={P.classLearner(cls.id, r.accountId)} className="md">
