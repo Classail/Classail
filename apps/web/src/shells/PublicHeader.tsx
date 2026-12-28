@@ -17,20 +17,17 @@ import {
 } from 'lucide-react';
 import { Button, Drawer, Ic } from '@classail/ui';
 import { Link, useNavigate } from '@classail/web-core/router';
-import {
-  initials,
-  isAdminAccount,
-  useMe,
-  useSession,
-} from '@classail/web-core/session';
+import { isAdminAccount, useMe, useSession } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
+import { MyAvatar } from '../components/AccountAvatar';
 import { P, homeFor } from '../routes';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { gHelp } from '../lib/i18n/messages/g-help';
 import { AccountMenu } from './AccountMenu';
-import { Bell_, LogoMark } from './parts';
+import { NotificationBell } from './NotificationBell';
+import { LogoMark } from './parts';
 
 type TabId = 'home' | 'community' | 'groups' | 'quiz' | 'activities';
 type TabItem = { id: TabId; to: string; icon: LucideIcon };
@@ -81,7 +78,14 @@ function useTabs() {
  * tài khoản. Khách thấy Trang chủ, Cộng đồng và Đăng nhập, Đăng ký. Tài khoản quản trị tổ chức không có nhóm, quiz nên
  * giữ nút Vào làm việc sang trang Thành viên. Điện thoại: các mục nằm trong drawer mở bằng ☰, `title` thay logo ở giữa.
  */
-export function PublicHeader({ title }: { title?: React.ReactNode } = {}) {
+export function PublicHeader({
+  title,
+  phoneEnd,
+}: {
+  title?: React.ReactNode;
+  /** Điện thoại: nội dung bên phải thay cho chuông (trang Thông báo hiện số mới). */
+  phoneEnd?: React.ReactNode;
+} = {}) {
   const phone = useIsMobile(768);
   const me = useMe();
   const loading = useSession((s) => s.status === 'loading');
@@ -97,7 +101,7 @@ export function PublicHeader({ title }: { title?: React.ReactNode } = {}) {
         <span className="mhead-title">{title ?? <HomeLogo size={28} />}</span>
         {me && (
           <span className="mhead-end">
-            <Bell_ mobile />
+            {phoneEnd ?? <NotificationBell mobile />}
           </span>
         )}
       </header>
@@ -130,7 +134,7 @@ export function PublicHeader({ title }: { title?: React.ReactNode } = {}) {
                     <Ic i={ArrowRight} size={16} />
                   </Button>
                 )}
-                <Bell_ />
+                <NotificationBell />
                 <AccountMenu compact showName noRole />
               </>
             ) : (
@@ -258,9 +262,7 @@ function PublicDrawer({ active }: { active: TabId | null }) {
                 {t('menu.signOut')}
               </button>
               <div className="mdrawer-account">
-                <span className="avatar" aria-hidden="true">
-                  {initials(me.name)}
-                </span>
+                <MyAvatar />
                 <span>
                   <span className="mdrawer-name">{me.name}</span>
                   <span className="cap muted">{me.email}</span>

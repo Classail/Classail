@@ -69,7 +69,7 @@ describeDb('Ảnh đại diện (SCRUM-442)', () => {
     }
   });
 
-  it('tác giả quiz công khai hiện ảnh cho cả khách', async () => {
+  it('quiz công khai chỉ trả tên tác giả, không trả ảnh (RB-45)', async () => {
     expectStatus(
       await as('ha').put('/me/avatar', {
         choice: 'PRESET',
@@ -84,11 +84,10 @@ describeDb('Ảnh đại diện (SCRUM-442)', () => {
       (q: { authorName: string }) => q.authorName === 'Nguyễn Thu Hà',
     );
     expect(mine.length).toBeGreaterThan(0);
-    for (const quiz of mine)
-      expect(quiz.authorAvatar).toEqual({
-        kind: 'PRESET',
-        preset: 'avatar-02',
-      });
+    const detail = await as('ha').get(`/public-quizzes/${mine[0].id}`);
+    expectStatus(detail, [200], 'mở quiz công khai');
+    for (const quiz of [...mine, detail.data])
+      expect(quiz).not.toHaveProperty('authorAvatar');
   });
 
   it('đổi sang ảnh có sẵn thì bỏ đường dẫn ảnh tự tải lên, giữ bản chép của nhà cung cấp', async () => {

@@ -23,7 +23,8 @@ import { useIsMobile } from '../lib/useIsMobile';
 import { usePlan } from '../lib/plan';
 import { PlanBanner } from '../components/PlanBanner';
 import { ProChip } from '../components/ProChip';
-import { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
+import { NotificationBell } from './NotificationBell';
+import { Brand, JoinPinButton, LogoMark } from './parts';
 import { ClassNavGroup, useSideCollapsed } from './TeacherClassNav';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
@@ -47,8 +48,7 @@ const navId = (n: TeacherNav): TeacherNavId => n;
  * Teacher workspace (≥1024): thanh bên 256px, nội dung một cột rộng tối đa 1120px. Thanh bên có mục "Nhóm của bạn"
  * (từng lớp đang dùng) và thu gọn được thành dải icon 76px, nhớ lựa chọn trên máy.
  * `role="admin"` là khung Quản trị tổ chức: màu tím, menu chỉ có quản lý thành viên.
- * Bỏ trống `role` thì theo giao diện đang dùng (màn chung như Thông báo). Bỏ trống `active` khi trang
- * không ứng với mục nào của thanh bên (Thông báo).
+ * Bỏ trống `role` thì theo giao diện đang dùng. Bỏ trống `active` khi trang không ứng với mục nào của thanh bên.
  * Chỉ còn dùng ở màn bên trong (một lớp, soạn quiz, báo cáo…); các trang chính dùng PageShell có đầu trang năm tab.
  */
 export function TeacherShell({
@@ -154,7 +154,7 @@ export function TeacherShell({
   );
   const headerActions = (
     <>
-      <Bell_ />
+      <NotificationBell />
       {actions}
     </>
   );

@@ -15,6 +15,7 @@ import {
   SkelTable,
   toast,
 } from '@classail/ui';
+import { AccountAvatar } from '../../components/AccountAvatar';
 import { Forbidden } from './Gate';
 import { classQueryKey, isClassForbidden } from './classApi';
 import { common, useLocaleTag, useT } from '@classail/web-core/i18n';
@@ -141,7 +142,16 @@ export function ClassGradebook({
               {gb.rows.map((r) => (
                 <tr key={r.accountId}>
                   <td>{r.studentId ?? '—'}</td>
-                  <th scope="row">{r.name}</th>
+                  <th scope="row" className="th-person">
+                    <span className="person">
+                      <AccountAvatar
+                        avatar={r.avatar}
+                        name={r.name}
+                        size={28}
+                      />
+                      {r.name}
+                    </span>
+                  </th>
                   <td>
                     {r.left ? (
                       <Badge tone="neutral">{t('gradebook.left')}</Badge>

@@ -149,9 +149,18 @@ describe('signInWithOAuth (F65)', () => {
       provider: 'azure',
       options: {
         redirectTo: 'http://localhost/auth/callback',
-        scopes: 'email profile',
+        scopes: 'email profile User.Read',
       },
     });
+  });
+
+  it('nhớ nhà cung cấp của lần đăng nhập này, lấy ra một lần', async () => {
+    const { signInWithOAuth, takeOAuthProvider } = loadModule();
+    authSignInWithOAuth.mockResolvedValue({ data: {}, error: null });
+    await signInWithOAuth('google');
+    await signInWithOAuth('azure');
+    expect(takeOAuthProvider()).toBe('azure');
+    expect(takeOAuthProvider()).toBeNull();
   });
 
   it('ném lỗi Supabase để giao diện báo và cho phép thử lại', async () => {

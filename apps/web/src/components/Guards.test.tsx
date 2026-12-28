@@ -16,12 +16,13 @@ let me: {
 
 jest.mock('@classail/web-core/router', () => ({
   Navigate: () => null,
+  useNavigate: () => jest.fn(),
   useLocation: () => ({ pathname, search: '' }),
 }));
 jest.mock('@classail/web-core/session', () => ({
   useMe: () => me,
-  useSession: (pick: (s: { load: () => Promise<null> }) => unknown) =>
-    pick({ load: async () => null }),
+  useSession: (pick: (s: object) => unknown) =>
+    pick({ load: async () => null, signOut: async () => undefined }),
   isAdminAccount: () => false,
   canTeachClasses: () => false,
 }));
@@ -42,14 +43,12 @@ describe('RequireTermsAccepted (RB-62)', () => {
       </RequireTermsAccepted>,
     );
     expect(screen.queryByText('Trang tham gia live')).toBeNull();
-    expect(screen.getByRole('button')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Tôi đã đọc và đồng ý' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Đồng ý điều khoản sử dụng' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /điều khoản/i })).toHaveAttribute(
-      'href',
-      '/terms',
-    );
   });
 
   it.each(['/terms', '/privacy', '/help/teacher'])(

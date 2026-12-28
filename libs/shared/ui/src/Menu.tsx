@@ -30,6 +30,7 @@ export function MenuButton({
   title,
   children,
   'aria-label': ariaLabel,
+  'aria-haspopup': ariaHasPopup,
 }: {
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
@@ -41,6 +42,8 @@ export function MenuButton({
   title?: string;
   children?: React.ReactNode;
   'aria-label'?: string;
+  /** Nút mở `PopoverPanel` truyền "dialog"; mở `Menu` thì React Aria tự đặt. */
+  'aria-haspopup'?: 'dialog';
 }) {
   const cls = variant
     ? btnClass({ variant, size, iconOnly, className })
@@ -48,6 +51,7 @@ export function MenuButton({
   return (
     <AriaButton
       aria-label={ariaLabel}
+      aria-haspopup={ariaHasPopup}
       className={cls}
       style={style}
       render={

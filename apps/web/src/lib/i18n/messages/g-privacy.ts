@@ -16,9 +16,10 @@ export const gPrivacy = defineMessages(
     consent: {
       newTitle: 'Đồng ý điều khoản sử dụng',
       updatedTitle: 'Điều khoản đã được cập nhật',
-      body: 'Để tiếp tục sử dụng Classail, vui lòng xem Điều khoản sử dụng và Chính sách quyền riêng tư phiên bản {version}.',
-      terms: 'Điều khoản sử dụng',
-      privacy: 'Chính sách quyền riêng tư',
+      body: 'Phiên bản {version}, hiệu lực {date}. Đọc hết nội dung bên dưới rồi đồng ý để tiếp tục.',
+      docLabel: 'Điều khoản sử dụng và Chính sách quyền riêng tư',
+      scrollFirst: 'Cuộn đến cuối văn bản để bấm đồng ý.',
+      both: 'Bạn đồng ý với cả Điều khoản sử dụng và Chính sách quyền riêng tư ở trên.',
       accept: 'Tôi đã đọc và đồng ý',
       failed: 'Chưa thể ghi nhận đồng ý.',
     },
@@ -41,19 +42,19 @@ export const gPrivacy = defineMessages(
       title: 'Chính sách quyền riêng tư',
       version: 'Phiên bản {version} · Hiệu lực {date}',
       intro:
-        'Áp dụng cho giáo viên, người học và khách tham gia quiz live tại HCMUS. Bản này được soạn theo docs/operations/data-policy.md và cần chủ sản phẩm cùng giảng viên hướng dẫn duyệt trước khi áp dụng chính thức.',
+        'Áp dụng cho giáo viên, người học và khách tham gia quiz live tại HCMUS.',
       dataTitle: 'Dữ liệu và mục đích',
       dataBody:
         'Classail xử lý email, tên hiển thị, vai trò, lớp, mã sinh viên nếu được nhập, bài làm, câu trả lời, điểm, dữ liệu phiên live và thông tin điều khoản đã đồng ý để cung cấp đăng nhập, dạy học, chấm điểm và báo cáo. Khách vào live bằng PIN không cần email hay tài khoản. Ảnh đại diện không bắt buộc: nếu bạn đăng nhập bằng Google hoặc Microsoft, Classail chép ảnh hồ sơ của bạn từ đó; bạn cũng có thể tải ảnh lên hoặc chọn ảnh có sẵn. Vị trí và thông tin máy chụp trong ảnh bị bỏ trước khi lưu.',
       accessTitle: 'Ai được xem',
       accessBody:
-        'Giáo viên xem dữ liệu lớp, bài và báo cáo thuộc phạm vi của mình. Người học xem dữ liệu và kết quả của mình theo trạng thái công bố. Email không hiển thị trong bảng xếp hạng hoặc quiz công khai. Ảnh đại diện hiện cạnh tên bạn trong danh sách thành viên và bảng điểm của lớp; nếu bạn có quiz công khai thì ai cũng xem được ảnh, kể cả khách. Bạn đổi hoặc gỡ ảnh được bất cứ lúc nào.',
+        'Giáo viên xem dữ liệu lớp, bài và báo cáo thuộc phạm vi của mình. Người học xem dữ liệu và kết quả của mình theo trạng thái công bố. Email không hiển thị trong bảng xếp hạng hoặc quiz công khai. Ảnh đại diện hiện cạnh tên bạn trong danh sách thành viên và bảng điểm của lớp; quiz công khai chỉ hiện tên bạn. Bạn đổi hoặc gỡ ảnh được bất cứ lúc nào.',
       storageTitle: 'Lưu trữ và bên cung cấp',
       storageBody:
         'Dữ liệu ứng dụng lưu ở Supabase tại Singapore; ảnh đại diện lưu ở kho tệp riêng tư của Supabase hoặc Cloudflare; API và giao diện được vận hành qua các nhà cung cấp nêu trong chính sách dữ liệu của dự án. Kết nối dùng HTTPS và quyền truy cập được giới hạn theo vai trò.',
       retentionTitle: 'Lưu giữ và quyền kiểm soát',
       retentionBody:
-        'Thời hạn lưu giữ cụ thể đang chờ chủ sản phẩm chốt trong chính sách dữ liệu. Bạn có thể tải dữ liệu JSON hoặc tự yêu cầu xoá tài khoản ở Cài đặt, mục Quyền riêng tư. Khi xoá, tên và email được ẩn danh, ảnh đại diện bị xoá; bản ghi kết quả được giữ để bảo toàn báo cáo của lớp. Một số trường hợp đang quản trị tổ chức, mở live, bài giao hoặc bài kiểm tra sẽ tạm thời không thể xoá.',
+        'Bạn có thể tải dữ liệu JSON hoặc tự yêu cầu xoá tài khoản ở Cài đặt, mục Quyền riêng tư. Khi xoá, tên và email được ẩn danh, ảnh đại diện bị xoá; bản ghi kết quả được giữ để bảo toàn báo cáo của lớp. Một số trường hợp đang quản trị tổ chức, mở live, bài giao hoặc bài kiểm tra sẽ tạm thời không thể xoá.',
       contactTitle: 'Liên hệ và cập nhật',
       contactBody:
         'Liên hệ nhóm quản lý Classail/HCMUS để hỏi về dữ liệu cá nhân hoặc gửi yêu cầu. Phiên bản mới sẽ được thông báo và cần bạn đồng ý trước khi tiếp tục sử dụng khu vực làm việc.',
@@ -101,9 +102,10 @@ export const gPrivacy = defineMessages(
     consent: {
       newTitle: 'Agree to the terms of use',
       updatedTitle: 'The terms have changed',
-      body: 'To continue using Classail, review the Terms of use and Privacy policy, version {version}.',
-      terms: 'Terms of use',
-      privacy: 'Privacy policy',
+      body: 'Version {version}, effective {date}. Read everything below, then agree to continue.',
+      docLabel: 'Terms of use and Privacy policy',
+      scrollFirst: 'Scroll to the end of the text to agree.',
+      both: 'You are agreeing to both the Terms of use and the Privacy policy above.',
       accept: 'I have read and agree',
       failed: 'We could not record your consent.',
     },
@@ -126,19 +128,19 @@ export const gPrivacy = defineMessages(
       title: 'Privacy policy',
       version: 'Version {version} · Effective {date}',
       intro:
-        'This policy applies to teachers, learners, and guests who join live quizzes at HCMUS. It is based on the project data policy and requires approval by the product owner and academic supervisor before it takes effect.',
+        'This policy applies to teachers, learners, and guests who join live quizzes at HCMUS.',
       dataTitle: 'Data and purpose',
       dataBody:
         'Classail processes email, display name, role, class membership, student ID when provided, work, answers, scores, live session data, and records of accepted terms to provide sign-in, teaching, grading, and reports. Guests joining with a PIN do not need an email or account. A profile photo is optional: if you sign in with Google or Microsoft, Classail copies your profile photo from there, and you can also upload a photo or choose a built-in one. Location and camera details are removed from photos before they are stored.',
       accessTitle: 'Who can see your data',
       accessBody:
-        'Teachers can see class, assignment, and report data within their scope. Learners can see their own data and results when released. Email addresses are not shown on leaderboards or public quizzes. Your profile photo appears next to your name in class member lists and gradebooks. If you have a public quiz, anyone can see your photo, including guests. You can change or remove it at any time.',
+        'Teachers can see class, assignment, and report data within their scope. Learners can see their own data and results when released. Email addresses are not shown on leaderboards or public quizzes. Your profile photo appears next to your name in class member lists and gradebooks. Public quizzes show only your name. You can change or remove it at any time.',
       storageTitle: 'Storage and providers',
       storageBody:
         'Application data is stored in Supabase in Singapore. Profile photos are kept in private file storage at Supabase or Cloudflare. The API and web interface use the providers listed in the project data policy. Connections use HTTPS and access is limited by role.',
       retentionTitle: 'Retention and your choices',
       retentionBody:
-        'Specific retention periods are pending approval in the project data policy. You can download your data as JSON or request account deletion in Settings, under Privacy. On deletion, your name and email are anonymized and your profile photo is deleted, while result records are retained to preserve class reports. Deletion is temporarily unavailable in certain cases, including an active organization admin role, live session, open assignment, or paper test with submitted sheets.',
+        'You can download your data as JSON or request account deletion in Settings, under Privacy. On deletion, your name and email are anonymized and your profile photo is deleted, while result records are retained to preserve class reports. Deletion is temporarily unavailable in certain cases, including an active organization admin role, live session, open assignment, or paper test with submitted sheets.',
       contactTitle: 'Contact and updates',
       contactBody:
         'Contact the Classail/HCMUS team with privacy questions or requests. We will notify you of a new version and ask you to accept it before you continue using the workspace.',
