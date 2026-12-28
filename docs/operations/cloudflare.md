@@ -131,7 +131,7 @@ Vercel tự gia hạn chứng chỉ trước hạn. Chứng chỉ `admin-staging
 
 Web production không đi qua proxy nên Cloudflare không tự chèn script; web tự gắn (`apps/web/src/lib/webAnalytics.ts`).
 
-1. Cloudflare → **Web Analytics → Add a site:** nhập `classail.live`, lấy giá trị `token` trong đoạn JS snippet ở **Manage site**.
+1. Cloudflare → **Web Analytics → Add a site:** nhập `classail.live`, bấm **Done**. Ở danh sách site, bấm **Manage site** trên thẻ `classail.live`, chọn **Enable with JS Snippet installation** rồi **Update**, và lấy giá trị `token` trong đoạn JS snippet. Không để **Enable** (tự chèn): Cloudflare sẽ tự chèn script vào các trang đi qua proxy như trang quản trị, bỏ qua các bước lọc đường dẫn của web.
 2. Vercel → project web production → **Environment Variables:** `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` bằng token đó, chỉ môi trường Production, kiểu **Config**. Token hiện công khai trong mã trang, không phải khoá bí mật.
 3. Biến gắn vào code lúc build: có hiệu lực từ lần phát hành kế tiếp. Không đặt biến này ở staging.
 
