@@ -40,6 +40,7 @@ import {
   showCounted,
   violationColumns,
 } from './violations';
+import { usePageName } from '@/lib/pageTitle';
 
 const KIND: Record<CompletionStatus, BadgeKind> = {
   NOT_STARTED: 'attempt-not-started',
@@ -81,6 +82,7 @@ export default function AssignmentTracker() {
     },
   );
   const asg = q.data;
+  usePageName(asg?.title);
 
   // Không có bài, id sai dạng hoặc không phải chủ sở hữu: trang Không có quyền (RB-19).
   if (

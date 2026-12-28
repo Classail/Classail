@@ -47,6 +47,7 @@ import liveStyles from '../live/live.module.css';
 import { ReportQuizButton } from './ReportQuiz';
 import { RateQuiz } from './QuizRating';
 import styles from './practice.module.css';
+import { usePageName } from '@/lib/pageTitle';
 
 type Step = 'intro' | number | 'done';
 /** Câu trả lời người chơi đã gửi và kết quả máy chủ chấm (đáp án chỉ có sau khi gửi, RB-45). */
@@ -101,6 +102,7 @@ export function PracticePage() {
     Promise.resolve(),
   );
   const quiz = q.data;
+  usePageName(quiz?.title);
   /** Đích focus khi sang câu mới, màn kết quả (tiêu đề) và sau khi chấm (nút Câu tiếp): nút cũ đã gỡ hoặc bị khoá nên
    *  focus rơi về body, người dùng bàn phím phải Tab lại từ đầu trang. */
   const headingRef = useRef<HTMLHeadingElement>(null);

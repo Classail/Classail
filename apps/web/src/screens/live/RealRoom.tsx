@@ -78,6 +78,7 @@ import { supportedLiveTheme } from '@/lib/liveTheme';
 import { useSoundPlayer } from '@/lib/sound/useSound';
 import { PLAYER_SOUNDS } from './liveSounds';
 import { SoundControl } from './SoundControl';
+import { usePageName } from '@/lib/pageTitle';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -103,6 +104,7 @@ export default function RealRoom() {
   const [clockOffset, setClockOffset] = useState(0);
   const [token, setToken] = useState<string | null>(null);
   const [room, setRoom] = useState<{ pin: string; title: string } | null>(null);
+  usePageName(room?.title);
   const [ready, setReady] = useState(false);
   const [board, setBoard] = useState<LeaderboardView | null>(null);
   const [boardError, setBoardError] = useState('');

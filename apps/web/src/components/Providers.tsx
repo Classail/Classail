@@ -6,6 +6,7 @@ import { startTheme } from '@classail/web-core/theme';
 import { startLocale } from '@classail/web-core/i18n';
 import { AriaProvider, Toaster } from '@classail/ui';
 import { SettingsDialog } from '@/screens/common/SettingsDialog';
+import { DocumentTitle } from './DocumentTitle';
 import { RequireTermsAccepted } from './Guards';
 import { PlanDialog } from './PlanDialog';
 import { SystemNotices } from './SystemNotices';
@@ -15,7 +16,7 @@ import { SystemNotices } from './SystemNotices';
  * trình duyệt, tránh lệch giữa SSR và client. Khi gắn thì tải hồ sơ từ GET /me. Hộp Cài đặt (C-07) và hộp
  * giới thiệu gói Pro gắn ở đây để mở được từ mọi trang. Dải thông báo hệ thống (F72) nằm trên cùng mọi trang, tự ẩn ở màn live. `AriaProvider` đặt
  * ngôn ngữ và chuỗi dựng sẵn cho lớp hành vi React Aria (ADR-0011). `RequireTermsAccepted` chặn mọi trang khi tài
- * khoản chưa đồng ý điều khoản (RB-62), kể cả trang khách.
+ * khoản chưa đồng ý điều khoản (RB-62), kể cả trang khách. `DocumentTitle` đặt tiêu đề thẻ trình duyệt theo trang.
  */
 export function Providers({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -28,6 +29,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   if (!mounted) return null;
   return (
     <AriaProvider>
+      <DocumentTitle />
       <SystemNotices />
       <RequireTermsAccepted>{children}</RequireTermsAccepted>
       <SettingsDialog />

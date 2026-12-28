@@ -25,6 +25,7 @@ import { P } from '../../routes';
 import { useT } from '@classail/web-core/i18n';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { fetchMyAssignment, isAssignmentNotFound } from './data';
+import { usePageName } from '@/lib/pageTitle';
 
 /**
  * S-03 Trước khi làm: Bắt đầu / Tiếp tục; không có quyền khi không thuộc danh sách được giao (RB-19, RB-22).
@@ -61,6 +62,7 @@ export function Intro() {
   const [startBlock, setStartBlock] = useState<Block | null>(null);
   const blocked = startBlock ?? blockOf(q.error);
   const asg = q.data;
+  usePageName(asg?.title);
 
   const home = (
     <Button

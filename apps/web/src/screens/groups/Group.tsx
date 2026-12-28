@@ -41,6 +41,7 @@ import { MyGroupWork } from './MyGroupWork';
 import { QuizPicker, type PickerMode } from './QuizPicker';
 import { loadGroup } from './data';
 import { useAction } from './useAction';
+import { usePageName } from '@/lib/pageTitle';
 
 /**
  * Trang một nhóm cho mọi vai trò (NH-09 đến NH-13, RB-149): Chủ nhóm có Bài tập, Thành viên, Bảng điểm, Cài đặt; Thành
@@ -57,6 +58,7 @@ export default function Group() {
     { enabled: !!me && !!classId },
   );
   const data = q.data;
+  usePageName(data?.role === 'owner' ? data.cls.name : data?.group.name);
 
   if (data?.role === 'owner')
     return (

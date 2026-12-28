@@ -48,6 +48,7 @@ import {
   violationColumns,
   violationReportCsv,
 } from './violations';
+import { usePageName } from '@/lib/pageTitle';
 
 /** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
 const NAV = 'activities' as const;
@@ -124,6 +125,7 @@ export default function ActivityReport() {
     // denominator = 0: chưa có lượt chốt, không diễn giải tỷ lệ 0 là tỷ lệ đúng.
     isEmpty: (d) => d.report.denominator === 0,
   });
+  usePageName(q.data?.report.title);
 
   // Không có hoạt động, id sai dạng hoặc không phải chủ (RB-19): trang Không có quyền.
   if (

@@ -27,6 +27,7 @@ src/
       org/        Quản trị tổ chức (/org/members, /org/invite: RequireMode admin; /org/new: đăng ký tổ chức, ẩn sau cờ NEXT_PUBLIC_ORGANIZATIONS)
     layout.tsx    font Be Vietnam Pro và Bricolage Grotesque (Fontsource, đóng gói cục bộ), metadata, Providers; icon.svg, apple-icon.png, opengraph-image.png
     not-found.tsx 404 (C-06)
+    robots.ts, sitemap.ts   chỉ production cho máy tìm kiếm vào trang công khai (lib/siteMetadata.ts)
   screens/        màn hình theo nhóm: common · groups · teacher · live (host + khách + live lớp) · learner · admin
   shells/         khung trang: PageShell (đầu trang năm tab), TeacherShell, LearnerShell, GuestShell, HostShell, PublicShell
   components/     Providers (gắn trình duyệt, tải phiên, Toaster), Guards (RequireAuth, RequireMode, RequireOrgTeacher)
@@ -66,6 +67,8 @@ Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (k
 - URL viết tiếng Anh, chữ thường, nối bằng gạch ngang (`/learn/join-class`), kể cả tham số truy vấn (`?code=`, `?reason=`). Chữ hiển thị qua i18n (tiếng Việt mặc định, tiếng Anh).
 - Màn hình nằm ở `src/screens/<nhóm>/`, dòng đầu `'use client'`. `page.tsx` trong `src/app` chỉ import màn hình và render, ví dụ `import Classes from '@/screens/teacher/Classes'; export default function Page() { return <Classes />; }`.
 - Điều hướng import từ `@classail/web-core/router`, không import trực tiếp `next/navigation`; tham số động trong tên thư mục (`[classId]`) phải khớp tên màn hình đọc qua `useParams`.
+- **Tiêu đề trang (SCRUM-445):** thẻ trình duyệt hiện "Tên trang · Classail" theo ngôn ngữ đang chọn, do `components/DocumentTitle.tsx` đặt. Thêm trang thì thêm một dòng vào `ROUTE_TITLES` (`lib/pageTitle.ts`) và tên hai ngôn ngữ ở `messages/page-titles.ts`; trang không công khai thì thêm đầu địa chỉ vào `PRIVATE_PATHS` (`lib/siteMetadata.ts`). Test báo đỏ nếu thiếu. Trang của một quiz, nhóm, bài gọi `usePageName(tên)` sau khi tải xong.
+- **Xem trước khi chia sẻ link (SCRUM-445):** máy chủ web dựng thẻ `og:*` cho `/practice/[quizId]` (`lib/quizPreview.ts`): tên quiz, số câu, ảnh bìa. Chỉ gọi API công khai như một khách, không gửi token, chờ tối đa 1,5 giây; quiz không công khai hay API lỗi thì chỉ hiện thông tin chung.
 - Dùng token qua biến CSS (`var(--ink)`, `var(--c-primary)`, …) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`). Không viết hex. Màu vai trò đổi bằng class `role-*` ở khung.
 - Mỗi màn có dữ liệu máy chủ phải có đủ rỗng, đang tải, lỗi (và mất kết nối, đã khoá, không có quyền nếu áp dụng). Tải dữ liệu bằng `useApiQuery` (`@classail/web-core/query`), gọi API bằng `api()` (`@classail/web-core/api`); hiện trạng thái bằng `Gate` hoặc `ErrorState`/`EmptyState`/`Skel*`. Thông báo lỗi lấy bằng `errorMessage()` (tiếng Việt dùng câu máy chủ trả, tiếng Anh dùng câu theo mã lỗi), lỗi theo trường lấy bằng `fieldErrors()`.
 - Copy tiếng Việt theo `DESIGN.md` §8; mã BRD không hiện trong giao diện.

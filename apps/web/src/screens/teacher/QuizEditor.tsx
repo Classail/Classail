@@ -79,6 +79,7 @@ import { common, tr, useLocale, useT } from '@classail/web-core/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
 import { ModerationNotice } from './ModerationNotice';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
+import { usePageName } from '@/lib/pageTitle';
 
 /** Câu hỏi đang soạn: `key` chỉ dùng phía máy khách vì API tạo lại id câu sau mỗi lần lưu. */
 type DraftQuestion = AnyQuestionInput & {
@@ -227,6 +228,7 @@ function EditorBody({
   const readOnly = quiz.status === 'PUBLISHED';
   const isRevision = !!quiz.revisionOfId;
   const [draft, setDraft] = useState<Draft>(() => toDraft(quiz));
+  usePageName(draft.title);
   const [cur, setCur] = useState(() => {
     const n = Number(sp.get('q'));
     return n >= 1 && n <= quiz.questions.length ? n - 1 : 0;
