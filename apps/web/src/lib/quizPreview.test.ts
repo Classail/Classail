@@ -1,4 +1,11 @@
+import { generateMetadata } from '@/app/(public)/practice/[quizId]/page';
 import { quizPreviewMetadata } from './quizPreview';
+
+let mockHeaders: Record<string, string> = {};
+jest.mock('next/headers', () => ({
+  headers: async () => new Headers(mockHeaders),
+}));
+jest.mock('@/screens/common/Practice', () => ({ default: () => null }));
 
 const ID = '0c000000-0000-4000-8000-000000000001';
 const SHARED = [{ url: 'https://classail.live/opengraph-image.png' }];
@@ -72,5 +79,20 @@ describe('xem trước link quiz công khai (SCRUM-445)', () => {
       title: 'Tự chơi quiz',
     });
     expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it.each([
+    ['tải trước hay chuyển trang trong app', 'empty', 0],
+    ['mở thẳng link', 'document', 1],
+    ['trình đọc link của mạng xã hội', undefined, 1],
+  ])('%s: sec-fetch-dest %p gọi API %p lần', async (_name, dest, calls) => {
+    mockHeaders = dest ? { 'sec-fetch-dest': dest } : {};
+    reply(200, quiz);
+    const meta = await generateMetadata(
+      { params: Promise.resolve({ quizId: ID }) },
+      Promise.resolve({ openGraph: { images: SHARED } }) as never,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+    expect(meta.title).toBe(calls ? quiz.title : 'Tự chơi quiz');
   });
 });

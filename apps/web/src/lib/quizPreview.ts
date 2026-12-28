@@ -12,6 +12,14 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
+ * Next.js trong trình duyệt gọi lại trang này khi chuyển trang và khi tải trước mọi link đang hiện (trang Cộng đồng có
+ * cả chục link quiz). Lúc đó không ai đọc thẻ xem trước, nên không gọi API. Trình đọc link không gửi `Sec-Fetch-Dest`;
+ * mở thẳng link thì trình duyệt gửi `document`.
+ */
+export const isInAppRequest = (headers: Pick<Headers, 'get'>): boolean =>
+  headers.get('sec-fetch-dest') === 'empty';
+
+/**
  * Đọc quiz công khai từ máy chủ web, như một khách: không gửi token, nên quiz riêng tư, bị ẩn hay không tồn tại đều
  * nhận lỗi và trả null. Không lưu đệm: quiz vừa chuyển sang riêng tư thì lần đọc sau không còn thấy tên.
  */
