@@ -73,7 +73,7 @@ export const aAccount = defineMessages(
       change: 'Đổi ảnh',
       title: 'Đổi ảnh đại diện',
       upload: 'Tải ảnh lên',
-      types: 'JPEG, PNG hoặc WebP, tối đa {max} MB.',
+      types: 'JPEG, PNG, WebP hoặc HEIC (ảnh iPhone), tối đa {max} MB.',
       presetsTitle: 'Ảnh có sẵn',
       remove: 'Gỡ ảnh',
       unsaved: '{name}, chưa lưu',
@@ -110,12 +110,6 @@ export const aAccount = defineMessages(
       saved: 'Đã đổi ảnh đại diện',
       removed: 'Đã gỡ ảnh đại diện',
       failed: 'Chưa lưu được ảnh. Kiểm tra mạng rồi thử lại.',
-      tooBig:
-        'Ảnh này nặng {size} MB, quá mức {max} MB. Chọn ảnh khác, hoặc giảm dung lượng rồi tải lại.',
-      wrongImage:
-        'Classail chưa nhận ảnh {kind}. Chọn ảnh JPEG, PNG hoặc WebP.',
-      wrongFile: 'Tệp này không phải ảnh. Chọn ảnh JPEG, PNG hoặc WebP.',
-      unreadable: 'Không đọc được ảnh này, có thể tệp bị hỏng. Chọn ảnh khác.',
       presets: {
         'avatar-01': 'Thuyền buồm',
         'avatar-02': 'Hải đăng',
@@ -280,7 +274,7 @@ export const aAccount = defineMessages(
       change: 'Change photo',
       title: 'Change profile photo',
       upload: 'Upload a photo',
-      types: 'JPEG, PNG or WebP, up to {max} MB.',
+      types: 'JPEG, PNG, WebP or HEIC (iPhone photos), up to {max} MB.',
       presetsTitle: 'Ready-made pictures',
       remove: 'Remove photo',
       unsaved: '{name}, not saved',
@@ -317,13 +311,6 @@ export const aAccount = defineMessages(
       saved: 'Profile photo changed',
       removed: 'Profile photo removed',
       failed: "Couldn't save the photo. Check your connection and try again.",
-      tooBig:
-        'This photo is {size} MB, over the {max} MB limit. Choose another photo, or make it smaller and upload it again.',
-      wrongImage:
-        "Classail doesn't accept {kind} images yet. Choose a JPEG, PNG or WebP image.",
-      wrongFile: "This file isn't an image. Choose a JPEG, PNG or WebP image.",
-      unreadable:
-        "Couldn't read this image. The file may be damaged. Choose another one.",
       presets: {
         'avatar-01': 'Sailboat',
         'avatar-02': 'Lighthouse',
