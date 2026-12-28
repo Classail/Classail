@@ -816,7 +816,7 @@
     align-items: center;
     gap: 8px 12px;
   }
-  /* Ảnh nhỏ đứng trước tên (bảng điểm, tác giả quiz). */
+  /* Ảnh nhỏ đứng trước tên (bảng điểm). */
   .person {
     display: flex;
     align-items: center;
