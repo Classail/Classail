@@ -46,6 +46,8 @@ type Picked = {
 };
 
 const MB = 1024 * 1024;
+/** Đủ thời gian xem và chọn ảnh trong hộp trước khi URL ký hết hạn. */
+const URL_MARGIN_MS = 5 * 60_000;
 
 /** Loại ảnh theo tên người dùng quen (HEIC, GIF…); tệp không phải ảnh thì null. */
 function imageKind(file: File) {
@@ -177,6 +179,17 @@ export function AvatarDialog({
   const reading = useRef(0);
 
   useEffect(() => () => void reading.current++, []);
+  // URL ký sống 1 giờ mà hồ sơ chỉ tải một lần khi mở trang: mở hộp lúc URL đã hay sắp hết hạn thì xin URL mới, nếu
+  // không ảnh Google, Microsoft xem trước chỉ hiện chữ cái đầu.
+  useEffect(() => {
+    const { me: now, load } = useSession.getState();
+    const images = [
+      now?.providerAvatar,
+      now?.avatar?.kind === 'IMAGE' ? now.avatar : null,
+    ];
+    const soon = Date.now() + URL_MARGIN_MS;
+    if (images.some((i) => i && Date.parse(i.expiresAt) < soon)) void load();
+  }, []);
   useEffect(() => {
     if (!picked) return;
     return () => URL.revokeObjectURL(picked.src);

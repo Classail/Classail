@@ -175,6 +175,26 @@ describe('Đổi ảnh đại diện (BR-50, RB-150)', () => {
     expect(screen.getByText('Đang dùng ảnh bạn tải lên')).toBeInTheDocument();
   });
 
+  it('mở hộp khi URL ảnh sắp hết hạn thì tải lại hồ sơ; còn hạn thì không', async () => {
+    const load = jest.fn().mockResolvedValue(null);
+    useSession.setState({ load });
+    await open(google);
+    expect(load).not.toHaveBeenCalled();
+    fireEvent.click(button('Huỷ'));
+    act(() =>
+      useSession.setState({
+        me: {
+          ...google,
+          avatar: { kind: 'PRESET', preset: 'avatar-01' },
+          avatarChoice: 'PRESET',
+          providerAvatar: { ...photo, expiresAt: '2020-01-01T00:00:00.000Z' },
+        },
+      }),
+    );
+    fireEvent.click(button('Đổi ảnh'));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it('huỷ ở bước chỉnh khung thì về hộp chọn ảnh', async () => {
     await open(google);
     await pickFile(new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
