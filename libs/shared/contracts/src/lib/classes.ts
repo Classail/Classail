@@ -49,6 +49,8 @@ export interface ClassSummary {
   orgName?: string | null;
   /** Vai trò của người gọi (đợt 2, RB-142). Thiếu khi máy chủ chưa có vai trò Admin: người gọi là Chủ nhóm. */
   myRole?: Exclude<ClassRole, 'MEMBER'>;
+  /** Số bài giao đang mở của cả nhóm, gồm bài do Admin khác giao (đợt 2, RB-143). */
+  openAssignmentCount?: number;
   /** Công khai hay Riêng tư (đợt 3, RB-144). */
   privacy?: ClassPrivacy;
   /** Số người chờ duyệt vào nhóm (đợt 3, RB-144). */
