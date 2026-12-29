@@ -81,7 +81,7 @@ Quy tắc (NFR-06, NFR-07):
 
 - [ ] Chính sách dữ liệu được chủ sản phẩm duyệt ([data-policy.md](data-policy.md), bảng duyệt cuối tệp).
 - [ ] Sao lưu và thử khôi phục thành công một lần, có biên bản (SCRUM-217, NFR-06).
-- [ ] Ảnh bìa quiz, ảnh đại diện ở Cloudflare R2 **không nằm trong bản sao lưu của Supabase** (ADR-0012): biên bản sao lưu, khôi phục ghi riêng cách sao lưu bucket R2 (ví dụ `rclone sync` theo lịch) và cách khôi phục, hoặc ghi rõ chấp nhận mất ảnh xoá nhầm.
+- [ ] Ảnh bìa quiz, ảnh đại diện ở Cloudflare R2 **không nằm trong bản sao lưu của Supabase** (ADR-0012): biên bản sao lưu, khôi phục ghi riêng cách sao lưu bucket R2 và cách khôi phục (mục [Sao lưu ảnh bìa ở R2](#sao-lưu-ảnh-bìa-ở-r2)), hoặc ghi rõ chấp nhận mất ảnh xoá nhầm.
 - [x] Bộ e2e chạy với `E2E_STRICT=true` không còn kiểm tra nào chờ endpoint ([testing/e2e.md](../testing/e2e.md)); CI bật từ 11/11/2026.
 - [ ] Kịch bản mất mạng, lệch đồng hồ đạt ([testing/network-and-clock.md](../testing/network-and-clock.md)); đo tải đạt NFR-01 (SCRUM-54).
 - [ ] Render production ở gói không ngủ; SMTP riêng cho Supabase Auth và email mời trên `classail-prod`.
@@ -105,6 +105,44 @@ Sau khi nâng gói:
 5. Sau khi lưu biên bản, xoá dự án/database tạm và xác nhận thao tác thành công. Không khôi phục trực tiếp lên staging để thử.
 
 Backup database không bao gồm object của Supabase Storage. Trước khi dùng dữ liệu thật, phải có quy trình sao lưu riêng cho object trong bucket. Backup hằng ngày cũng có thể mất các thay đổi kể từ lần backup gần nhất; nếu cần khôi phục chi tiết hơn thì cần đánh giá PITR và chi phí riêng.
+
+### Sao lưu ảnh bìa ở R2
+
+Đề xuất, chờ chủ dự án duyệt. R2 không tự sao lưu và không nằm trong bản sao lưu của Supabase (ADR-0012). Người trực chép ảnh bìa về máy mình bằng [rclone](https://developers.cloudflare.com/r2/examples/rclone/) **mỗi tuần một lần và trước mỗi lần phát hành**.
+
+Chỉ chép tiền tố `quiz-covers/`, **không chép `avatars/`**. Ảnh đại diện là dữ liệu cá nhân, xoá tài khoản thì phải mất hẳn ([data-policy.md](data-policy.md)); bản sao lưu sẽ giữ lại ảnh đã xoá. Mất ảnh đại diện thì giao diện về chữ cái đầu của tên và người dùng tải lại.
+
+Chuẩn bị một lần:
+
+1. Cloudflare → **R2 → Manage API tokens → Create API token**: quyền **Object Read only**, chỉ áp cho bucket `classail-prod`. Đây là khoá riêng cho sao lưu, không dùng lại khoá của API.
+2. Cài rclone (`brew install rclone`), chạy `rclone config`, tạo remote tên `classail-prod-r2`: loại `s3`, provider `Cloudflare`, endpoint `https://<account id>.r2.cloudflarestorage.com`, `acl = private`, `no_check_bucket = true` (khoá chỉ có quyền trên object nên cần dòng này). Dán khoá vào `rclone config` trên máy, không gửi qua chat, không ghi vào repo.
+3. Đặt mật khẩu cho tệp cấu hình của rclone (`rclone config` → **Set configuration password**).
+
+Mỗi lần sao lưu:
+
+```bash
+rclone copy classail-prod-r2:classail-prod/quiz-covers ~/classail-backup/quiz-covers
+```
+
+```bash
+rclone check classail-prod-r2:classail-prod/quiz-covers ~/classail-backup/quiz-covers --one-way
+```
+
+`rclone copy` không xoá tệp ở nơi nhận, nên ảnh bị xoá nhầm trên R2 vẫn còn trong bản chép. Không dùng `rclone sync`: lệnh đó xoá theo. `rclone check --one-way` báo `0 differences found` là bản chép đủ.
+
+Khôi phục khi mất ảnh trên R2:
+
+1. Tạo khoá **Object Read & Write** tạm cho bucket `classail-prod` và một remote rclone riêng tên `classail-prod-r2-ghi`.
+2. Chạy thử với `--dry-run`, xem danh sách tệp, rồi chạy thật:
+
+   ```bash
+   rclone copy ~/classail-backup/quiz-covers classail-prod-r2-ghi:classail-prod/quiz-covers --dry-run
+   ```
+
+3. Mở vài quiz có ảnh bìa để kiểm. Đường dẫn trong database không đổi nên ảnh hiện lại ngay.
+4. Xoá khoá tạm trên Cloudflare và remote vừa tạo.
+
+Giới hạn: mất tối đa các ảnh tải lên từ lần sao lưu gần nhất. Quiz đã xoá hoặc đã đổi ảnh bìa thì ảnh cũ trên R2 không còn chỗ nào dùng; khôi phục cả thư mục sẽ đưa chúng trở lại thành tệp thừa. Thử khôi phục một lần trên staging trước khi có dữ liệu thật và ghi vào biên bản sao lưu.
 
 ## 7. Nhật ký thao tác quan trọng (NFR-07)
 
