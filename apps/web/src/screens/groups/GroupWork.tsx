@@ -5,22 +5,25 @@ import type {
   ActivityType,
   ActivityView,
   ClassDetail,
+  LiveHostView,
   Paginated,
 } from '@classail/contracts';
 import { ClipboardList } from 'lucide-react';
 import {
   Button,
   Chip,
+  Dialog,
   EmptyState,
   IllNoAssignments,
   SkelTable,
   StatusBadge,
+  toast,
   type BadgeKind,
 } from '@classail/ui';
 import { api } from '@classail/web-core/api';
 import { Link } from '@classail/web-core/router';
-import { useApiQuery } from '@classail/web-core/query';
-import { useT } from '@classail/web-core/i18n';
+import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
+import { common, useT } from '@classail/web-core/i18n';
 import { FEATURES } from '../../lib/features';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { eClass } from '../../lib/i18n/messages/e-class';
@@ -29,6 +32,8 @@ import { P } from '../../routes';
 import { Gate } from '../teacher/Gate';
 import { classQueryKey, ts } from '../teacher/classApi';
 import { dayShort, hhmm } from '../teacher/format';
+import { managerRole } from './data';
+import { useAction } from './useAction';
 
 const PAGE_SIZE = 20;
 const FILTERS = ['ALL', 'LIVE', 'ASSIGNMENT'] as const;
@@ -45,7 +50,7 @@ const BADGE: Record<ActivityView['status'], BadgeKind> = {
 /**
  * Tab Bài tập của Chủ nhóm và Admin (NH-11): bài giao và live của nhóm trong một bảng, lọc theo hình thức, mới nhất
  * trước. Máy chủ trả `assignedByName` từ khi có Admin: thêm cột Người giao, và phòng live chỉ người mở vào điều khiển
- * được (RB-143).
+ * được; Chủ nhóm kết thúc được phòng của Admin, ví dụ khi người đó đã rời nhóm (RB-143).
  */
 export function GroupWork({
   cls,
@@ -56,7 +61,11 @@ export function GroupWork({
 }) {
   const t = useT(eGroups);
   const tk = useT(eClass);
+  const tc = useT(common);
   const phone = useIsMobile(768);
+  const [ending, setEnding] = useState<ActivityView | null>(null);
+  const reload = () => void invalidateApiQueries(classQueryKey(cls.id));
+  const { busy, run } = useAction(reload);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [page, setPage] = useState(1);
   const q = useApiQuery(
@@ -107,6 +116,21 @@ export function GroupWork({
       ? { to: P.host(a.id), label: t('work.enterRoom'), over: false }
       : { to: P.assignment(a.id), label: t('home.track'), over: false };
   };
+
+  const canEnd = (a: ActivityView) =>
+    a.type === 'LIVE' &&
+    a.status !== 'ENDED' &&
+    !!a.assignedByName &&
+    managerRole(cls) === 'owner';
+  const end = (a: ActivityView) =>
+    void run(async () => {
+      await api<LiveHostView>(`/live-sessions/${a.id}/end`, {
+        method: 'POST',
+      });
+      reload();
+      setEnding(null);
+      toast(t('work.ended'));
+    }, t('work.endFailed'));
 
   return (
     <>
@@ -217,6 +241,17 @@ export function GroupWork({
                           </Button>
                         </div>
                       )}
+                      {canEnd(a) && (
+                        <div style={{ display: 'flex', justifyContent: 'end' }}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEnding(a)}
+                          >
+                            {t('work.end')}
+                          </Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -249,6 +284,28 @@ export function GroupWork({
           </div>
         )}
       </Gate>
+      {ending && (
+        <Dialog
+          title={t('work.endTitle', { title: ending.title })}
+          onClose={() => setEnding(null)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setEnding(null)}>
+                {tc('action.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={() => end(ending)}
+              >
+                {t('work.end')}
+              </Button>
+            </>
+          }
+        >
+          {t('work.endText', { name: ending.assignedByName ?? '' })}
+        </Dialog>
+      )}
     </>
   );
 }

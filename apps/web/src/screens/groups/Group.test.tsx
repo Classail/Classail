@@ -806,6 +806,43 @@ describe('Vai trò Admin (RB-142, RB-143)', () => {
     expect((await row(/Ôn tập/)).queryByRole('link')).toBeNull();
   });
 
+  it('Chủ nhóm kết thúc được phòng live của Admin, Admin thì không (RB-143)', async () => {
+    const live = activity({
+      id: 'l1',
+      type: 'LIVE',
+      title: 'Ôn tập',
+      status: 'RUNNING',
+      recipientCount: null,
+      assignedByName: 'Phạm Gia Huy',
+    });
+    activities = [live];
+    asAdmin();
+    const admin = render(<Group />);
+    await screen.findByRole('row', { name: /Ôn tập/ });
+    expect(screen.queryByRole('button', { name: 'Kết thúc' })).toBeNull();
+    admin.unmount();
+
+    if (server) server = { ...server, myRole: 'OWNER' };
+    render(<Group />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Kết thúc' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/^Phạm Gia Huy đang mở/)).toBeVisible();
+    activities = [{ ...live, status: 'ENDED' }];
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Kết thúc' }),
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Xem báo cáo' }),
+    ).toBeInTheDocument();
+    expect(apiMock).toHaveBeenCalledWith(
+      '/live-sessions/l1/end',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('Admin rời nhóm: hỏi lại, gọi máy chủ rồi về danh sách nhóm', async () => {
     asAdmin();
     render(<Group />);
