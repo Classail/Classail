@@ -106,6 +106,17 @@ export const eGroups = defineMessages(
       rejectFailed: 'Chưa từ chối được. Thử lại.',
       loadFailed: 'Không tải được danh sách chờ duyệt',
     },
+    /** Nhóm bị quản trị nền tảng ẩn (NH-29, RB-148); chỉ Chủ nhóm được báo. */
+    hidden: {
+      title: 'Quản trị Classail đã ẩn nhóm này ngày {date}',
+      reason: 'Lý do: {reason}',
+      text: 'Người trong nhóm vẫn học bình thường. Người ngoài không mở được nhóm và không ai vào thêm được, kể cả khi có mã.',
+      feedback: 'Gửi góp ý',
+      code: 'Đang khoá',
+      codeText: 'Mã và link tham gia dùng lại được khi nhóm được mở lại.',
+      requests: 'Duyệt được khi nhóm được mở lại.',
+      public: 'Chọn được khi nhóm được mở lại.',
+    },
     page: {
       tabs: 'Các mục của nhóm',
       tab: {
@@ -346,6 +357,16 @@ export const eGroups = defineMessages(
       approveFailed: "Couldn't approve. Try again.",
       rejectFailed: "Couldn't decline. Try again.",
       loadFailed: "Couldn't load the people waiting",
+    },
+    hidden: {
+      title: 'Classail admins hid this group on {date}',
+      reason: 'Reason: {reason}',
+      text: "People in the group can keep learning. Outsiders can't open the group and nobody can join, even with the code.",
+      feedback: 'Send feedback',
+      code: 'Locked',
+      codeText: 'The code and join link work again once the group is unhidden.',
+      requests: 'You can approve once the group is unhidden.',
+      public: 'Available once the group is unhidden.',
     },
     page: {
       tabs: 'Group sections',

@@ -965,6 +965,102 @@
     flex-direction: column;
     gap: 10px;
   }
+  .report-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+  }
+  /* Chữ của nút thẳng hàng với các mục khác trong cột. */
+  .report-group > button {
+    margin-left: -12px;
+  }
+  .user-text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  /* Bảng tin nhóm: mỗi mục một dòng kẻ, hoạt động gắn kèm nằm trong khung riêng. */
+  .post {
+    display: flex;
+    gap: 14px;
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+  }
+  .post:first-child {
+    border-top: 0;
+    padding-top: 4px;
+  }
+  .post-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .post-who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .post-text {
+    max-width: 64ch;
+    font-size: 15px;
+    line-height: 23px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .post-attach {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--muted) 35%, var(--surface));
+  }
+  /* Hàng tab dài hơn màn hẹp thì cuộn ngang trong khung, không đẩy cả trang. */
+  .tabs-scroll .tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+  .tabs-scroll .tab {
+    flex-shrink: 0;
+  }
+  /* Trang quản trị xem nhóm bị báo cáo. */
+  .review {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    max-width: 1120px;
+  }
+  .review section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .review-side {
+    gap: 32px;
+  }
+  .review-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .review-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+  }
   .staff-list {
     display: flex;
     flex-direction: column;

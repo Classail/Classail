@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Paginated } from '@classail/contracts';
-import { usePagedQuery } from './usePagedQuery';
+import { usePagedQuery } from './paged-query';
 
 type Item = { id: string; note?: string };
 

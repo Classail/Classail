@@ -141,17 +141,29 @@ export interface ClassReportReceipt {
   reportedAt: IsoDate;
 }
 
-/** GET /platform-admin/class-report-queue: nhóm có báo cáo chưa xử lý, nhiều báo cáo trước. */
+/** GET /platform-admin/class-report-queue */
+export interface ClassReportQueueQuery {
+  /** Vắng: nhóm có báo cáo chưa xử lý, nhiều báo cáo trước. true: nhóm đang bị ẩn, vừa ẩn trước. */
+  hidden?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
 export interface ClassReportQueueItem {
   classId: Id;
   className: string;
   ownerName: string;
   privacy: ClassPrivacy;
-  hidden: boolean;
+  memberCount: number;
+  hiddenAt: IsoDate | null;
+  /** Lý do ẩn đã gửi Chủ nhóm; null khi nhóm không bị ẩn. */
+  hiddenReason: string | null;
+  /** 0 ở nhóm đang bị ẩn: ẩn đã đóng mọi báo cáo. */
   openReports: number;
   /** Số báo cáo chưa xử lý theo lý do. */
   reasons: Partial<Record<QuizReportReason, number>>;
-  lastReportedAt: IsoDate;
+  /** Báo cáo gần nhất, kể cả đã xử lý; null khi nhóm chưa từng bị báo cáo. */
+  lastReportedAt: IsoDate | null;
 }
 
 /** Một báo cáo nhóm; không có danh tính người báo cáo. */
@@ -160,6 +172,14 @@ export interface PlatformClassReportView {
   note: string;
   createdAt: IsoDate;
   resolved: boolean;
+}
+
+/** Một quyết định của quản trị nền tảng với nhóm, lấy từ nhật ký thao tác (RB-69). */
+export interface PlatformClassDecisionView {
+  action: 'HIDE' | 'UNHIDE' | 'DISMISS_REPORTS';
+  /** null khi tài khoản đã xoá. */
+  decidedByName: string | null;
+  decidedAt: IsoDate;
 }
 
 /** GET /platform-admin/classes/{classId}. Không có bài làm, điểm hay danh sách thành viên (RB-148). */
@@ -177,6 +197,8 @@ export interface PlatformClassView {
   hiddenReason: string | null;
   /** Mới nhất trước. */
   reports: PlatformClassReportView[];
+  /** Mới nhất trước. */
+  decisions: PlatformClassDecisionView[];
 }
 
 // ---------- Bảng tin (đợt 4, RB-147) ----------

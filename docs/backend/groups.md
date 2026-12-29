@@ -4,31 +4,31 @@
 
 ## Endpoint mới
 
-| Phương thức | Đường dẫn                                              | Quyền                | Việc                                                                                   | Đợt; quy tắc      |
-| ----------- | ------------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------------- | ----------------- |
-| PUT         | `/classes/{classId}/members/{accountId}/role`          | Chủ nhóm             | Đặt hoặc thôi Admin (`SetClassMemberRoleRequest`), trả `ClassMemberView`               | 2; RB-142, RB-125 |
-| DELETE      | `/me/classes/{classId}`                                | Admin, Thành viên    | Rời nhóm, `204`                                                                        | 2; RB-143         |
-| GET         | `/public-classes`                                      | Mở                   | Nhóm trong Cộng đồng (`PublicClassSummary`), tìm `q`, lọc `privacy`, phân trang        | 3; RB-145         |
-| GET         | `/public-classes/{classId}`                            | Mở                   | Trang giới thiệu (`PublicClassDetail`)                                                 | 3; RB-145         |
-| GET         | `/public-classes/{classId}/assignments`                | Mở                   | Bài của nhóm Công khai (`PublicClassAssignment`), phân trang                           | 3; RB-145         |
-| POST        | `/public-classes/{classId}/join`                       | Tài khoản thường     | Tham gia hoặc xin vào (`JoinClassRequest`), trả `JoinClassResponse`                    | 3; RB-144         |
-| DELETE      | `/public-classes/{classId}/join`                       | Tài khoản thường     | Huỷ yêu cầu đang chờ của mình, `204`                                                   | 3; RB-144         |
-| GET         | `/classes/{classId}/join-requests`                     | Chủ nhóm, Admin      | Yêu cầu đang chờ (`ClassJoinRequestView`), cũ nhất trước, phân trang                   | 3; RB-144         |
-| POST        | `/classes/{classId}/join-requests/{requestId}/approve` | Chủ nhóm, Admin      | Duyệt, trả `ClassMemberView`                                                           | 3; RB-144         |
-| POST        | `/classes/{classId}/join-requests/{requestId}/reject`  | Chủ nhóm, Admin      | Từ chối, `204`                                                                         | 3; RB-144         |
-| POST        | `/classes/{classId}/join-requests/approve-all`         | Chủ nhóm, Admin      | Duyệt cả trong hạn mức (`ApproveAllJoinRequestsResponse`)                              | 3; RB-144, RB-125 |
-| POST        | `/public-classes/{classId}/reports`                    | Đăng nhập            | Báo cáo nhóm (`ReportClassRequest`), trả `ClassReportReceipt`                          | 3; RB-148         |
-| GET         | `/platform-admin/class-report-queue`                   | Quản trị nền tảng    | Nhóm có báo cáo chưa xử lý (`ClassReportQueueItem`), nhiều báo cáo trước               | 3; RB-148         |
-| GET         | `/platform-admin/classes/{classId}`                    | Quản trị nền tảng    | Giới thiệu nhóm và các báo cáo (`PlatformClassView`)                                   | 3; RB-148         |
-| GET         | `/platform-admin/classes/{classId}/posts`              | Quản trị nền tảng    | Bảng tin (`PublicClassPostView`), phân trang; có từ đợt 4                              | 4; RB-148         |
-| POST        | `/platform-admin/classes/{classId}/hide`               | Quản trị nền tảng    | Ẩn, body `PlatformDecisionRequest`; đóng các báo cáo đang chờ, trả `PlatformClassView` | 3; RB-148         |
-| POST        | `/platform-admin/classes/{classId}/unhide`             | Quản trị nền tảng    | Bỏ ẩn, trả `PlatformClassView`                                                         | 3; RB-148         |
-| POST        | `/platform-admin/classes/{classId}/reports/dismiss`    | Quản trị nền tảng    | Bỏ qua các báo cáo đang chờ, trả `PlatformClassView`                                   | 3; RB-148         |
-| GET         | `/classes/{classId}/posts`                             | Người trong nhóm     | Bảng tin (`ClassPostView`), mới nhất trước, phân trang                                 | 4; RB-147         |
-| GET         | `/public-classes/{classId}/posts`                      | Mở                   | Bảng tin nhóm Công khai (`PublicClassPostView`), phân trang                            | 4; RB-145, RB-147 |
-| POST        | `/classes/{classId}/posts`                             | Chủ nhóm, Admin      | Viết thông báo (`SaveClassPostRequest`), trả `201` `ClassPostView`                     | 4; RB-147         |
-| PATCH       | `/classes/{classId}/posts/{postId}`                    | Người viết           | Sửa thông báo của mình                                                                 | 4; RB-147         |
-| DELETE      | `/classes/{classId}/posts/{postId}`                    | Người viết, Chủ nhóm | Xoá thông báo, `204`                                                                   | 4; RB-147         |
+| Phương thức | Đường dẫn                                              | Quyền                | Việc                                                                                                 | Đợt; quy tắc      |
+| ----------- | ------------------------------------------------------ | -------------------- | ---------------------------------------------------------------------------------------------------- | ----------------- |
+| PUT         | `/classes/{classId}/members/{accountId}/role`          | Chủ nhóm             | Đặt hoặc thôi Admin (`SetClassMemberRoleRequest`), trả `ClassMemberView`                             | 2; RB-142, RB-125 |
+| DELETE      | `/me/classes/{classId}`                                | Admin, Thành viên    | Rời nhóm, `204`                                                                                      | 2; RB-143         |
+| GET         | `/public-classes`                                      | Mở                   | Nhóm trong Cộng đồng (`PublicClassSummary`), tìm `q`, lọc `privacy`, phân trang                      | 3; RB-145         |
+| GET         | `/public-classes/{classId}`                            | Mở                   | Trang giới thiệu (`PublicClassDetail`)                                                               | 3; RB-145         |
+| GET         | `/public-classes/{classId}/assignments`                | Mở                   | Bài của nhóm Công khai (`PublicClassAssignment`), phân trang                                         | 3; RB-145         |
+| POST        | `/public-classes/{classId}/join`                       | Tài khoản thường     | Tham gia hoặc xin vào (`JoinClassRequest`), trả `JoinClassResponse`                                  | 3; RB-144         |
+| DELETE      | `/public-classes/{classId}/join`                       | Tài khoản thường     | Huỷ yêu cầu đang chờ của mình, `204`                                                                 | 3; RB-144         |
+| GET         | `/classes/{classId}/join-requests`                     | Chủ nhóm, Admin      | Yêu cầu đang chờ (`ClassJoinRequestView`), cũ nhất trước, phân trang                                 | 3; RB-144         |
+| POST        | `/classes/{classId}/join-requests/{requestId}/approve` | Chủ nhóm, Admin      | Duyệt, trả `ClassMemberView`                                                                         | 3; RB-144         |
+| POST        | `/classes/{classId}/join-requests/{requestId}/reject`  | Chủ nhóm, Admin      | Từ chối, `204`                                                                                       | 3; RB-144         |
+| POST        | `/classes/{classId}/join-requests/approve-all`         | Chủ nhóm, Admin      | Duyệt cả trong hạn mức (`ApproveAllJoinRequestsResponse`)                                            | 3; RB-144, RB-125 |
+| POST        | `/public-classes/{classId}/reports`                    | Đăng nhập            | Báo cáo nhóm (`ReportClassRequest`), trả `ClassReportReceipt`                                        | 3; RB-148         |
+| GET         | `/platform-admin/class-report-queue`                   | Quản trị nền tảng    | Nhóm có báo cáo chưa xử lý, hoặc đang bị ẩn (`?hidden=true`), trả `ClassReportQueueItem`, phân trang | 3; RB-148         |
+| GET         | `/platform-admin/classes/{classId}`                    | Quản trị nền tảng    | Giới thiệu nhóm, các báo cáo và quyết định đã có (`PlatformClassView`)                               | 3; RB-148         |
+| GET         | `/platform-admin/classes/{classId}/posts`              | Quản trị nền tảng    | Bảng tin (`PublicClassPostView`), phân trang; có từ đợt 4                                            | 4; RB-148         |
+| POST        | `/platform-admin/classes/{classId}/hide`               | Quản trị nền tảng    | Ẩn, body `PlatformDecisionRequest`; đóng các báo cáo đang chờ, trả `PlatformClassView`               | 3; RB-148         |
+| POST        | `/platform-admin/classes/{classId}/unhide`             | Quản trị nền tảng    | Bỏ ẩn, trả `PlatformClassView`                                                                       | 3; RB-148         |
+| POST        | `/platform-admin/classes/{classId}/reports/dismiss`    | Quản trị nền tảng    | Bỏ qua các báo cáo đang chờ, trả `PlatformClassView`                                                 | 3; RB-148         |
+| GET         | `/classes/{classId}/posts`                             | Người trong nhóm     | Bảng tin (`ClassPostView`), mới nhất trước, phân trang                                               | 4; RB-147         |
+| GET         | `/public-classes/{classId}/posts`                      | Mở                   | Bảng tin nhóm Công khai (`PublicClassPostView`), phân trang                                          | 4; RB-145, RB-147 |
+| POST        | `/classes/{classId}/posts`                             | Chủ nhóm, Admin      | Viết thông báo (`SaveClassPostRequest`), trả `201` `ClassPostView`                                   | 4; RB-147         |
+| PATCH       | `/classes/{classId}/posts/{postId}`                    | Người viết           | Sửa thông báo của mình                                                                               | 4; RB-147         |
+| DELETE      | `/classes/{classId}/posts/{postId}`                    | Người viết, Chủ nhóm | Xoá thông báo, `204`                                                                                 | 4; RB-147         |
 
 ## Đổi ở endpoint có sẵn
 
@@ -45,6 +45,7 @@
 - Đặt Admin: quá số Admin của gói thì `422 PLAN_LIMIT_REACHED`; người chưa kích hoạt tài khoản thì `422 CLASS_MEMBER_NOT_ACTIVATED`; người gọi không phải Chủ nhóm thì `403 NOT_OWNER`.
 - Nhóm bị ẩn không nhận người mới bằng cách nào (RB-148): duyệt một hay duyệt cả yêu cầu đang chờ, thêm một sinh viên, nhập danh sách đều trả `409 CLASS_HIDDEN`. Bật `listed` hoặc chuyển sang Công khai khi đang bị ẩn cũng vậy.
 - Sửa, xoá thông báo của mình cần còn là Chủ nhóm hoặc Admin lúc gọi (bảng quyền ở BRD mục 7.12). Người đã thôi làm Admin, rời nhóm hay bị loại không sửa, xoá được thông báo cũ; `canEdit`, `canDelete` tính theo đúng điều kiện này.
+- Lịch sử quyết định (`PlatformClassView.decisions`) đọc từ nhật ký thao tác (RB-69), không có bảng riêng: ẩn, bỏ ẩn và bỏ qua báo cáo đều phải ghi (thêm `class.public_hide`, `class.public_unhide`, `class.reports_dismiss` vào `AUDIT_ACTIONS`). Ẩn đóng mọi báo cáo đang chờ, nên hàng `?hidden=true` có `openReports` bằng 0.
 - Báo cáo nhóm của mình: `403 CLASS_REPORT_OWN`; báo cáo lần hai: `409 CLASS_ALREADY_REPORTED`.
 - Yêu cầu đã xử lý hoặc đã huỷ: `404 CLASS_JOIN_REQUEST_NOT_FOUND`. Mục bảng tin do hệ thống thêm không sửa, không xoá được: `404 CLASS_POST_NOT_FOUND`.
 - Duyệt, từ chối, có người xin vào, bị ẩn và thông báo mới đều gửi thông báo trong ứng dụng, không gửi email.

@@ -24,7 +24,7 @@ import {
   useDebounced,
   usePagedQuery,
   type PagedQuery,
-} from '../../lib/usePagedQuery';
+} from '@classail/web-core/paged-query';
 import { eCommunity } from '../../lib/i18n/messages/e-community';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { P } from '../../routes';

@@ -59,9 +59,8 @@ export const eCommunity = defineMessages(
         'Vào ngay, không cần duyệt. Bạn làm được các bài còn mở; điểm của bạn chỉ bạn và người quản lý thấy.',
       loadFailed: 'Không tải được nhóm',
       gone: 'Không có nhóm này',
-      goneText:
-        'Liên kết chưa đúng, hoặc nhóm không còn mở cho người ngoài. Có mã nhóm thì bạn vẫn thử vào được.',
-      back: 'Về Cộng đồng',
+      goneText: 'Đường dẫn có thể sai, hoặc nhóm không còn mở cho người ngoài.',
+      findOther: 'Tìm nhóm khác',
       assignments: 'Bài tập',
       sections: 'Các mục của nhóm',
       noAssignments: 'Nhóm chưa có bài nào',
@@ -132,8 +131,8 @@ export const eCommunity = defineMessages(
       loadFailed: "Couldn't load the group",
       gone: "This group doesn't exist",
       goneText:
-        'The link is wrong, or the group is no longer open to outsiders. If you have the group code, you can still try it.',
-      back: 'Back to Community',
+        'The link may be wrong, or the group is no longer open to outsiders.',
+      findOther: 'Find another group',
       assignments: 'Assignments',
       sections: 'Group sections',
       noAssignments: 'No assignments yet',

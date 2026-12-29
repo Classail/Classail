@@ -1,6 +1,6 @@
 'use client';
 
-import { ArchiveRestore, KeyRound, Play, Users } from 'lucide-react';
+import { ArchiveRestore, EyeOff, KeyRound, Play, Users } from 'lucide-react';
 import { useState } from 'react';
 import type { ClassDetail, MyClassView } from '@classail/contracts';
 import {
@@ -27,6 +27,7 @@ import { useMe } from '@classail/web-core/session';
 import { common, useT } from '@classail/web-core/i18n';
 import { PageShell } from '../../shells';
 import { ProChip } from '../../components/ProChip';
+import { feedbackChannel, openFeedback } from '../../lib/feedback';
 import { refreshPlan, usePlan, usePlanDialog } from '../../lib/plan';
 import { useSettingsDialog } from '../../lib/settingsDialog';
 import { eClass } from '../../lib/i18n/messages/e-class';
@@ -35,6 +36,7 @@ import { ePlan } from '../../lib/i18n/messages/e-plan';
 import { P } from '../../routes';
 import { classQueryKey, leaveClass } from '../teacher/classApi';
 import { ClassGradebook } from '../teacher/ClassGradebook';
+import { dmy } from '../teacher/format';
 import { GroupHeading } from './GroupHeading';
 import { GroupMembers } from './GroupMembers';
 import { GroupSettings, type SettingsDraft } from './GroupSettings';
@@ -171,6 +173,40 @@ function LeaveGroup({
   );
 }
 
+/** Nhóm bị quản trị nền tảng ẩn (NH-29, RB-148): lý do, phần còn dùng được và lối gửi góp ý để được mở lại. */
+function HiddenNotice({
+  cls,
+  hiddenAt,
+}: {
+  cls: ClassDetail;
+  hiddenAt: string;
+}) {
+  const t = useT(eGroups);
+  return (
+    <Notice
+      tone="warning"
+      icon={EyeOff}
+      title={t('hidden.title', { date: dmy(Date.parse(hiddenAt)) })}
+    >
+      {cls.hiddenReason && (
+        <p className="user-text">
+          {t('hidden.reason', { reason: cls.hiddenReason })}
+        </p>
+      )}
+      <p>{t('hidden.text')}</p>
+      {feedbackChannel() && (
+        <button
+          type="button"
+          className="link-button tap-link"
+          onClick={() => openFeedback({ kind: 'idea', group: cls.name })}
+        >
+          {t('hidden.feedback')}
+        </button>
+      )}
+    </Notice>
+  );
+}
+
 type ManagerTab = 'work' | 'members' | 'grades' | 'settings';
 
 function ManagedGroup({
@@ -289,6 +325,7 @@ function ManagedGroup({
         </div>
       }
     >
+      {cls.hiddenAt && <HiddenNotice cls={cls} hiddenAt={cls.hiddenAt} />}
       {cls.archived && (
         <Notice
           tone="info"

@@ -105,6 +105,8 @@ export function GroupMembers({
   const { busy, run } = useAction(onFail);
   const canImport = allows('ROSTER_IMPORT', cls);
   const members = q.data ?? [];
+  /** Nhóm bị ẩn không nhận người mới bằng cách nào (RB-148). */
+  const canGrow = !cls.archived && !cls.hiddenAt;
   // Máy chủ trả hạn mức từ khi có vai trò Admin.
   const adminLimit = cls.adminLimit;
   const adminCount =
@@ -332,7 +334,7 @@ export function GroupMembers({
             />
             {!cls.archived && (
               <>
-                {canImport && (
+                {canImport && canGrow && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -342,19 +344,21 @@ export function GroupMembers({
                     {t('memberList.add')}
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={Upload}
-                  onClick={() => {
-                    if (canImport) setImporting(true);
-                    else if (isOwner) introduce('ROSTER_IMPORT');
-                    else toast(t('page.ownerPlan'), 'info');
-                  }}
-                >
-                  {tk('detail.importStudents')}
-                  {!canImport && <ProChip />}
-                </Button>
+                {canGrow && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={Upload}
+                    onClick={() => {
+                      if (canImport) setImporting(true);
+                      else if (isOwner) introduce('ROSTER_IMPORT');
+                      else toast(t('page.ownerPlan'), 'info');
+                    }}
+                  >
+                    {tk('detail.importStudents')}
+                    {!canImport && <ProChip />}
+                  </Button>
+                )}
                 {members.some((m) => m.status === 'INACTIVE') && (
                   <Button
                     size="sm"
@@ -396,14 +400,16 @@ export function GroupMembers({
                   text={
                     cls.archived
                       ? tk('detail.code.archivedText')
-                      : tk(
-                          canImport
-                            ? 'detail.roster.emptyText'
-                            : 'detail.roster.emptyTextCode',
-                        )
+                      : cls.hiddenAt
+                        ? t('hidden.codeText')
+                        : tk(
+                            canImport
+                              ? 'detail.roster.emptyText'
+                              : 'detail.roster.emptyTextCode',
+                          )
                   }
                   action={
-                    cls.archived ? undefined : (
+                    !canGrow ? undefined : (
                       <Button
                         variant="secondary"
                         icon={QrCode}

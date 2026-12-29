@@ -21,7 +21,7 @@ import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { LoadMore } from '../../components/LoadMore';
 import { useIsMobile } from '../../lib/useIsMobile';
-import { useDebounced, usePagedQuery } from '../../lib/usePagedQuery';
+import { useDebounced, usePagedQuery } from '@classail/web-core/paged-query';
 import { localeTag, useT } from '@classail/web-core/i18n';
 import { QuizCover } from './QuizCover';
 import { QuizRatingBadge } from './QuizRating';
