@@ -42,5 +42,6 @@ export const subjectApi = {
   unclassifiedClasses: () =>
     api<Paginated<ClassSummary>>('/classes', {
       query: { subjectId: 'none', archived: false, pageSize },
-    }).then((page) => page.data),
+      // Xếp lớp vào môn là việc của Chủ nhóm (RB-142).
+    }).then((page) => page.data.filter((c) => c.myRole !== 'ADMIN')),
 };

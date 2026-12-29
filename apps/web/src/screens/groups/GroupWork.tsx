@@ -42,7 +42,11 @@ const BADGE: Record<ActivityView['status'], BadgeKind> = {
   CLOSED: 'assign-closed',
 };
 
-/** Tab Bài tập của Chủ nhóm (NH-11): bài giao và live của nhóm trong một bảng, lọc theo hình thức, mới nhất trước. */
+/**
+ * Tab Bài tập của Chủ nhóm và Admin (NH-11): bài giao và live của nhóm trong một bảng, lọc theo hình thức, mới nhất
+ * trước. Máy chủ trả `assignedByName` từ khi có Admin: thêm cột Người giao, và phòng live chỉ người mở vào điều khiển
+ * được (RB-143).
+ */
 export function GroupWork({
   cls,
   onAssign,
@@ -69,8 +73,10 @@ export function GroupWork({
   );
   const rows = q.data?.data ?? [];
   const pages = Math.max(1, Math.ceil((q.data?.meta.total ?? 0) / PAGE_SIZE));
+  const shared = rows.some((a) => a.assignedByName !== undefined);
   const heads = [
     t('work.col.title'),
+    ...(shared ? [t('work.col.by')] : []),
     t('work.col.type'),
     t('work.col.status'),
     t('work.col.done'),
@@ -96,6 +102,7 @@ export function GroupWork({
   const target = (a: ActivityView) => {
     if (a.status === 'CLOSED' || a.status === 'ENDED')
       return { to: P.report(a.id), label: t('work.report'), over: true };
+    if (a.type === 'LIVE' && a.assignedByName) return null;
     return a.type === 'LIVE'
       ? { to: P.host(a.id), label: t('work.enterRoom'), over: false }
       : { to: P.assignment(a.id), label: t('home.track'), over: false };
@@ -180,25 +187,36 @@ export function GroupWork({
                 return (
                   <tr key={a.id}>
                     <td>
-                      <Link to={go.to} className="md">
-                        {a.title}
-                      </Link>
+                      {go ? (
+                        <Link to={go.to} className="md">
+                          {a.title}
+                        </Link>
+                      ) : (
+                        <span className="md">{a.title}</span>
+                      )}
                     </td>
+                    {shared && (
+                      <td className="muted">
+                        {a.assignedByName ?? t('work.you')}
+                      </td>
+                    )}
                     <td className="muted">{typeOf(a)}</td>
                     <td>
                       <StatusBadge kind={BADGE[a.status]} />
                     </td>
                     <td className="num">{doneOf(a)}</td>
                     <td>
-                      <div style={{ display: 'flex', justifyContent: 'end' }}>
-                        <Button
-                          size="sm"
-                          variant={go.over ? 'ghost' : 'secondary'}
-                          to={go.to}
-                        >
-                          {go.label}
-                        </Button>
-                      </div>
+                      {go && (
+                        <div style={{ display: 'flex', justifyContent: 'end' }}>
+                          <Button
+                            size="sm"
+                            variant={go.over ? 'ghost' : 'secondary'}
+                            to={go.to}
+                          >
+                            {go.label}
+                          </Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -206,6 +224,7 @@ export function GroupWork({
             </tbody>
           </table>
         )}
+        {shared && <p className="sm muted">{t('work.note')}</p>}
         {pages > 1 && (
           <div className="page-section-head">
             <span className="sm muted">{t('work.page', { page, pages })}</span>

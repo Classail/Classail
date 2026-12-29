@@ -3,11 +3,13 @@ import type {
   AddClassMemberResponse,
   AssignmentSummary,
   ClassDetail,
+  ClassMemberRole,
   ClassMemberView,
   ImportStudentRow,
   ImportStudentsPreviewResponse,
   ImportStudentsResponse,
   Paginated,
+  SetClassMemberRoleRequest,
 } from '@classail/contracts';
 import { api, ApiError, isApiError } from '@classail/web-core/api';
 import { tr } from '@classail/web-core/i18n';
@@ -84,6 +86,21 @@ export const resendAllActivations = (classId: string) =>
       method: 'POST',
     },
   );
+
+/** Đặt hoặc thôi Admin, chỉ Chủ nhóm (RB-142). */
+export const setMemberRole = (
+  classId: string,
+  accountId: string,
+  role: ClassMemberRole,
+) =>
+  api<ClassMemberView>(`/classes/${classId}/members/${accountId}/role`, {
+    method: 'PUT',
+    body: { role } satisfies SetClassMemberRoleRequest,
+  });
+
+/** Rời nhóm: Admin và Thành viên (RB-143). */
+export const leaveClass = (classId: string) =>
+  api<void>(`/me/classes/${classId}`, { method: 'DELETE' });
 
 /** Loại người học khỏi lớp (RB-23). */
 export const removeMember = (classId: string, accountId: string) =>

@@ -99,6 +99,8 @@ export default function AssignmentTracker() {
   const rows = asg?.recipients ?? [];
   const total = asg?.questionCount ?? 0;
   const closed = asg?.status === 'CLOSED';
+  // Admin xem bài của người khác: theo dõi được, không sửa, đóng hay mở lại (RB-143).
+  const canManage = asg?.canManage !== false;
   const sub = asg
     ? `${asg.classId ? t('assignedTo', { name: asg.className ?? '' }) : t('openLink')} · ${
         closed
@@ -108,7 +110,7 @@ export default function AssignmentTracker() {
           : t('openSince', {
               when: dayTime(Date.parse(asg.openedAt)).toLowerCase(),
             })
-      }`
+      }${asg.assignedByName ? ` · ${t('assignedBy', { name: asg.assignedByName })}` : ''}`
     : undefined;
   const count = (st: CompletionStatus) =>
     rows.filter((r) => r.status === st).length;
@@ -230,26 +232,32 @@ export default function AssignmentTracker() {
             <Button variant="secondary" icon={Link2} onClick={copy}>
               {t('copyLink')}
             </Button>
-            <Button
-              variant="secondary"
-              icon={Pencil}
-              onClick={() => setEditing(true)}
-            >
-              {t('edit')}
-            </Button>
+            {canManage && (
+              <Button
+                variant="secondary"
+                icon={Pencil}
+                onClick={() => setEditing(true)}
+              >
+                {t('edit')}
+              </Button>
+            )}
             {closed ? (
               <>
-                <Button
-                  variant="secondary"
-                  icon={RotateCcw}
-                  onClick={() => setReopenConfirm(true)}
-                >
-                  {t('reopen.action')}
-                </Button>
+                {canManage && (
+                  <Button
+                    variant="secondary"
+                    icon={RotateCcw}
+                    onClick={() => setReopenConfirm(true)}
+                  >
+                    {t('reopen.action')}
+                  </Button>
+                )}
                 <Button to={P.report(id)}>{t('viewReport')}</Button>
               </>
             ) : (
-              <Button onClick={() => setConfirm(true)}>{t('close')}</Button>
+              canManage && (
+                <Button onClick={() => setConfirm(true)}>{t('close')}</Button>
+              )
             )}
           </>
         ) : undefined
@@ -483,7 +491,7 @@ export default function AssignmentTracker() {
         </Dialog>
       )}
 
-      {editing && asg && (
+      {editing && asg && canManage && (
         <Dialog
           title={t('rename.title')}
           onClose={closeEdit}

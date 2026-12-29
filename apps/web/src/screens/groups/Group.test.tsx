@@ -10,6 +10,7 @@ import type {
 } from '@classail/contracts';
 import { ApiError } from '@classail/web-core/api';
 import { usePlanDialog } from '../../lib/plan';
+import { useSettingsDialog } from '../../lib/settingsDialog';
 import { plan } from '../../test/plan';
 import Group from './Group';
 
@@ -113,7 +114,7 @@ const student = (
   name,
   email: `${accountId}@student.hcmus.edu.vn`,
   studentId: `2312000${accountId.slice(1)}`,
-  status: 'ACTIVE',
+  status: 'JOINED',
   joinedAt: '2026-12-02T10:00:00.000Z',
   ...over,
 });
@@ -196,11 +197,12 @@ beforeEach(() => {
       path: string,
       opts?: {
         method?: string;
-        body?: { name: string };
+        body?: { name?: string; role?: ClassMemberView['role'] };
         query?: Record<string, string>;
       },
     ) => {
       if (path === '/me/classes') return joined;
+      if (path === `/me/classes/${ID}`) return undefined;
       if (path === '/me/assignments') return mine;
       if (path === '/me/grades')
         return {
@@ -253,6 +255,17 @@ beforeEach(() => {
         );
       if (path === `/classes/${ID}/members`) return roster;
       if (path === `/classes/${ID}/gradebook`) return gradebook();
+      if (opts?.method === 'PUT' && path.endsWith('/role')) {
+        const accountId = path.split('/').at(-2);
+        roster = roster.map((m) =>
+          m.accountId === accountId ? { ...m, role: opts.body?.role } : m,
+        );
+        server = {
+          ...server,
+          adminCount: roster.filter((m) => m.role === 'ADMIN').length,
+        };
+        return roster.find((m) => m.accountId === accountId);
+      }
       if (opts?.method === 'DELETE') {
         roster = roster.filter((m) => m.accountId !== path.split('/').pop());
         return undefined;
@@ -607,5 +620,236 @@ describe('Tính năng theo gói của Chủ nhóm (RB-134)', () => {
     render(<Group />);
     expect(await screen.findByText(/50/)).toBeInTheDocument();
     await act(async () => undefined);
+  });
+});
+
+describe('Vai trò Admin (RB-142, RB-143)', () => {
+  const withRoles = (over: Partial<ClassDetail> = {}) => {
+    if (server)
+      server = {
+        ...server,
+        myRole: 'OWNER',
+        adminCount: 0,
+        adminLimit: 1,
+        ...over,
+      };
+  };
+  const openMenu = async (name: string) =>
+    userEvent.click(
+      await screen.findByRole('button', { name: `Thao tác với ${name}` }),
+    );
+  const asAdmin = (over: Partial<ClassDetail> = {}) =>
+    withRoles({
+      myRole: 'ADMIN',
+      adminCount: 1,
+      features: [],
+      readOnlyFeatures: [],
+      owner: {
+        name: 'Lê Quốc Bảo',
+        email: 'bao.lq@hcmus.edu.vn',
+        avatar: null,
+      },
+      ...over,
+    });
+
+  it('Chủ nhóm đặt Admin: hỏi lại, đổi nhãn và số suất đã dùng', async () => {
+    withRoles();
+    roster = [student('s1', 'Nguyễn Đạt'), student('s2', 'Trần Bình')];
+    search = new URLSearchParams({ tab: 'members' });
+    render(<Group />);
+    expect(await screen.findByText(/đã dùng 0\/1 Admin/)).toBeInTheDocument();
+    await openMenu('Trần Bình');
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Đặt làm Admin' }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: 'Đặt Trần Bình làm Admin?',
+    });
+    expect(apiMock).not.toHaveBeenCalledWith(
+      `/classes/${ID}/members/s2/role`,
+      expect.anything(),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Đặt làm Admin' }),
+    );
+    expect(apiMock).toHaveBeenCalledWith(`/classes/${ID}/members/s2/role`, {
+      method: 'PUT',
+      body: { role: 'ADMIN' },
+    });
+    expect(await screen.findByText(/đã dùng 1\/1 Admin/)).toBeInTheDocument();
+    // Admin đứng ngay sau Chủ nhóm.
+    const second = screen.getAllByRole('row')[2];
+    expect(within(second).getByText('Trần Bình')).toBeInTheDocument();
+    expect(within(second).getByText('Admin')).toBeInTheDocument();
+  });
+
+  it('gói Miễn phí đủ suất: bấm Đặt làm Admin thì xem gói, không gọi máy chủ', async () => {
+    withRoles({ adminCount: 1 });
+    roster = [
+      student('s1', 'Nguyễn Đạt', { role: 'ADMIN' }),
+      student('s2', 'Trần Bình'),
+    ];
+    search = new URLSearchParams({ tab: 'members' });
+    render(<Group />);
+    await openMenu('Trần Bình');
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: /Đặt làm Admin.*Pro/ }),
+    );
+    expect(screen.queryByRole('dialog', { name: /làm Admin/ })).toBeNull();
+    expect(useSettingsDialog.getState().section).toBe('plan');
+    // Đủ suất vẫn thôi được Admin đang có.
+    await openMenu('Nguyễn Đạt');
+    expect(
+      screen.getByRole('menuitem', { name: 'Thôi làm Admin' }),
+    ).toBeInTheDocument();
+  });
+
+  it('người chưa kích hoạt không đặt làm Admin được', async () => {
+    withRoles();
+    roster = [student('s1', 'Nguyễn Đạt', { status: 'INACTIVE' })];
+    search = new URLSearchParams({ tab: 'members' });
+    render(<Group />);
+    await openMenu('Nguyễn Đạt');
+    expect(
+      screen.queryByRole('menuitem', { name: 'Đặt làm Admin' }),
+    ).toBeNull();
+  });
+
+  it('máy chủ chưa có vai trò Admin: không hiện mục đặt Admin hay số suất', async () => {
+    roster = [student('s1', 'Nguyễn Đạt')];
+    search = new URLSearchParams({ tab: 'members' });
+    render(<Group />);
+    await openMenu('Nguyễn Đạt');
+    expect(
+      screen.queryByRole('menuitem', { name: 'Đặt làm Admin' }),
+    ).toBeNull();
+    expect(screen.queryByText(/Admin/)).toBeNull();
+  });
+
+  it('Admin: không có Cài đặt, có Rời nhóm; tính năng Pro theo gói của Chủ nhóm', async () => {
+    me.plan = plan('PRO');
+    asAdmin();
+    render(<Group />);
+    expect(await tabNames()).toEqual([
+      'Bài tập',
+      'Thành viên',
+      expect.stringMatching(/^Bảng điểm.*Pro/),
+    ]);
+    expect(screen.getByText('Admin')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mở live' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Rời nhóm' })).toBeEnabled();
+    await openTab(/Bảng điểm/);
+    expect(
+      await screen.findByText(/theo gói của Chủ nhóm/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xem gói' })).toBeNull();
+  });
+
+  it('Admin gói Miễn phí trong nhóm của người dùng Pro: mở được bảng điểm', async () => {
+    asAdmin({ features: plan('PRO').features });
+    render(<Group />);
+    expect(await tabNames()).toEqual(['Bài tập', 'Thành viên', 'Bảng điểm']);
+  });
+
+  it('Admin loại được Thành viên, không loại được Admin khác hay Chủ nhóm', async () => {
+    asAdmin();
+    roster = [
+      student('s1', 'Nguyễn Đạt', { role: 'ADMIN' }),
+      student('s2', 'Trần Bình'),
+    ];
+    search = new URLSearchParams({ tab: 'members' });
+    render(<Group />);
+    await openMenu('Nguyễn Đạt');
+    expect(
+      screen.queryByRole('menuitem', { name: 'Loại khỏi nhóm' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Thôi làm Admin' }),
+    ).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await openMenu('Trần Bình');
+    expect(
+      screen.getByRole('menuitem', { name: 'Loại khỏi nhóm' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Thao tác với Lê Quốc Bảo' }),
+    ).toBeNull();
+    expect(screen.getByText('bao.lq@hcmus.edu.vn')).toBeInTheDocument();
+  });
+
+  it('bài của người khác: có tên người giao; phòng live của người khác không có nút vào', async () => {
+    asAdmin();
+    activities = [
+      activity({ id: 'a1', title: 'Con trỏ', assignedByName: null }),
+      activity({
+        id: 'a2',
+        title: 'Chuỗi',
+        status: 'CLOSED',
+        assignedByName: 'Lê Quốc Bảo',
+      }),
+      activity({
+        id: 'l1',
+        type: 'LIVE',
+        title: 'Ôn tập',
+        status: 'RUNNING',
+        recipientCount: null,
+        assignedByName: 'Lê Quốc Bảo',
+      }),
+    ];
+    render(<Group />);
+    const row = async (name: RegExp) =>
+      within(await screen.findByRole('row', { name }));
+    expect((await row(/Con trỏ/)).getByText('Bạn')).toBeInTheDocument();
+    expect((await row(/Con trỏ/)).getByText('Theo dõi')).toBeInTheDocument();
+    expect((await row(/Chuỗi/)).getByText('Lê Quốc Bảo')).toBeInTheDocument();
+    expect((await row(/Chuỗi/)).getByText('Xem báo cáo')).toBeInTheDocument();
+    expect((await row(/Ôn tập/)).queryByRole('link')).toBeNull();
+  });
+
+  it('Admin rời nhóm: hỏi lại, gọi máy chủ rồi về danh sách nhóm', async () => {
+    asAdmin();
+    render(<Group />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Rời nhóm' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(apiMock).not.toHaveBeenCalledWith(`/me/classes/${ID}`, {
+      method: 'DELETE',
+    });
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Rời nhóm' }),
+    );
+    expect(apiMock).toHaveBeenCalledWith(`/me/classes/${ID}`, {
+      method: 'DELETE',
+    });
+    await waitFor(() => expect(nav).toHaveBeenCalledWith('/groups'));
+  });
+
+  it('Thành viên rời nhóm được khi máy chủ đã có vai trò Admin', async () => {
+    server = null;
+    joined = [
+      {
+        id: ID,
+        name: 'CSC10004 · Nhóm 2',
+        teacherName: 'Lê Quốc Bảo',
+        orgName: null,
+        archived: false,
+        memberCount: 30,
+        joinedAt: '2026-12-02T10:00:00.000Z',
+        staff: [{ name: 'Lê Quốc Bảo', role: 'OWNER', avatar: null }],
+      },
+    ];
+    render(<Group />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Rời nhóm' }),
+    );
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Rời nhóm',
+      }),
+    );
+    expect(apiMock).toHaveBeenCalledWith(`/me/classes/${ID}`, {
+      method: 'DELETE',
+    });
   });
 });

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { ClassDetail, MyClassView } from '@classail/contracts';
 import {
   Button,
+  Dialog,
   EmptyState,
   ErrorState,
   Ic,
@@ -17,7 +18,11 @@ import {
   toast,
 } from '@classail/ui';
 import { api } from '@classail/web-core/api';
-import { useParams, useSearchParams } from '@classail/web-core/router';
+import {
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from '@classail/web-core/router';
 import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { common, useT } from '@classail/web-core/i18n';
@@ -31,7 +36,7 @@ import { eClass } from '../../lib/i18n/messages/e-class';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { ePlan } from '../../lib/i18n/messages/e-plan';
 import { P } from '../../routes';
-import { classQueryKey } from '../teacher/classApi';
+import { classQueryKey, leaveClass } from '../teacher/classApi';
 import { ClassGradebook } from '../teacher/ClassGradebook';
 import { GroupMembers } from './GroupMembers';
 import { RoleChip } from './GroupRow';
@@ -39,14 +44,14 @@ import { GroupSettings, type SettingsDraft } from './GroupSettings';
 import { GroupWork } from './GroupWork';
 import { MyGroupWork } from './MyGroupWork';
 import { QuizPicker, type PickerMode } from './QuizPicker';
-import { loadGroup } from './data';
+import { loadGroup, managerRole, type GroupRole } from './data';
 import { useAction } from './useAction';
 import { usePageName } from '@/lib/pageTitle';
 
 /**
- * Trang một nhóm cho mọi vai trò (NH-09 đến NH-13, RB-149): Chủ nhóm có Bài tập, Thành viên, Bảng điểm, Cài đặt; Thành
- * viên có Bài và điểm. Máy chủ quyết vai trò: đọc được GET /classes/{id} là Chủ nhóm, có trong GET /me/classes là Thành
- * viên (RB-142).
+ * Trang một nhóm cho mọi vai trò (NH-09 đến NH-13, RB-149): Chủ nhóm có Bài tập, Thành viên, Bảng điểm, Cài đặt; Admin
+ * như Chủ nhóm trừ Cài đặt; Thành viên có Bài và điểm. Máy chủ quyết vai trò: đọc được GET /classes/{id} là Chủ nhóm
+ * hoặc Admin (`myRole`), có trong GET /me/classes là Thành viên (RB-142).
  */
 export default function Group() {
   const { classId = '' } = useParams();
@@ -58,16 +63,16 @@ export default function Group() {
     { enabled: !!me && !!classId },
   );
   const data = q.data;
-  usePageName(data?.role === 'owner' ? data.cls.name : data?.group.name);
+  usePageName(data?.role === 'manager' ? data.cls.name : data?.group.name);
 
-  if (data?.role === 'owner')
+  if (data?.role === 'manager')
     return (
-      <OwnerGroup
+      <ManagedGroup
         key={data.cls.id}
         cls={data.cls}
         onChange={(next) =>
           q.setData((cur) =>
-            cur?.role === 'owner'
+            cur?.role === 'manager'
               ? { ...cur, cls: { ...cur.cls, ...next } }
               : (cur ?? data),
           )
@@ -115,7 +120,7 @@ function GroupHeading({
   > & {
     teacherName?: string;
   };
-  role: 'owner' | 'member';
+  role: GroupRole;
 }) {
   const t = useT(eGroups);
   const tk = useT(eClass);
@@ -143,9 +148,57 @@ function GroupHeading({
   );
 }
 
-type OwnerTab = 'work' | 'members' | 'grades' | 'settings';
+/** Rời nhóm (RB-143): hỏi lại rồi mới gửi, xong thì về danh sách nhóm. */
+function LeaveGroup({
+  id,
+  name,
+  role,
+}: {
+  id: string;
+  name: string;
+  role: 'admin' | 'member';
+}) {
+  const t = useT(eGroups);
+  const tc = useT(common);
+  const nav = useNavigate();
+  const [asking, setAsking] = useState(false);
+  const { busy, run } = useAction();
+  const leave = () =>
+    void run(async () => {
+      await leaveClass(id);
+      toast(t('page.left'));
+      nav(P.groups);
+    }, t('page.leaveFailed'));
+  return (
+    <>
+      <Button variant="ghost" onClick={() => setAsking(true)}>
+        {t('page.leave')}
+      </Button>
+      {asking && (
+        <Dialog
+          title={t('page.leaveTitle', { name })}
+          onClose={() => setAsking(false)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setAsking(false)}>
+                {tc('action.cancel')}
+              </Button>
+              <Button variant="danger" disabled={busy} onClick={leave}>
+                {t('page.leave')}
+              </Button>
+            </>
+          }
+        >
+          {t(role === 'admin' ? 'page.leaveAdmin' : 'page.leaveMember')}
+        </Dialog>
+      )}
+    </>
+  );
+}
 
-function OwnerGroup({
+type ManagerTab = 'work' | 'members' | 'grades' | 'settings';
+
+function ManagedGroup({
   cls,
   onChange,
   onFail,
@@ -164,18 +217,20 @@ function OwnerGroup({
   const { plan, allows, readOnly } = usePlan();
   const introduce = usePlanDialog((s) => s.open);
   const openSettings = useSettingsDialog((s) => s.open);
+  const role = managerRole(cls);
   const canGrade = allows('GRADEBOOK', cls);
   const gradesReadOnly = readOnly('GRADEBOOK', cls);
   const showGrades = canGrade || gradesReadOnly;
   // Lớp cũ của tổ chức tính theo hạn mức của tổ chức (RB-135), không theo gói cá nhân.
   const learnersFull =
+    role === 'owner' &&
     !cls.orgName &&
     !cls.archived &&
     !!plan &&
     plan.used.learners >= plan.limits.maxLearners;
 
-  // Nhóm đã lưu trữ không còn gì để đặt: nút Mở lại nằm ở đầu trang.
-  const tabs: { id: OwnerTab; label: React.ReactNode }[] = [
+  // Cài đặt chỉ của Chủ nhóm; nhóm đã lưu trữ không còn gì để đặt, nút Mở lại nằm ở đầu trang.
+  const tabs: { id: ManagerTab; label: React.ReactNode }[] = [
     { id: 'work', label: t('page.tab.work') },
     { id: 'members', label: t('page.tab.members') },
     {
@@ -187,7 +242,7 @@ function OwnerGroup({
         </>
       ),
     },
-    ...(cls.archived
+    ...(cls.archived || role === 'admin'
       ? []
       : [{ id: 'settings' as const, label: t('page.tab.settings') }]),
   ];
@@ -210,18 +265,23 @@ function OwnerGroup({
       title={cls.name}
       crumb={{ label: t('title'), to: P.groups }}
       onClasses
-      heading={<GroupHeading group={cls} role="owner" />}
+      heading={<GroupHeading group={cls} role={role} />}
       actions={
         <div className="group-actions gtools">
+          {role === 'admin' && (
+            <LeaveGroup id={cls.id} name={cls.name} role="admin" />
+          )}
           {cls.archived ? (
-            <Button
-              variant="secondary"
-              icon={ArchiveRestore}
-              disabled={busy}
-              onClick={unarchive}
-            >
-              {tk('detail.unarchive.button')}
-            </Button>
+            role === 'owner' && (
+              <Button
+                variant="secondary"
+                icon={ArchiveRestore}
+                disabled={busy}
+                onClick={unarchive}
+              >
+                {tk('detail.unarchive.button')}
+              </Button>
+            )
           ) : (
             <>
               <Button
@@ -240,7 +300,12 @@ function OwnerGroup({
       }
     >
       {cls.archived && (
-        <Notice tone="info" title={tk('detail.unarchive.note')} />
+        <Notice
+          tone="info"
+          title={
+            role === 'owner' ? tk('detail.unarchive.note') : t('page.archived')
+          }
+        />
       )}
       {learnersFull && plan && (
         <Notice
@@ -261,7 +326,7 @@ function OwnerGroup({
           </button>
         </Notice>
       )}
-      <Tabs<OwnerTab>
+      <Tabs<ManagerTab>
         variant="line"
         label={t('page.tabs')}
         tabs={tabs}
@@ -284,14 +349,20 @@ function OwnerGroup({
             <EmptyState
               illustration={<IllCalculator size={104} />}
               title={t('page.gradesPro')}
-              text={tk('pro.GRADEBOOK.text')}
+              text={
+                role === 'owner'
+                  ? tk('pro.GRADEBOOK.text')
+                  : t('page.ownerPlan')
+              }
               action={
-                <Button
-                  variant="secondary"
-                  onClick={() => introduce('GRADEBOOK')}
-                >
-                  {tp('see')}
-                </Button>
+                role === 'owner' ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => introduce('GRADEBOOK')}
+                  >
+                    {tp('see')}
+                  </Button>
+                ) : undefined
               }
             />
           ))}
@@ -325,9 +396,14 @@ function MemberGroup({ group }: { group: MyClassView }) {
       crumb={{ label: t('title'), to: P.groups }}
       heading={<GroupHeading group={group} role="member" />}
       actions={
-        <Button variant="ghost" onClick={() => toast(tc('inDevelopment'))}>
-          {t('page.leave')}
-        </Button>
+        // Máy chủ trả `staff` từ khi có vai trò Admin và rời nhóm; bản cũ chưa rời được.
+        group.staff ? (
+          <LeaveGroup id={group.id} name={group.name} role="member" />
+        ) : (
+          <Button variant="ghost" onClick={() => toast(tc('inDevelopment'))}>
+            {t('page.leave')}
+          </Button>
+        )
       }
     >
       {group.archived && <Notice tone="info" title={t('page.archived')} />}

@@ -4,6 +4,7 @@ import { defineMessages } from '@classail/web-core/i18n';
 export const dAssignmentTracker = defineMessages(
   {
     assignedTo: 'Giao cho {name}',
+    assignedBy: 'Người giao: {name}',
     openLink: 'Giao bài · Link mở',
     closedAt: 'Đã đóng lúc {time}',
     openSince: 'Đang mở từ {when}',
@@ -79,6 +80,7 @@ export const dAssignmentTracker = defineMessages(
   },
   {
     assignedTo: 'Assigned to {name}',
+    assignedBy: 'Assigned by {name}',
     openLink: 'Assignment · Open link',
     closedAt: 'Closed at {time}',
     openSince: 'Open since {when}',
