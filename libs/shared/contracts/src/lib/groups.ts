@@ -222,9 +222,9 @@ export interface ClassPostLive {
 
 /** GET /classes/{classId}/posts: mục bảng tin cho người trong nhóm, mới nhất trước. */
 export interface ClassPostView extends PublicClassPostView {
-  /** Người viết thông báo. */
+  /** Người viết thông báo, còn là Chủ nhóm hoặc Admin. */
   canEdit: boolean;
-  /** Người viết, hoặc Chủ nhóm với thông báo của người khác. */
+  /** Như canEdit, hoặc Chủ nhóm với thông báo của người khác. */
   canDelete: boolean;
   /** Trạng thái làm bài của chính người gọi; null khi không được giao hoặc mục không gắn bài. */
   myAssignmentStatus: CompletionStatus | null;
