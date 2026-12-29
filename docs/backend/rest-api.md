@@ -449,6 +449,8 @@ Nhập sinh viên vào lớp (F11, SCRUM-146):
 - `POST /classes/{classId}/members` (BRD v1.0 BR-27, RB-106): thêm một sinh viên, body `{ studentId, name, email }` (`AddClassMemberRequest`, cùng dạng một dòng nhập), trả `201 AddClassMemberResponse` (`member` là `ClassMemberView`, `accountCreated` cho biết đã tạo tài khoản chờ kích hoạt). MSSV không đủ 8 chữ số (`STUDENT_ID_PATTERN`), thiếu họ tên, email sai: `400 VALIDATION_FAILED`. MSSV đã thuộc email khác trong danh bạ của chủ lớp hoặc email đã gắn MSSV khác: `409 STUDENT_ID_CONFLICT`. Đang trong lớp: `409 CLASS_MEMBER_EXISTS`. Email chưa có tài khoản xử lý như nhập tệp (tài khoản `INACTIVE`, email kích hoạt qua Supabase); Supabase chưa cấu hình thì `503 AUTH_NOT_CONFIGURED`.
 - `POST /classes/{classId}/members/{accountId}/resend-activation` và `POST /classes/{classId}/members/resend-all-activations`: cập nhật token kích hoạt mới và gửi lại email kích hoạt cho một hoặc toàn bộ sinh viên chưa kích hoạt trong lớp. Bộ đếm gửi lại dùng chung với các route tổ chức/kích hoạt trên dòng `org_members`; một người nhận tối đa 5 lần trong một giờ. Gửi riêng lần thứ 6 trả `429 ACTIVATION_RESEND_LIMIT`; gửi tất cả bỏ qua người đã đủ lượt và vẫn gửi cho người còn lượt.
 
+Các endpoint của nhóm chưa làm (vai trò Admin, Cộng đồng, xin vào nhóm, báo cáo, bảng tin) chốt trước ở [groups.md](groups.md).
+
 ### Assignments (E5, SCRUM-93)
 
 | Phương thức | Đường dẫn                                                                | Quyền            | Việc                                                                  | Màn, quy tắc                     |

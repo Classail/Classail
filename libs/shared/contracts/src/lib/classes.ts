@@ -1,7 +1,15 @@
 // Nhóm lớp học (SCRUM-92). Mọi tài khoản thường tạo lớp và vào lớp, không cần tổ chức hay vai trò (RB-46, RB-122).
 import type { AvatarView } from './accounts';
+import type {
+  ClassMemberRole,
+  ClassOwnerView,
+  ClassPrivacy,
+  ClassRole,
+  ClassStaffView,
+} from './groups';
 import type { Id, IsoDate } from './http';
 import type { LiveForm } from './live';
+import type { PlanFeature } from './platform-system';
 import type { MemberStatus } from './statuses';
 import type { Semester } from './subjects';
 
@@ -39,6 +47,22 @@ export interface ClassSummary {
    * null khi lớp nằm trong không gian cá nhân (RB-122).
    */
   orgName?: string | null;
+  /** Vai trò của người gọi (đợt 2, RB-142). Thiếu khi máy chủ chưa có vai trò Admin: người gọi là Chủ nhóm. */
+  myRole?: Exclude<ClassRole, 'MEMBER'>;
+  /** Số bài giao đang mở của cả nhóm, gồm bài do Admin khác giao (đợt 2, RB-143). */
+  openAssignmentCount?: number;
+  /** Công khai hay Riêng tư (đợt 3, RB-144). */
+  privacy?: ClassPrivacy;
+  /** Số người chờ duyệt vào nhóm (đợt 3, RB-144). */
+  pendingRequestCount?: number;
+  /** Yêu cầu chờ lâu nhất gửi lúc này; null khi không có ai chờ (đợt 3). */
+  oldestPendingRequestAt?: IsoDate | null;
+  /**
+   * Tính năng Pro của nhóm theo gói của Chủ nhóm, và phần chỉ còn xem sau khi Pro hết hạn (đợt 2, RB-126, RB-134).
+   * Admin không được xét theo gói của mình; thiếu thì người gọi là Chủ nhóm, đọc `MeResponse.plan`.
+   */
+  features?: PlanFeature[];
+  readOnlyFeatures?: PlanFeature[];
 }
 
 /** GET /classes/{id} (T-12) */
@@ -47,6 +71,18 @@ export interface ClassDetail extends ClassSummary {
   /** Tên tổ chức với lớp cũ thuộc một tổ chức (RB-135); null khi lớp nằm trong không gian cá nhân (RB-122). */
   orgName: string | null;
   liveForm: LiveForm | null;
+  /** Số Admin đang có và tối đa theo gói của Chủ nhóm (đợt 2, RB-125). */
+  adminCount?: number;
+  adminLimit?: number;
+  /** Chủ nhóm, để Admin thấy trong danh sách thành viên (đợt 2, RB-142). */
+  owner?: ClassOwnerView;
+  /** Mô tả nhóm, rỗng khi chưa viết (đợt 3, DR-38). */
+  description?: string;
+  /** Hiện trong Cộng đồng; nhóm Công khai luôn true (đợt 3, RB-145). */
+  listed?: boolean;
+  /** Bị quản trị nền tảng ẩn và lý do; chỉ trả cho Chủ nhóm (đợt 3, RB-148). */
+  hiddenAt?: IsoDate | null;
+  hiddenReason?: string | null;
 }
 
 /** POST /classes */
@@ -54,11 +90,21 @@ export interface CreateClassRequest {
   name: string;
   /** Loại nhóm, bắt buộc, không đổi được sau khi tạo (RB-127). */
   kind: ClassKind;
+  /** Tối đa CLASS_DESCRIPTION_MAX_LENGTH ký tự sau khi trim (đợt 3). */
+  description?: string;
+  /** Bỏ trống là PRIVATE (đợt 3, RB-144). */
+  privacy?: ClassPrivacy;
 }
 
 /** PATCH /classes/{id}. Loại nhóm không đổi được (RB-127). */
 export interface UpdateClassRequest {
   name: string;
+  /** Tối đa CLASS_DESCRIPTION_MAX_LENGTH ký tự sau khi trim (đợt 3). */
+  description?: string;
+  /** Sang PUBLIC thì mọi yêu cầu đang chờ được duyệt trong hạn mức (đợt 3, RB-144). */
+  privacy?: ClassPrivacy;
+  /** Chỉ có tác dụng với nhóm Riêng tư (đợt 3, RB-145). */
+  listed?: boolean;
 }
 
 /** POST /classes/{id}/rotate-code */
@@ -84,6 +130,8 @@ export interface ClassMemberView {
    */
   status?: MemberStatus;
   joinedAt: IsoDate;
+  /** Vai trò trong nhóm (đợt 2, RB-142). Thiếu thì là MEMBER. */
+  role?: ClassMemberRole;
   /** Ảnh đại diện (RB-150), có ở GET /classes/{id}/members; null thì hiện chữ cái đầu của tên. */
   avatar?: AvatarView | null;
 }
@@ -179,4 +227,8 @@ export interface MyClassView {
   archived: boolean;
   memberCount: number;
   joinedAt: IsoDate;
+  /** Công khai hay Riêng tư (đợt 3, RB-144). */
+  privacy?: ClassPrivacy;
+  /** Chủ nhóm và các Admin (đợt 2, RB-142); thành viên không thấy danh sách thành viên khác. */
+  staff?: ClassStaffView[];
 }

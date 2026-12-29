@@ -132,6 +132,8 @@ export interface CreateAssignmentRequest {
   timeLimitMinutes?: number | null;
   /** null hoặc bỏ trống: không bật biện pháp nào (RB-107). */
   antiCheat?: AntiCheatSettings | null;
+  /** Câu nhắn vào mục giao bài trên bảng tin nhóm, tối đa CLASS_POST_MAX_LENGTH ký tự (đợt 4, RB-147). */
+  note?: string;
 }
 
 export interface AssignmentQuery {
@@ -173,6 +175,10 @@ export interface AssignmentSummary {
   timeLimitMinutes?: number | null;
   /** Luôn trả; null là không bật (RB-107). */
   antiCheat?: AntiCheatSettings | null;
+  /** Người giao bài; null khi chính người gọi giao (nhóm đợt 2, RB-143). */
+  assignedByName?: string | null;
+  /** false: Admin xem bài của người khác, chỉ được xem báo cáo (RB-143). Thiếu thì là true. */
+  canManage?: boolean;
 }
 
 export interface RecipientProgress {
