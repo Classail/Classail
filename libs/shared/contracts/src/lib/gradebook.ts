@@ -1,4 +1,5 @@
 // Bảng điểm lớp và điểm của sinh viên (F16, BRD v0.7 BR-TEA-13, BR-LRN-09, RB-60). Endpoint: rest-api.md mục Gradebook.
+import type { AvatarView } from './accounts';
 import type { Id, IsoDate } from './http';
 
 export const GRADEBOOK_ACTIVITY_TYPES = [
@@ -49,6 +50,8 @@ export interface GradebookRow {
   cells: (GradebookCell | null)[];
   /** Trung bình thang 10 của các ô có điểm; null khi chưa có ô nào. */
   average10: number | null;
+  /** Ảnh đại diện (RB-150); null thì hiện chữ cái đầu của tên. */
+  avatar?: AvatarView | null;
 }
 
 /** GET /classes/{id}/gradebook: chỉ chủ lớp. */

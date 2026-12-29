@@ -211,6 +211,25 @@ export class SupabaseAdminService {
     return at ? new Date(at) : null;
   }
 
+  /**
+   * Phần của người dùng Auth cần cho GET /me: email đã xác minh và địa chỉ ảnh hồ sơ Google. Ảnh đọc từ danh tính
+   * Google (`identities`, chỉ Supabase Auth ghi), không đọc `user_metadata` vì người dùng tự sửa được trường đó.
+   */
+  async loginProfile(
+    userId: string,
+  ): Promise<{ emailConfirmed: boolean; googleAvatarUrl: string | null }> {
+    const { data, error } = await this.admin.getUserById(userId);
+    if (error) throw new Error(`Supabase getUserById: ${error.message}`);
+    const google = data.user?.identities?.find((i) => i.provider === 'google');
+    const url =
+      google?.identity_data?.['avatar_url'] ??
+      google?.identity_data?.['picture'];
+    return {
+      emailConfirmed: Boolean(data.user?.email_confirmed_at),
+      googleAvatarUrl: typeof url === 'string' && url ? url : null,
+    };
+  }
+
   async isEmailConfirmed(userId: string): Promise<boolean> {
     const { data, error } = await this.admin.getUserById(userId);
     if (error) throw new Error(`Supabase getUserById: ${error.message}`);

@@ -29,7 +29,7 @@ import { api, errorMessage } from '@classail/web-core/api';
 import { useT } from '@classail/web-core/i18n';
 import { useApiQuery } from '@classail/web-core/query';
 import { useNavigate, useSearchParams } from '@classail/web-core/router';
-import { useMe, useSession } from '@classail/web-core/session';
+import { isAdminAccount, useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
 import { TournamentFrame } from './common';
@@ -46,8 +46,7 @@ export default function TournamentCreate() {
   const t = useT(gTournaments);
   const nav = useNavigate();
   const me = useMe();
-  const mode = useSession((st) => st.mode);
-  const admin = mode === 'admin';
+  const admin = isAdminAccount(me);
   const [params] = useSearchParams();
   const presetScope = params.get('scope');
 

@@ -11,7 +11,7 @@ import {
   type CompletionStatus,
   type QuestionStat,
 } from '@classail/contracts';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -48,9 +48,7 @@ import {
   violationColumns,
   violationReportCsv,
 } from './violations';
-
-/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
-const NAV = 'activities' as const;
+import { usePageName } from '@/lib/pageTitle';
 
 const fmtPct = (v: number) =>
   `${(Math.round(v * 100) / 100).toLocaleString(localeTag())}%`;
@@ -124,6 +122,7 @@ export default function ActivityReport() {
     // denominator = 0: chưa có lượt chốt, không diễn giải tỷ lệ 0 là tỷ lệ đúng.
     isEmpty: (d) => d.report.denominator === 0,
   });
+  usePageName(q.data?.report.title);
 
   // Không có hoạt động, id sai dạng hoặc không phải chủ (RB-19): trang Không có quyền.
   if (
@@ -237,9 +236,10 @@ export default function ActivityReport() {
   };
 
   return (
-    <TeacherShell
-      active={NAV}
-      title={report ? t('titleWith', { title }) : t('title')}
+    <PageShell
+      parent="activities"
+      title={t('title')}
+      name={report ? t('titleWith', { title }) : undefined}
       sub={sub}
       actions={
         q.state === 'ready' ? (
@@ -542,6 +542,6 @@ export default function ActivityReport() {
           )}
         </Tabs>
       </Gate>
-    </TeacherShell>
+    </PageShell>
   );
 }

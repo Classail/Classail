@@ -41,16 +41,17 @@ Làm sau khi staging đã chạy ([staging.md](staging.md) mục 1), vì product
 7. **Database → Backups**: xem bản sao lưu hằng ngày đã chạy; thử khôi phục một lần theo SCRUM-217 trước khi có dữ liệu thật.
 8. **Storage → New bucket**: tên `paper-sheets`, **tắt Public bucket**, giới hạn kích thước tệp 5 MB, MIME `image/jpeg`. Ảnh phiếu trắc nghiệm và tự luận lưu ở đây ([backend/paper-exams.md](backend/paper-exams.md) mục 5); chưa có bucket thì gửi ảnh trang phiếu trả `503 FILE_STORAGE_UNAVAILABLE`.
 9. **Storage → New bucket**: tên `quiz-covers`, **tắt Public bucket**, giới hạn kích thước tệp 2 MB, MIME `image/webp` (API đã đổi mọi ảnh sang WebP trước khi lưu). Ảnh bìa quiz lưu ở đây, web nhận URL ký có hạn 1 giờ (BRD v1.0 RB-101, [backend/rest-api.md](backend/rest-api.md) mục Quizzes); chưa có bucket thì `PUT /quizzes/{id}/cover` trả `503 FILE_STORAGE_UNAVAILABLE`, danh sách quiz vẫn hiện nhưng không có ảnh bìa.
+10. **Storage → New bucket** thứ hai: tên `avatars`, cùng cài đặt như `quiz-covers` (tắt Public bucket, 2 MB, MIME `image/webp`), cho ảnh đại diện (BRD v1.0 RB-151). Chưa có bucket thì `PUT /me/avatar/image` trả `503 FILE_STORAGE_UNAVAILABLE`, ảnh Google không chép được và mọi nơi hiện chữ cái đầu của tên.
 
-### 1.1b Cloudflare R2: ảnh bìa quiz
+### 1.1b Cloudflare R2: ảnh bìa quiz, ảnh đại diện
 
-Classail dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supabase.md), F88, SCRUM-343): **R2** cho tệp được tải nhiều lần, hiện là ảnh bìa quiz (R2 không tính phí băng thông tải xuống); **Supabase Storage** cho tệp nhỏ, ít khi tải, và ảnh phiếu `paper-sheets` (có MSSV, giữ ở Supabase theo [data-policy.md](operations/data-policy.md)).
+Classail dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-supabase.md), F88, SCRUM-343): **R2** cho tệp được tải nhiều lần, hiện là ảnh bìa quiz và ảnh đại diện (R2 không tính phí băng thông tải xuống); **Supabase Storage** cho tệp nhỏ, ít khi tải, và ảnh phiếu `paper-sheets` (có MSSV, giữ ở Supabase theo [data-policy.md](operations/data-policy.md)).
 
 1. Cloudflare → **R2 Object Storage**: bật R2 (Cloudflare yêu cầu thêm phương thức thanh toán, gói miễn phí vẫn áp dụng). Kiểm hạn mức miễn phí trên trang giá chính thức của R2.
 2. **Create bucket** `classail-prod`, **Location: Automatic** với gợi ý **Asia-Pacific (APAC)**. Không bật Public access, không gắn tên miền công khai: web chỉ nhận URL ký có hạn (RB-101).
 3. **Manage API tokens → Create API token**: quyền **Object Read & Write**, chỉ áp cho bucket `classail-prod`, không đặt hạn. Chép **Access Key ID** và **Secret Access Key** (chỉ hiện một lần) vào Render (mục 1.2); **Account ID** ở trang tổng quan R2.
-4. Dựng mới từ đầu thì không cần bucket `quiz-covers` trên Supabase khi đã đặt biến R2 (bước 9 mục 1.1 bỏ qua được).
-5. **Đang có ảnh bìa trong bucket `quiz-covers` của Supabase thì chuyển kho đúng thứ tự sau**, vì API chỉ đọc, thay và xoá ảnh ở kho đang chọn (`R2_*` có thì R2, không thì Supabase), không tự chép giữa hai kho:
+4. Dựng mới từ đầu thì không cần bucket `quiz-covers`, `avatars` trên Supabase khi đã đặt biến R2 (bước 9, 10 mục 1.1 bỏ qua được); API tự ghi vào hai tiền tố cùng tên trong bucket R2.
+5. **Đang có ảnh trong bucket `quiz-covers`, `avatars` của Supabase thì chuyển kho đúng thứ tự sau** (viết cho `quiz-covers`, làm y hệt với `avatars`), vì API chỉ đọc, thay và xoá ảnh ở kho đang chọn (`R2_*` có thì R2, không thì Supabase), không tự chép giữa hai kho:
    1. Chép toàn bộ tệp sang R2 trước: `rclone copy` từ S3 của Supabase Storage (bucket `quiz-covers`) sang bucket R2, khoá đích `quiz-covers/<đường dẫn cũ>`; chạy lại `rclone copy` lần nữa ngay trước khi đổi biến để lấy ảnh vừa tải lên trong lúc chép.
    2. Chỉ khi đã chép xong mới đặt bốn biến `R2_*` trên Render (mục 1.2) và khởi động lại API. Từ lúc này mọi ảnh mới, thay ảnh và xoá ảnh đều ở R2.
    3. Sau khi kiểm tra ảnh bìa hiện đúng, mới xoá bucket `quiz-covers` trên Supabase. Tệp còn lại ở Supabase sau khi đã đổi sang R2 là **tệp mồ côi**: thay ảnh hay xoá quiz chỉ xoá bản ở R2, bản ở Supabase không ai xoá và vẫn tính dung lượng.
@@ -130,19 +131,20 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 
 5. **Environment Variables** (chỉ môi trường Production):
 
-   | Biến                                          | Giá trị                                                                          |
-   | --------------------------------------------- | -------------------------------------------------------------------------------- |
-   | `NEXT_PUBLIC_API_URL`                         | địa chỉ API production, thêm `/api/v1`                                           |
-   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của `classail-prod`                                  |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của `classail-prod`                                      |
-   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false`                                                                          |
-   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key của widget Turnstile production                                         |
-   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `classail-web`                                                         |
-   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`                                                                     |
-   | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help`                                       |
-   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên |
-   | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                            |
-   | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống ở bản beta (ẩn đăng ký và chuyển tổ chức, xem ghi chú dưới bảng)        |
+   | Biến                                          | Giá trị                                                                                                                                       |
+   | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `NEXT_PUBLIC_API_URL`                         | địa chỉ API production, thêm `/api/v1`                                                                                                        |
+   | `NEXT_PUBLIC_SUPABASE_URL`                    | `https://<ref>.supabase.co` của `classail-prod`                                                                                               |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`        | khoá `sb_publishable_…` của `classail-prod`                                                                                                   |
+   | `NEXT_PUBLIC_AUTH_DEV_BYPASS`                 | `false`                                                                                                                                       |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`              | Site Key của widget Turnstile production                                                                                                      |
+   | `NEXT_PUBLIC_SENTRY_DSN`                      | DSN dự án `classail-web`                                                                                                                      |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`; cũng là điều kiện để `robots.txt` cho máy tìm kiếm vào trang công khai                                                          |
+   | `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`              | token trong đoạn JS snippet của Cloudflare Web Analytics ([operations/cloudflare.md](operations/cloudflare.md) mục 7.2); chỉ đặt ở production |
+   | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help` và khi góp ý gửi không được                                                                        |
+   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên                                                              |
+   | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                                                                                         |
+   | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống ở bản beta (ẩn đăng ký và chuyển tổ chức, xem ghi chú dưới bảng)                                                                     |
 
    Khi `NEXT_PUBLIC_ORGANIZATIONS` trống, `/org/new` trả 404 nhưng lớp vẫn cần một tổ chức ở phía sau (RB-46). Tạo tổ chức đó một lần bằng một email chỉ dùng để quản trị: làm trên bản web còn hiện đăng ký tổ chức (v0.0.1), hoặc đặt tạm cờ thành `on` rồi Redeploy. Sau đó tài khoản quản trị đăng nhập là vào trang Thành viên `/org/members` để mời giảng viên; sinh viên vào lớp do giảng viên nhập danh sách.
 
@@ -153,7 +155,7 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
 
 ### 1.4b Vercel: trang quản trị Classail
 
-Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only): **Root Directory** `apps/admin`, Production build nhánh `release`, tắt **Branch Tracking** của Preview, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
+Trang quản trị nền tảng, đăng nhập riêng; web không liên kết sang. Làm như mục 1.4 với project thứ ba `classail-admin-prod`, tên miền `admin.classail.live` (DNS only khi thêm tên miền, xong thì khoá bằng Access và chuyển Proxied theo operations/cloudflare.md mục 7.1): **Root Directory** `apps/admin`, Production build nhánh `release`, tắt **Branch Tracking** của Preview, cùng lệnh Ignored Build Step. Biến môi trường giống web (bỏ các cờ tính năng và `NEXT_PUBLIC_SUPPORT_EMAIL`), thêm `NEXT_PUBLIC_WEB_URL` là địa chỉ web production. Sau khi có địa chỉ: thêm vào `WEB_ORIGIN` trên Render (sau địa chỉ web), thêm `https://<địa chỉ trang quản trị>/**` vào Redirect URLs của Supabase và hostname vào widget Turnstile.
 
 ### 1.5 GitHub
 

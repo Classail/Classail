@@ -2,7 +2,7 @@
 
 import type { MyGradesView } from '@classail/contracts';
 import { Award } from 'lucide-react';
-import { LearnerShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { api } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
@@ -50,7 +50,7 @@ export default function MyGrades() {
     />
   );
   return (
-    <LearnerShell title={t('grades.title')} active="grades">
+    <PageShell title={t('grades.title')} parent="home" width={760}>
       {q.state === 'loading' ? (
         <SkelCards n={3} />
       ) : q.state === 'error' ? (
@@ -199,6 +199,6 @@ export default function MyGrades() {
           </Card>
         ))
       )}
-    </LearnerShell>
+    </PageShell>
   );
 }

@@ -362,6 +362,16 @@
     flex-direction: column;
     gap: 8px;
   }
+  .field-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .field-count {
+    flex: none;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
   .input {
     display: flex;
     align-items: center;
@@ -843,6 +853,27 @@
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
+    transition:
+      background-color 140ms ease-out,
+      color 140ms ease-out,
+      box-shadow 140ms ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .navitem {
+      transition: none;
+    }
+  }
+  /* Mục là nút: bỏ kiểu nút mặc định. `:where` giữ độ ưu tiên thấp để nền lúc rê và lúc đang chọn vẫn ăn. */
+  :where(button).navitem {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .navitem:focus-visible {
+    outline-offset: -3px;
   }
   .navitem svg {
     width: 18px;
@@ -853,16 +884,27 @@
     background: var(--side-hover);
     color: var(--ink);
   }
-  /* Mục đang chọn: nền nước nông, chữ mực, vạch trái 3px xanh trời (không chỉ dựa vào màu nền) */
+  /* Mục đang chọn: viên trắng viền cát, chữ mực đậm, biểu tượng xanh biển (không chỉ dựa vào màu nền) */
   .navitem-active,
   .navitem-active:hover {
     background: var(--side-active-bg);
     color: var(--side-active-ink);
     font-weight: 600;
-    box-shadow: inset 3px 0 0 var(--side-active-bar);
+    box-shadow: inset 0 0 0 1.5px var(--side-active-line);
   }
   .navitem-active svg {
     color: var(--role-ink);
+  }
+  /* Trên nền trắng (cột mục của hộp Cài đặt): viên nền cát, rê chuột nhạt hơn, để không giống ô nhập */
+  .navlist-plain {
+    --side-hover: var(--row-hover);
+    --side-active-bg: var(--nav-plain-active-bg);
+  }
+  /* Mục menu đang mở bảng con: giữ nền như lúc rê, không viền */
+  .menu-panel .navitem-active,
+  .menu-panel .navitem-active:hover {
+    background: var(--side-hover);
+    box-shadow: none;
   }
   .navlabel {
     display: flex;
@@ -1205,22 +1247,9 @@
   .mdrawer-close:hover {
     background: var(--side-hover);
   }
-  .m .btn.mdrawer-pin {
-    height: 44px;
-    min-height: 44px;
-    margin: 2px 0 10px;
-  }
-  /* Mục trong drawer cao 44 (vùng chạm), mục Tài khoản là nút nên bỏ kiểu nút mặc định. */
+  /* Mục trong drawer cao 44 (vùng chạm), mục Cài đặt là nút, kiểu nút mặc định đã bỏ ở `.navitem`. */
   .mdrawer .navitem {
     height: 44px;
-  }
-  button.navitem {
-    width: 100%;
-    border: 0;
-    background: transparent;
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
   }
 
   .scrim {
@@ -1260,6 +1289,19 @@
     flex-wrap: wrap;
     gap: 10px;
     padding-top: 4px;
+  }
+  /* Nút phụ đứng riêng ở đầu hàng nút, ví dụ Gỡ ảnh. */
+  .dlg-actions > .dlg-lead {
+    margin-right: auto;
+  }
+  /* Thông báo đứng cùng hàng nút (gửi không được): chiếm trọn một dòng trên các nút. */
+  .dlg-actions > .dlg-note {
+    flex: 1 0 100%;
+  }
+  .dlg-panel .dlg-actions {
+    margin: 0 -24px;
+    padding: 16px 24px 0;
+    border-top: 1px solid var(--border);
   }
   @keyframes dlgSheetUp {
     from {
@@ -1527,6 +1569,37 @@
     }
     .dlg-actions > .btn {
       width: 100%;
+    }
+    .dlg.dlg-panel {
+      height: 100dvh;
+      max-height: none;
+      padding-bottom: 0;
+      border-radius: 0;
+    }
+    .dlg-panel .dlg-grab {
+      display: none;
+    }
+    .dlg-panel .dlg-body {
+      flex: 1 0 auto;
+    }
+    /* Hàng nút xếp ngược từ dưới lên: `order` lớn nhất nằm trên cùng. */
+    .dlg-actions > .dlg-note {
+      flex: none;
+      order: 1;
+    }
+    .dlg.dlg-pinned {
+      padding-bottom: 0;
+    }
+    .dlg-pinned .dlg-actions {
+      border-top: 1px solid var(--border);
+    }
+    .dlg-panel .dlg-actions,
+    .dlg-pinned .dlg-actions {
+      position: sticky;
+      bottom: 0;
+      margin: 0 -16px;
+      padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+      background: var(--surface);
     }
   }
   /* app.css tắt mọi animation khi giảm chuyển động (luật ngoài layer, !important); luật !important trong layer thắng

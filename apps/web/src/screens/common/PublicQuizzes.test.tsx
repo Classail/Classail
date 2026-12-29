@@ -32,6 +32,7 @@ const apiMock = api as jest.MockedFunction<typeof api>;
 
 const quiz = (n: number): PublicQuizSummary => ({
   id: `quiz-${n}`,
+  slug: `cau-truc-du-lieu-csc10004-phan-${n}`,
   title: `Cấu trúc dữ liệu CSC10004 phần ${n}`,
   description: '',
   authorName: 'Nguyễn Thu Hà',

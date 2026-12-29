@@ -130,7 +130,7 @@ Task chỉ chuyển **Done** khi đủ cả sáu điều:
 
 Chủ dự án quyết định ngày 14/12/2026: chỉ duyệt PR dựng khung giao diện, tức PR mà người review phải xem ảnh mới duyệt được. Agent không merge PR có một trong các điều sau, mà gắn nhãn `needs-owner-review`, thêm mục "Cần chủ dự án duyệt" vào mô tả PR (màn nào đổi, ảnh trước/sau, Sáng/Tối nếu có) rồi chờ chủ dự án review và merge:
 
-- **Dựng khung hay đổi giao diện:** thêm màn hình, hộp thoại, thành phần mới; đổi bố cục, kiểu dáng, màu, chữ to nhỏ, biểu tượng, hình vẽ (`apps/web/`, `apps/admin/`, `apps/mobile/`, `libs/shared/ui/`, `DESIGN.md`, CSS). Task `[UI] …` luôn thuộc nhóm này.
+- **Dựng khung hay đổi giao diện:** thêm màn hình, hộp thoại, thành phần mới; đổi bố cục, kiểu dáng, màu, chữ to nhỏ, biểu tượng, hình vẽ (`apps/web/`, `apps/admin/`, `libs/shared/ui/`, `DESIGN.md`, CSS). Task `[UI] …` luôn thuộc nhóm này.
 - `/code-review` còn lỗi cần chủ dự án quyết định nghiệp vụ.
 - Chủ dự án hoặc người làm ghi trong PR là muốn chờ duyệt.
 

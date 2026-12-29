@@ -1,4 +1,5 @@
 // Nhóm lớp học (SCRUM-92). Mọi tài khoản thường tạo lớp và vào lớp, không cần tổ chức hay vai trò (RB-46, RB-122).
+import type { AvatarView } from './accounts';
 import type { Id, IsoDate } from './http';
 import type { LiveForm } from './live';
 import type { MemberStatus } from './statuses';
@@ -83,6 +84,8 @@ export interface ClassMemberView {
    */
   status?: MemberStatus;
   joinedAt: IsoDate;
+  /** Ảnh đại diện (RB-150), có ở GET /classes/{id}/members; null thì hiện chữ cái đầu của tên. */
+  avatar?: AvatarView | null;
 }
 
 /** MSSV: đúng 8 chữ số, giữ dạng chuỗi (RB-56). */

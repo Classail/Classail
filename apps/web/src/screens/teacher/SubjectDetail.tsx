@@ -23,7 +23,7 @@ import { useNavigate, useParams } from '@classail/web-core/router';
 import { P } from '../../routes';
 import { api, errorMessage, fieldErrors } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -47,9 +47,7 @@ import { liveApi } from '../live/api';
 import { usePlan, usePlanDialog } from '../../lib/plan';
 import { common, useT } from '@classail/web-core/i18n';
 import { eSubject } from '../../lib/i18n/messages/e-subject';
-
-/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
-const NAV = 'subjects' as const;
+import { usePageName } from '@/lib/pageTitle';
 
 type DialogKind =
   'edit' | 'class' | 'class-existing' | 'quiz' | 'assign' | 'live' | null;
@@ -106,6 +104,7 @@ export default function SubjectDetail() {
     { enabled: Boolean(subjectId) },
   );
   const subject = q.data?.subject;
+  usePageName(subject?.name);
   const classes = useMemo(() => {
     if (!subject) return [];
     return [
@@ -341,9 +340,10 @@ export default function SubjectDetail() {
   if (!subject && q.state === 'ready') return null;
 
   return (
-    <TeacherShell
-      active={NAV}
-      title={subject ? `${subject.code} · ${subject.name}` : t('detail.title')}
+    <PageShell
+      parent="subjects"
+      title={t('detail.title')}
+      name={subject ? `${subject.code} · ${subject.name}` : undefined}
       sub={
         subject
           ? t('detail.sub', {
@@ -848,7 +848,7 @@ export default function SubjectDetail() {
           )}
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }
 

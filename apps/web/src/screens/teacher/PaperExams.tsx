@@ -8,7 +8,7 @@ import type {
   QuizSummary,
 } from '@classail/contracts';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -125,8 +125,8 @@ export default function PaperExams() {
   };
 
   return (
-    <TeacherShell
-      active="classes"
+    <PageShell
+      parent="groups"
       title={t('list.title')}
       sub={t('list.sub')}
       actions={
@@ -305,6 +305,6 @@ export default function PaperExams() {
           )}
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }

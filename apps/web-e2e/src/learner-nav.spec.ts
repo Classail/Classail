@@ -1,18 +1,18 @@
-// Điều hướng ở các màn học bên trong (Lịch sử, Điểm của tôi, kết quả bài) còn giữ khung cũ (DESIGN.md §3b): điện thoại
-// không có thanh tab dưới, mọi mục nằm trong drawer mở bằng ☰; máy tính dùng thanh bên. Các trang chính dùng đầu trang
-// năm tab, xem public-nav.spec.ts.
+// Mọi màn của tài khoản thường dùng một khung có đầu trang năm tab (RB-149, DESIGN.md §3b): trang bên trong (Điểm của
+// tôi, Kết quả bài, Môn học…) không còn thanh bên, tab của mục cha được đánh dấu; điện thoại mở các mục bằng ☰. Địa chỉ
+// cũ của Lịch sử mở mục Tôi tham gia ở Hoạt động. Các trang chính xem public-nav.spec.ts.
 import { expect, test } from '@playwright/test';
 import { loginAs } from './support/fixtures';
 
-test.describe('điện thoại: drawer ☰', () => {
+test.describe('điện thoại: drawer ☰ ở trang bên trong', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('mở drawer rồi vào Điểm của tôi; mục đang mở được đánh dấu', async ({
+  test('mở drawer rồi sang Hoạt động; mục đang mở được đánh dấu', async ({
     context,
     page,
   }) => {
     await loginAs(context, 'trang');
-    await page.goto('/learn/history');
+    await page.goto('/learn/grades');
     await expect(page.getByRole('navigation')).toHaveCount(0);
 
     const burger = page.getByRole('button', { name: 'Mở menu' });
@@ -22,36 +22,18 @@ test.describe('điện thoại: drawer ☰', () => {
     const drawer = page.getByRole('dialog', { name: 'Menu' });
     await expect(drawer).toBeVisible();
     await expect(burger).toHaveAttribute('aria-expanded', 'true');
-    await expect(drawer.getByRole('link', { name: 'Lịch sử' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(
+      drawer.getByRole('link', { name: 'Trang chủ' }),
+    ).toHaveAttribute('aria-current', 'page');
 
-    await drawer.getByRole('link', { name: 'Điểm của tôi' }).click();
-    await expect(page).toHaveURL(/\/learn\/grades$/);
-    await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden();
+    await drawer.getByRole('link', { name: 'Hoạt động' }).click();
+    await expect(page).toHaveURL(/\/activities$/);
+    await expect(drawer).toBeHidden();
 
     await page.getByRole('button', { name: 'Mở menu' }).click();
     await expect(
-      page
-        .getByRole('dialog', { name: 'Menu' })
-        .getByRole('link', { name: 'Điểm của tôi' }),
+      drawer.getByRole('link', { name: 'Hoạt động' }),
     ).toHaveAttribute('aria-current', 'page');
-  });
-
-  test('Nhập mã PIN tham gia trong drawer dẫn tới trang nhập mã', async ({
-    context,
-    page,
-  }) => {
-    await loginAs(context, 'trang');
-    await page.goto('/learn/history');
-    await page.getByRole('button', { name: 'Mở menu' }).click();
-    await page
-      .getByRole('dialog', { name: 'Menu' })
-      .getByRole('link', { name: 'Nhập mã PIN tham gia' })
-      .click();
-    await expect(page).toHaveURL(/\/join$/);
-    await expect(page.getByLabel('Mã PIN')).toBeVisible();
   });
 
   test('bàn phím: focus trong drawer, Esc, lớp phủ, nút Đóng trả focus về ☰', async ({
@@ -59,7 +41,7 @@ test.describe('điện thoại: drawer ☰', () => {
     page,
   }) => {
     await loginAs(context, 'trang');
-    await page.goto('/learn/history');
+    await page.goto('/learn/grades');
     const burger = page.getByRole('button', { name: 'Mở menu' });
     const drawer = page.getByRole('dialog', { name: 'Menu' });
 
@@ -87,16 +69,16 @@ test.describe('điện thoại: drawer ☰', () => {
     await expect(burger).toBeFocused();
   });
 
-  test('Tài khoản trong drawer mở hộp Cài đặt, drawer đóng', async ({
+  test('Cài đặt trong drawer mở hộp Cài đặt, drawer đóng', async ({
     context,
     page,
   }) => {
     await loginAs(context, 'trang');
-    await page.goto('/learn/history');
+    await page.goto('/learn/grades');
     await page.getByRole('button', { name: 'Mở menu' }).click();
     await page
       .getByRole('dialog', { name: 'Menu' })
-      .getByRole('button', { name: 'Tài khoản', exact: true })
+      .getByRole('button', { name: 'Cài đặt', exact: true })
       .click();
     const settings = page.getByRole('dialog', { name: 'Cài đặt' });
     await expect(settings).toBeVisible();
@@ -105,39 +87,104 @@ test.describe('điện thoại: drawer ☰', () => {
     await expect(settings.locator(':focus')).toHaveCount(1);
   });
 
-  test('Thông báo, Kết quả bài có ☰; vào lớp bằng mã thì không', async ({
+  test('Thông báo, Kết quả bài, vào nhóm bằng mã đều có ☰', async ({
     context,
     page,
   }) => {
     await loginAs(context, 'trang');
+    const burger = page.getByRole('button', { name: 'Mở menu' });
     await page.goto('/notifications');
-    await expect(page.getByRole('button', { name: 'Mở menu' })).toBeVisible();
+    await expect(burger).toBeVisible();
 
     // Bài CSC10001 của seed đã chốt, người học xem được kết quả.
     await page.goto('/learn');
     await page.getByText('Xem kết quả').first().click();
     await expect(page).toHaveURL(/\/result$/);
-    await expect(page.getByRole('button', { name: 'Mở menu' })).toBeVisible();
+    await expect(burger).toBeVisible();
 
     await page.goto('/learn/join-class');
-    await expect(page.getByRole('main')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Mở menu' })).toHaveCount(0);
+    await expect(burger).toBeVisible();
   });
 });
 
-test('máy tính: thanh bên của màn Lịch sử dẫn về Trang chủ và Nhóm', async ({
+test('địa chỉ Lịch sử cũ mở mục Tôi tham gia; đổi qua lại hai mục', async ({
   context,
   page,
 }) => {
   await loginAs(context, 'trang');
   await page.goto('/learn/history');
-  await expect(page.getByRole('button', { name: 'Mở menu' })).toHaveCount(0);
-  const side = page.getByRole('navigation', { name: 'Điều hướng' });
+  await expect(page).toHaveURL(/\/activities\?tab=joined$/);
+  const joined = page.getByRole('tab', { name: 'Tôi tham gia' });
+  await expect(joined).toHaveAttribute('aria-selected', 'true');
   await expect(
-    side.getByRole('link', {
-      name: /^(Trang chủ|Nhóm|Điểm của tôi|Lịch sử)$/,
-    }),
-  ).toHaveText(['Trang chủ', 'Nhóm', 'Điểm của tôi', 'Lịch sử']);
-  await side.getByRole('link', { name: 'Nhóm' }).click();
-  await expect(page).toHaveURL(/\/groups$/);
+    page.getByRole('link', { name: /CSC10001/ }).first(),
+  ).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Tôi tổ chức' }).click();
+  await expect(page).toHaveURL(/\/activities$/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/learn\/history/);
+});
+
+test('máy tính: trang bên trong giữ năm tab, đánh dấu mục cha, không thanh bên', async ({
+  context,
+  page,
+}) => {
+  await loginAs(context, 'ha');
+  for (const [path, tab] of [
+    ['/teacher/subjects', 'Nhóm'],
+    ['/learn/grades', 'Trang chủ'],
+    ['/activities', 'Hoạt động'],
+  ] as const) {
+    await page.goto(path);
+    const nav = page
+      .getByRole('banner')
+      .getByRole('navigation', { name: 'Điều hướng' });
+    await expect(nav.getByRole('link')).toHaveCount(5);
+    await expect(nav.getByRole('link', { name: tab })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.locator('.teacher-side')).toHaveCount(0);
+  }
+});
+
+test('không còn mục chuyển giao diện ở menu tài khoản', async ({
+  context,
+  page,
+}) => {
+  await loginAs(context, 'ha');
+  await page.goto('/teacher/subjects');
+  await page.getByRole('button', { name: /^Tài khoản: / }).click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([
+    'Cài đặt',
+    'Trợ giúp',
+    'Đăng xuất',
+  ]);
+});
+
+// Mục đang chọn (DESIGN.md §2b): viên có viền đều bốn cạnh, không vạch trái; hộp Cài đặt nền trắng nên viên nền cát.
+// Thanh bên chỉ còn ở tài khoản quản trị tổ chức.
+test('máy tính: mục đang chọn là viên trắng ở thanh bên, viên cát ở hộp Cài đặt', async ({
+  context,
+  page,
+}) => {
+  await loginAs(context, 'vinh');
+  await page.goto('/org/members');
+  const active = page.locator('.teacher-side [aria-current="page"]');
+  await expect(active).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(active).toHaveCSS(
+    'box-shadow',
+    'rgb(232, 217, 188) 0px 0px 0px 1.5px inset',
+  );
+
+  await page.goto('/?settings=appearance');
+  const list = page.getByRole('dialog').getByRole('navigation');
+  await expect(list.locator('[aria-current="true"]')).toHaveCSS(
+    'background-color',
+    'rgb(247, 239, 223)',
+  );
+  const item = list.getByRole('button', { name: 'Ngôn ngữ' });
+  await item.hover();
+  await expect(item).toHaveCSS('background-color', 'rgb(251, 246, 234)');
 });

@@ -15,6 +15,9 @@ GET {{baseUrl}}/public-quizzes?q=csc&page=2&pageSize=1
 ### Chi tiết để tự chơi
 GET {{baseUrl}}/public-quizzes/{{quizId}}
 
+### Chi tiết theo slug, địa chỉ trang tự chơi trên web (RB-152)
+GET {{baseUrl}}/public-quizzes/toan-roi-rac-menh-de-va-dem
+
 ### Chấm một câu khi tự chơi: trả đúng sai và đáp án đúng (chỉ ở tự chơi)
 # Trả { correct, grade, correctIndex, correctAnswer, explanation }; correctIndex chỉ có với câu chọn một và Đúng/Sai.
 # explanation là giải thích của câu (RB-103), chỉ trả cho câu vừa chấm.

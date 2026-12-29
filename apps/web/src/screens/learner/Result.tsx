@@ -23,7 +23,7 @@ import {
   SkelCards,
   StatusBadge,
 } from '@classail/ui';
-import { LearnerShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { useApiQuery } from '@classail/web-core/query';
 import { api, errorMessage, isApiError } from '@classail/web-core/api';
 import { useMe } from '@classail/web-core/session';
@@ -39,6 +39,7 @@ import {
   isAssignmentNotFound,
 } from './data';
 import { resultAnswerText } from './resultAnswer';
+import { usePageName } from '@/lib/pageTitle';
 
 type Loaded =
   /** Không có bài, hoặc bài không giao cho tôi (RB-19). */
@@ -95,6 +96,7 @@ export function Result() {
   );
   const d = q.data;
   const asg = d && d.kind !== 'none' ? d.row : undefined;
+  usePageName(asg?.title);
 
   const home = (
     <Button to={tournamentId ? P.tournament(tournamentId) : P.enter} full>
@@ -105,13 +107,15 @@ export function Result() {
     children: React.ReactNode,
     o: { footer?: React.ReactNode; title?: string } = {},
   ) => (
-    <LearnerShell
-      title={o.title ?? asg?.title ?? t('result.title')}
-      active="home"
+    <PageShell
+      title={t('result.title')}
+      name={o.title ?? asg?.title}
+      parent="home"
+      width={760}
       footer={o.footer}
     >
       {children}
-    </LearnerShell>
+    </PageShell>
   );
 
   if (q.state === 'loading')
@@ -180,7 +184,7 @@ export function Result() {
           <div style={{ marginBottom: 8 }}>
             <IllPaperBoat size={128} />
           </div>
-          <h1 className="h3">{t('result.submittedTitle')}</h1>
+          <h2 className="h3">{t('result.submittedTitle')}</h2>
           <p className="muted" style={{ maxWidth: 360 }}>
             {t('result.submittedText')}
           </p>
@@ -278,14 +282,11 @@ export function Result() {
             alignItems: 'flex-start',
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <h1 className="h3">{res.title}</h1>
-            <span className="sm muted">
-              {t('result.closedSuffix', {
-                where: asg.className ?? tl('card.viaLink'),
-              })}
-            </span>
-          </div>
+          <span className="sm muted">
+            {t('result.closedSuffix', {
+              where: asg.className ?? tl('card.viaLink'),
+            })}
+          </span>
           <StatusBadge
             kind={
               res.status === 'AUTO_CLOSED'

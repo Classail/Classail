@@ -11,30 +11,53 @@ type FieldShell = {
   className?: string;
 };
 
+/** Dòng dưới ô nhập: lỗi hoặc gợi ý; `count` (bộ đếm ký tự) đứng cuối dòng. */
+function Foot({
+  id,
+  hint,
+  error,
+  count,
+}: {
+  id: string;
+  hint?: string;
+  error?: string;
+  count?: string;
+}) {
+  const message = error ? (
+    <div className="hint hint-error" id={`${id}-msg`} role="alert">
+      <Ic i={TriangleAlert} size={16} />
+      <span>{error}</span>
+    </div>
+  ) : hint ? (
+    <div className="hint" id={`${id}-msg`}>
+      <span>{hint}</span>
+    </div>
+  ) : null;
+  if (!count) return message;
+  return (
+    <div className="field-foot">
+      {message}
+      <span className="hint field-count">{count}</span>
+    </div>
+  );
+}
+
 function Shell({
   id,
   label,
   hint,
   error,
   className,
+  count,
   children,
-}: FieldShell & { id: string; children: React.ReactNode }) {
+}: FieldShell & { id: string; count?: string; children: React.ReactNode }) {
   return (
     <div className={`field ${className ?? ''}`}>
       <label className="label" htmlFor={id}>
         {label}
       </label>
       {children}
-      {error ? (
-        <div className="hint hint-error" id={`${id}-msg`} role="alert">
-          <Ic i={TriangleAlert} size={16} />
-          <span>{error}</span>
-        </div>
-      ) : hint ? (
-        <div className="hint" id={`${id}-msg`}>
-          <span>{hint}</span>
-        </div>
-      ) : null}
+      <Foot id={id} hint={hint} error={error} count={count} />
     </div>
   );
 }
@@ -74,12 +97,16 @@ export const TextField = forwardRef<HTMLInputElement, InputProps>(
 );
 
 type AreaProps = FieldShell &
-  Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'className'>;
+  Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'className'> & {
+    /** Hiện "đã viết/tối đa" ở cuối dòng dưới ô; cần `value` dạng chuỗi và `maxLength`. */
+    counter?: boolean;
+  };
 export function TextArea({
   label,
   hint,
   error,
   className,
+  counter,
   ...rest
 }: AreaProps) {
   const id = useId();
@@ -90,6 +117,11 @@ export function TextArea({
       hint={hint}
       error={error}
       className={className}
+      count={
+        counter
+          ? `${String(rest.value ?? '').length}/${rest.maxLength}`
+          : undefined
+      }
     >
       <textarea
         id={id}

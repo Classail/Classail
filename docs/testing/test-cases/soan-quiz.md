@@ -41,7 +41,7 @@ Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng 
 | TC-QZ-033 | Xuất CSV, Excel nhập lại được, có cảnh báo, tên tệp sạch        | BR-TEA-14, BR-02                              | P2      | Unit     | Đã có    |
 | TC-QZ-034 | Xuất tệp từ thư viện và trình soạn, mở bằng Excel thật          | BR-TEA-14, BR-TEA-02                          | P3      | Kiểm tay | Kiểm tay |
 | TC-QZ-035 | Ảnh bìa PNG 1,5 MB hiện ở thư viện, trang chủ, trang tự chơi    | AC-40, BR-22, RB-101                          | P2      | Web e2e  | Ứng viên |
-| TC-QZ-036 | Ảnh bìa sai loại thật hoặc quá 2 MB bị từ chối                  | AC-40, RB-101                                 | P2      | API e2e  | Ứng viên |
+| TC-QZ-036 | Ảnh bìa: web nhận ảnh iPhone, API chặn sai loại và quá 2 MB     | AC-40, RB-101                                 | P2      | API e2e  | Ứng viên |
 | TC-QZ-037 | Ảnh bìa được xoay, thu nhỏ, bỏ metadata, không tăng version     | RB-101, BR-22                                 | P2      | API e2e  | Ứng viên |
 | TC-QZ-038 | Thay, gỡ ảnh bìa; nhân bản giữ ảnh; xoá quiz xoá ảnh            | AC-40, RB-101                                 | P2      | Unit     | Đã có    |
 | TC-QZ-039 | Người khác, quản trị, bản sửa không đổi được ảnh bìa            | AC-40, RB-19, RB-43                           | P1      | Unit     | Đã có    |
@@ -564,19 +564,19 @@ Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng 
   2. Mở `/quizzes`, trang chủ `/`, `/explore` và `/practice/{avlPublic}` (khách chưa đăng nhập).
 - Kết quả mong đợi: bước 1 hiện "Đã cập nhật ảnh bìa", nút đổi thành "Đổi ảnh" và "Gỡ ảnh". API `PUT /quizzes/{id}/cover` trả 200 có `coverImageUrl` và `coverImageUrlExpiresAt` khoảng 1 giờ sau. Bước 2 thẻ quiz ở mọi trang hiện ảnh mới tỉ lệ 16:9; quiz không cần xuất bản lại.
 
-## TC-QZ-036: Ảnh bìa sai loại thật hoặc quá 2 MB bị từ chối
+## TC-QZ-036: Ảnh bìa: web nhận ảnh iPhone, API chặn sai loại và quá 2 MB
 
 - Đối chiếu: AC-40, RB-101
 - Ưu tiên: P2
 - Loại: Bảo mật
 - Mức: API e2e
 - Tự động: Ứng viên: API e2e
-- Tiền điều kiện: quiz `cppPrivate` của Hà có ảnh bìa A; các tệp: ảnh JPEG 3 MB, PDF đổi đuôi thành `bia.jpg`, ảnh GIF đổi đuôi thành `bia.png`, ảnh WebP đúng 2 MB.
+- Tiền điều kiện: quiz `cppPrivate` của Hà có ảnh bìa A; các tệp: ảnh JPEG 3 MB, ảnh HEIC, ảnh JPEG 16 MB, ảnh GIF, PDF đổi đuôi thành `bia.jpg`, ảnh GIF đổi đuôi thành `bia.png`, ảnh WebP đúng 2 MB.
 - Bước:
-  1. Trên web chọn ảnh 3 MB ở "Tải ảnh bìa".
+  1. Trên web, ở "Tải ảnh bìa", lần lượt chọn ảnh JPEG 3 MB, ảnh HEIC chụp bằng iPhone, ảnh 16 MB và ảnh GIF.
   2. Gọi `PUT /api/v1/quizzes/{id}/cover` (multipart, trường `file`) với ảnh 3 MB, `bia.jpg`, `bia.png`, gửi `Content-Type: image/jpeg` hoặc `image/png` theo đuôi.
   3. Gọi với ảnh WebP 2 MB.
-- Kết quả mong đợi: bước 1 web báo ngay "Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB." và không gọi API. Bước 2 mọi tệp bị từ chối: 422 `QUIZ_COVER_INVALID` với thông báo tiếng Việt ("Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB." hoặc "Không đọc được ảnh này."); ảnh bìa A giữ nguyên, bucket không có tệp mới. Bước 3 trả 200.
+- Kết quả mong đợi: bước 1 ảnh 3 MB và ảnh HEIC được web đổi thành JPEG dưới 2 MB rồi lưu; ảnh 16 MB báo "quá mức 15 MB", ảnh GIF báo "Classail chưa nhận ảnh GIF", cả hai không gọi API. Bước 2 mọi tệp bị từ chối: 422 `QUIZ_COVER_INVALID` với thông báo tiếng Việt ("Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB." hoặc "Không đọc được ảnh này."); ảnh bìa A giữ nguyên, bucket không có tệp mới. Bước 3 trả 200.
 - Ghi chú: từ SCRUM-296, API kiểm loại thật của ảnh theo nội dung (chỉ JPEG, PNG, WebP), nên GIF, SVG hay TIFF đổi đuôi bị từ chối với 422 `QUIZ_COVER_INVALID`; tệp lớn hơn 2 MB cũng trả 422 `QUIZ_COVER_INVALID`, không còn 413 `VALIDATION_FAILED`.
 
 ## TC-QZ-037: Ảnh bìa được xoay, thu nhỏ, bỏ metadata, không tăng version

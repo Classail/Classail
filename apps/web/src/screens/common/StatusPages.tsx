@@ -7,6 +7,7 @@ import { P } from '../../routes';
 import { Frame } from './Frame';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
+import { usePageName } from '@/lib/pageTitle';
 
 /** "Về trang chính" luôn là trang vào (người chơi thường), không phải trang quản lý của vai trò. */
 function useHome() {
@@ -96,6 +97,8 @@ export function ForbiddenPage() {
 export function NotFoundPage() {
   const home = useHome();
   const t = useT(aShell);
+  // Địa chỉ lạ hoặc trang của tính năng đang ẩn: không lấy tên trang theo địa chỉ.
+  usePageName(t('notFound.title'));
   return (
     <Frame
       title={<Wordmark size={14} />}

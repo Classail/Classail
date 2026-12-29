@@ -1,6 +1,6 @@
 # Cloudflare
 
-Cloudflare gói Free quản lý DNS của tên miền `classail.live`. Chỉ API đi qua proxy của Cloudflare. Web, trang quản trị, site tài liệu và bản xem design chỉ trỏ DNS về Vercel hay GitHub Pages. Lý do chọn cách chia này ở [ADR-0014](../adr/0014-cloudflare-truoc-classail.md).
+Cloudflare gói Free quản lý DNS của tên miền `classail.live`. Chỉ API và trang quản trị đã bật Access (mục 7.1) đi qua proxy của Cloudflare. Web, site tài liệu và bản xem design chỉ trỏ DNS về Vercel hay GitHub Pages. Lý do chọn cách chia này ở [ADR-0014](../adr/0014-cloudflare-truoc-classail.md).
 
 Mục tiêu của tài liệu: người trực đọc tệp này là dựng lại được zone từ đầu, và tìm được nguyên nhân khi có người dùng báo bị chặn. Site tài liệu công khai, nên ở đây không ghi khoá, giá trị header bí mật hay địa chỉ IP của ai.
 
@@ -19,21 +19,21 @@ Việc còn mở ở nhà đăng ký: tắt tự gia hạn, và chép bản ghi 
 
 Chỉ dùng tên con một cấp (`api-staging`, không dùng `api.staging`): chứng chỉ miễn phí của Cloudflare (Universal SSL) chỉ phủ `classail.live` và `*.classail.live`.
 
-| Tên             | Bản ghi                                                        | Proxy              | Trỏ về                                      | Trạng thái 18/12                   |
-| --------------- | -------------------------------------------------------------- | ------------------ | ------------------------------------------- | ---------------------------------- |
-| `staging`       | CNAME, giá trị Vercel đưa ra cho project `classail-dev`        | DNS only (mây xám) | Web staging                                 | Đang chạy                          |
-| `admin-staging` | CNAME, giá trị Vercel đưa ra cho project `classail-admin-dev`  | DNS only           | Trang quản trị staging                      | Đang chạy                          |
-| `api-staging`   | CNAME `aquora-api-staging.onrender.com`                        | Proxied (mây cam)  | API staging trên Render                     | Đang chạy                          |
-| `docs`          | CNAME `classail.github.io`                                     | DNS only           | Site tài liệu (repo `Classail/Classail`)    | Đang chạy                          |
-| `design`        | CNAME `classail.github.io`                                     | DNS only           | Bản xem design (`Classail/classail-design`) | Đang chạy                          |
-| `@` và `www`    | Bản ghi Vercel đưa ra cho project `classail-web-prod`          | DNS only           | Web production                              | Chưa có (F79)                      |
-| `admin`         | CNAME, giá trị Vercel đưa ra cho project `classail-admin-prod` | DNS only           | Trang quản trị production                   | Chưa có (F79)                      |
-| `api`           | CNAME `<dịch vụ production>.onrender.com`                      | Proxied            | API production trên Render                  | Chưa có (F79)                      |
-| Email           | MX, SPF, DKIM, DMARC theo nhà cung cấp SMTP                    | DNS only           | Email gửi từ Supabase Auth                  | Đã có, DMARC `p=none` (24/12/2026) |
+| Tên             | Bản ghi                                                        | Proxy                                   | Trỏ về                                      | Trạng thái 18/12                   |
+| --------------- | -------------------------------------------------------------- | --------------------------------------- | ------------------------------------------- | ---------------------------------- |
+| `staging`       | CNAME, giá trị Vercel đưa ra cho project `classail-dev`        | DNS only (mây xám)                      | Web staging                                 | Đang chạy                          |
+| `admin-staging` | CNAME, giá trị Vercel đưa ra cho project `classail-admin-dev`  | Proxied từ 28/12/2026 (Access, mục 7.1) | Trang quản trị staging                      | Đang chạy                          |
+| `api-staging`   | CNAME `aquora-api-staging.onrender.com`                        | Proxied (mây cam)                       | API staging trên Render                     | Đang chạy                          |
+| `docs`          | CNAME `classail.github.io`                                     | DNS only                                | Site tài liệu (repo `Classail/Classail`)    | Đang chạy                          |
+| `design`        | CNAME `classail.github.io`                                     | DNS only                                | Bản xem design (`Classail/classail-design`) | Đang chạy                          |
+| `@` và `www`    | Bản ghi Vercel đưa ra cho project `classail-web-prod`          | DNS only                                | Web production                              | Chưa có (F79)                      |
+| `admin`         | CNAME, giá trị Vercel đưa ra cho project `classail-admin-prod` | Proxied từ 28/12/2026 (Access, mục 7.1) | Trang quản trị production                   | Đã có (23/12/2026)                 |
+| `api`           | CNAME `<dịch vụ production>.onrender.com`                      | Proxied                                 | API production trên Render                  | Chưa có (F79)                      |
+| Email           | MX, SPF, DKIM, DMARC theo nhà cung cấp SMTP                    | DNS only                                | Email gửi từ Supabase Auth                  | Đã có, DMARC `p=none` (24/12/2026) |
 
 Quy tắc khi thêm bản ghi:
 
-- **Vercel: luôn DNS only.** Vercel không khuyến nghị đặt proxy phía trước, vì lớp chống bot và cache của Vercel hoạt động sai sau proxy. Lấy giá trị bản ghi ở Vercel → project → **Settings → Domains**. Vercel tự cấp chứng chỉ.
+- **Vercel: luôn DNS only**, trừ trang quản trị đã bật Access (mục 7.1). Vercel không khuyến nghị đặt proxy phía trước, vì lớp chống bot và cache của Vercel hoạt động sai sau proxy. Lấy giá trị bản ghi ở Vercel → project → **Settings → Domains**. Vercel tự cấp chứng chỉ.
 - **Render: DNS only trước, Proxied sau.** Thêm Custom Domain ở Render, để bản ghi ở chế độ DNS only tới khi Render báo đã cấp chứng chỉ, rồi mới bật mây cam. Bật proxy sớm thì Render không xác minh được tên miền.
 - **GitHub Pages: đích CNAME chỉ là `classail.github.io`, không kèm đường dẫn.** GitHub nhận ra repo nhờ Custom domain đặt ở **Settings → Pages** của repo đó. Đích có dấu `/` thì Cloudflare cảnh báo và tên không phân giải được (đã gặp với `design` ngày 18/12/2026). Để DNS only cho GitHub cấp chứng chỉ, rồi bật **Enforce HTTPS**.
 - Đổi đích bản ghi API (ví dụ dựng lại dịch vụ Render) thì đổi cả `NEXT_PUBLIC_API_URL` trên Vercel và `STAGING_API_URL` hay `PRODUCTION_API_URL` trên GitHub ([production.md](../production.md) mục 1.2b).
@@ -80,7 +80,7 @@ Quy tắc cần bật, staging trước, production sau (F84, F85). Gói Free ch
 | `bo-qua-do-tai`    | Custom rule, đặt **trên cùng**                                | `(http.host eq "api-staging.classail.live" and ip.src eq <IP máy đo tải>)`                                                                                                                                  | Skip: bỏ qua quy tắc tự viết còn lại, giới hạn tần suất và Managed rules. **Chỉ bật trong lúc đo tải** (SCRUM-216), đo xong tắt |
 | `gioi-han-theo-ip` | Rate limiting rule (**Security → WAF → Rate limiting rules**) | `(http.host in {"api.classail.live" "api-staging.classail.live"})`, đếm theo IP                                                                                                                             | Block, ngưỡng cao (xem dưới)                                                                                                    |
 
-API không phục vụ đường dẫn nào bắt đầu bằng `/.` hay `/wp-` (JWKS của LTI ở `/api/v1/lti/jwks`), nên quy tắc `chan-do-tep` không chặn nhầm route thật. Swagger vẫn mở trên staging để nhóm thử API.
+API không phục vụ đường dẫn nào bắt đầu bằng `/.` hay `/wp-` (JWKS của LTI ở `/api/v1/lti/jwks`), nên quy tắc `chan-do-tep` không chặn nhầm route thật. Swagger staging nằm sau Access (mục 7.1), nhóm vẫn dùng được bằng mã qua email.
 
 **Ngưỡng giới hạn theo IP.** Cả phòng học dùng chung một IP Wi-Fi của trường. Mỗi tín hiệu `live.changed` làm mọi máy trong phòng gọi lại REST (ADR-0003), nên một phòng 120 người (ADR-0008) gửi vài trăm request trong một hai giây khi chuyển câu. Ngưỡng phải cao hơn nhiều mức đó; quy tắc này chỉ để chặn trận gọi ồ ạt từ một nguồn. Đặt ngưỡng ban đầu cao (ví dụ 1000 request trong 10 giây), đo lại khi đo tải 1000 người (SCRUM-216) rồi chỉnh. Gói Free giới hạn chu kỳ đếm và thời gian chặn của quy tắc này; kiểm các giới hạn đó trên trang chính thức trước khi đặt.
 
@@ -103,13 +103,39 @@ API không phục vụ đường dẫn nào bắt đầu bằng `/.` hay `/wp-` 
 
 ## 7. Dịch vụ Cloudflare khác
 
-| Dịch vụ           | Dùng cho                                                        | Tài liệu                                                                                          | Trạng thái 18/12                          |
-| ----------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| R2                | Ảnh bìa quiz, bucket riêng tư mỗi môi trường                    | [ADR-0012](../adr/0012-luu-tru-tep-r2-va-supabase.md), [production.md](../production.md) mục 1.1b | Code đã có (F88); bucket staging chưa tạo |
-| Turnstile         | CAPTCHA ở đăng nhập, đăng ký, quên mật khẩu                     | [runbook.md](runbook.md) mục 8.2                                                                  | Chưa bật (F81)                            |
-| Email Routing     | Nhận thư gửi tới `@classail.live` và chuyển về hộp thư của nhóm | [email.md](email.md) mục 1b                                                                       | Đã bật (24/12/2026)                       |
-| Zero Trust Access | Lớp đăng nhập thêm cho trang quản trị và Swagger staging        | ADR-0014 mục "Ngoại lệ"                                                                           | Chưa làm (F87, không chặn phát hành)      |
-| Web Analytics     | Đếm lượt truy cập web production, không cookie                  | [data-policy.md](data-policy.md) (ghi vào khi bật)                                                | Chưa làm (F87)                            |
+| Dịch vụ           | Dùng cho                                                        | Tài liệu                                                                                          | Trạng thái 18/12                                        |
+| ----------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| R2                | Ảnh bìa quiz, bucket riêng tư mỗi môi trường                    | [ADR-0012](../adr/0012-luu-tru-tep-r2-va-supabase.md), [production.md](../production.md) mục 1.1b | Code đã có (F88); bucket staging chưa tạo               |
+| Turnstile         | CAPTCHA ở đăng nhập, đăng ký, quên mật khẩu                     | [runbook.md](runbook.md) mục 8.2                                                                  | Chưa bật (F81)                                          |
+| Email Routing     | Nhận thư gửi tới `@classail.live` và chuyển về hộp thư của nhóm | [email.md](email.md) mục 1b                                                                       | Đã bật (24/12/2026)                                     |
+| Zero Trust Access | Lớp đăng nhập thêm cho trang quản trị và Swagger staging        | Mục 7.1, ADR-0014 mục "Ngoại lệ"                                                                  | Đã bật 28/12/2026 (staging và production)               |
+| Web Analytics     | Đếm lượt mở web production, không cookie                        | Mục 7.2, [data-policy.md](data-policy.md) mục 4                                                   | Code đã có (F87); có số liệu từ bản phát hành đặt token |
+
+### 7.1 Access cho trang quản trị và Swagger staging
+
+Access là lớp đăng nhập thêm, trang quản trị vẫn giữ đăng nhập riêng. Làm trong Cloudflare → **Zero Trust**, gói Free (Cloudflare vẫn hỏi phương thức thanh toán khi tạo).
+
+1. **Integrations → Identity providers:** thêm **One-time PIN**. Email không có trong policy thì không nhận được mã, dù trang vẫn báo đã gửi.
+2. **Access controls → Applications → Create new application → Self-hosted and private → Add public hostname:**
+   - Trang quản trị: hostname `admin-staging.classail.live` (production: `admin.classail.live`), để trống Path, policy **Allow** theo email người vận hành, phiên 24 giờ.
+   - Swagger staging: hostname `api-staging.classail.live`, Path `api/docs*` (dấu `*` phủ cả `/api/docs-json`), policy riêng cho cả nhóm. Để trống Path thì cả API staging bị khoá.
+3. Ứng dụng trang quản trị → **Edit → Destinations → Manage public paths:** thêm `/.well-known/acme-challenge/*` và `/.well-known/vercel/*`, bấm **Apply** rồi **Save**. Vercel cần hai đường dẫn này để gia hạn chứng chỉ.
+4. **DNS → Records:** đổi bản ghi của trang quản trị sang **Proxied**. Làm sau bước 2 để trang bị khoá ngay khi đi qua Cloudflare.
+5. Vercel → project trang quản trị → **Settings → Domains:** cho địa chỉ `vercel.app` chuyển hướng về tên miền chính. Bỏ bước này thì địa chỉ `vercel.app` đi vòng qua Access.
+
+Kiểm 28/12/2026 trên staging: trang quản trị, `/api/docs`, `/api/docs-json` trả `302` sang trang đăng nhập của Access; địa chỉ `vercel.app` cũ chuyển hướng; hai đường dẫn `/.well-known/…` tới được Vercel; API, LTI, Socket.IO và CORS không đổi. Cùng ngày trên production: trang quản trị trả `302` sang Access, hai đường dẫn `/.well-known/…` tới được Vercel, địa chỉ `vercel.app` chuyển hướng.
+
+Vercel tự gia hạn chứng chỉ trước hạn. Chứng chỉ ghi nhận ngày 28/12/2026: `admin-staging` hết hạn 16/03/2027, `admin` hết hạn 23/03/2027. Đầu tháng 3 kiểm đã đổi chưa. Chưa đổi thì tạm chuyển bản ghi về **DNS only** cho Vercel cấp lại (lúc đó Access không còn khoá trang), rồi bật lại **Proxied**.
+
+### 7.2 Web Analytics
+
+Web production không đi qua proxy nên Cloudflare không tự chèn script; web tự gắn (`apps/web/src/lib/webAnalytics.ts`).
+
+1. Cloudflare → **Web Analytics → Add a site:** nhập `classail.live`, bấm **Done**. Ở danh sách site, bấm **Manage site** trên thẻ `classail.live`, chọn **Enable with JS Snippet installation** rồi **Update**, và lấy giá trị `token` trong đoạn JS snippet. Không để **Enable** (tự chèn): Cloudflare sẽ tự chèn script vào các trang đi qua proxy như trang quản trị, bỏ qua các bước lọc đường dẫn của web.
+2. Vercel → project web production → **Environment Variables:** `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` bằng token đó, chỉ môi trường Production, kiểu **Config**. Token hiện công khai trong mã trang, không phải khoá bí mật.
+3. Biến gắn vào code lúc build: có hiệu lực từ lần phát hành kế tiếp. Không đặt biến này ở staging.
+
+Con số thấp hơn thực tế: web chỉ đếm lần mở trang có đường dẫn không chứa mã, không đếm việc chuyển trang bên trong, và trình chặn quảng cáo thường chặn script này. Mục Core Web Vitals trống vì web cố ý chặn gói đo đó (nó mang đường dẫn hiện tại, có thể chứa mã).
 
 ## 8. Dựng lại zone từ đầu
 

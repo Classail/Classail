@@ -1,10 +1,10 @@
-export { TeacherShell } from './TeacherShell';
-export { refreshTeacherClasses } from './TeacherClassNav';
+export { OrgShell } from './OrgShell';
 export { LearnerShell, GuestShell } from './LearnerShell';
 export { HostShell } from './HostShell';
 export { PublicShell } from './PublicShell';
-export { PageShell } from './PageShell';
+export { PageShell, type PageParent } from './PageShell';
 export { PublicHeader } from './PublicHeader';
 export { PublicFooter } from './PublicFooter';
-export { Bell_, Brand, JoinPinButton, LogoMark } from './parts';
+export { NotificationBell } from './NotificationBell';
+export { Brand, JoinPinButton, LogoMark } from './parts';
 export { AccountMenu } from './AccountMenu';

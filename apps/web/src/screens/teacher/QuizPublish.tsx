@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from '@classail/web-core/router';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import type { QuizDetail, QuizValidation } from '@classail/contracts';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -25,6 +25,7 @@ import { common, tr, useT } from '@classail/web-core/i18n';
 import { dQuizPublish } from '../../lib/i18n/messages/d-quiz-publish';
 import { moderation } from '../../lib/i18n/messages/moderation';
 import { ModerationNotice } from './ModerationNotice';
+import { usePageName } from '@/lib/pageTitle';
 
 type PublishData = {
   quiz: QuizDetail;
@@ -50,6 +51,7 @@ export default function QuizPublish() {
   const q = useApiQuery(['quiz-publish', quizId], () => loadPublish(quizId), {
     enabled: !!quizId,
   });
+  usePageName(q.data?.quiz.title);
   const t = useT(dQuizPublish);
 
   if (isQuizForbidden(q.error)) return <Navigate to={QUIZ_FORBIDDEN} replace />;
@@ -62,13 +64,13 @@ export default function QuizPublish() {
 
   if (q.state === 'loading' || !q.data)
     return (
-      <TeacherShell active="quiz" title={t('title')} sub={sub}>
+      <PageShell parent="quiz" title={t('title')} sub={sub}>
         {q.state === 'error' ? (
           <ErrorState onRetry={q.retry} />
         ) : (
           <SkelCards n={2} />
         )}
-      </TeacherShell>
+      </PageShell>
     );
 
   return (
@@ -151,8 +153,8 @@ function PublishBody({
   };
 
   return (
-    <TeacherShell
-      active="quiz"
+    <PageShell
+      parent="quiz"
       title={isRevision ? t('titleRevision') : t('title')}
       sub={sub}
     >
@@ -302,7 +304,7 @@ function PublishBody({
           </span>
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }
 

@@ -26,7 +26,6 @@ const session = {
     name: string;
   } | null,
   signOut: jest.fn(async () => undefined),
-  setMode: jest.fn(),
   load: jest.fn(),
 };
 jest.mock('@classail/web-core/session', () => ({
@@ -93,7 +92,6 @@ describe('Mở bài từ LMS tự khai báo (RB-137, AC-71)', () => {
         { method: 'POST', body: { launch: 'ma', confirm: true } },
       ],
     ]);
-    expect(session.setMode).toHaveBeenCalledWith('learner');
     expect(ltiLaunchCode.read()).toBeNull();
   });
 

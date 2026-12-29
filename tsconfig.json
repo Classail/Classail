@@ -16,9 +16,6 @@
       "path": "./apps/web"
     },
     {
-      "path": "./apps/mobile"
-    },
-    {
       "path": "./apps/web-e2e"
     },
     {

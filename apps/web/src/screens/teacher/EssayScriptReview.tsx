@@ -11,7 +11,7 @@ import {
   type EssayScriptDetail,
 } from '@classail/contracts';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -84,7 +84,7 @@ export default function EssayScriptReview() {
 
   if (script.state === 'error' || exam.state === 'error')
     return (
-      <TeacherShell active="classes" title={t('review.shellTitle')}>
+      <PageShell parent="groups" title={t('review.shellTitle')}>
         <ErrorState
           title={t('scriptsLoadFailed')}
           onRetry={() => {
@@ -92,13 +92,13 @@ export default function EssayScriptReview() {
             exam.retry();
           }}
         />
-      </TeacherShell>
+      </PageShell>
     );
   if (!script.data || !exam.data || drafts.length === 0)
     return (
-      <TeacherShell active="classes" title={t('review.shellTitle')}>
+      <PageShell parent="groups" title={t('review.shellTitle')}>
         <SkelCards n={2} />
-      </TeacherShell>
+      </PageShell>
     );
 
   const s = script.data;
@@ -180,16 +180,17 @@ export default function EssayScriptReview() {
   };
 
   return (
-    <TeacherShell
-      active="classes"
-      title={`${s.studentName ?? t('outsideRoster')} · ${s.studentId ?? t('script.noStudentId')}`}
+    <PageShell
+      parent="groups"
+      title={t('review.shellTitle')}
+      name={`${s.studentName ?? t('outsideRoster')} · ${s.studentId ?? t('script.noStudentId')}`}
       sub={t('script.sub', {
         title: e.title,
         points: formatPoints(points),
         total: formatPoints(total),
       })}
       actions={
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <>
           <Button variant="ghost" to={P.essayReview(e.id)}>
             {t('script.backToList')}
           </Button>
@@ -212,7 +213,7 @@ export default function EssayScriptReview() {
               </Button>
             </>
           )}
-        </div>
+        </>
       }
     >
       <div style={{ display: 'grid', gap: 16 }}>
@@ -392,6 +393,6 @@ export default function EssayScriptReview() {
           );
         })}
       </div>
-    </TeacherShell>
+    </PageShell>
   );
 }

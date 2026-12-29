@@ -29,7 +29,11 @@ import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { SaveQuizDto, type UploadedCoverFile } from './quizzes.dto';
 import { QuizzesPolicy } from './quizzes.policy';
-import { QuizzesPrismaRepository } from './quizzes.prisma-repository';
+import {
+  nextPublicSlug,
+  publicSlugOf,
+  QuizzesPrismaRepository,
+} from './quizzes.prisma-repository';
 import {
   QUIZZES_REPOSITORY,
   type QuizWithQuestions,
@@ -74,6 +78,7 @@ const quiz = (patch: Partial<QuizWithQuestions> = {}): QuizWithQuestions => ({
   publishedAt: NOW,
   publicHiddenAt: null,
   coverImagePath: null,
+  slug: null,
   createdAt: NOW,
   updatedAt: NOW,
   questions: [],
@@ -2082,13 +2087,23 @@ describe('QuizzesPrismaRepository.publish', () => {
   function setupAdapter() {
     const updateMany = jest.fn();
     const findUnique = jest.fn();
+    const quizDb = {
+      updateMany,
+      findUnique,
+      findMany: jest.fn().mockResolvedValue([]),
+    };
+    const tx = { quiz: quizDb, $executeRaw: jest.fn() };
     const repo = new QuizzesPrismaRepository({
-      db: { quiz: { updateMany, findUnique } },
+      db: {
+        quiz: quizDb,
+        $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+      },
     } as unknown as PrismaService);
     return { repo, updateMany, findUnique };
   }
   it('chuyển đúng nháp gốc sang PUBLISHED, ghi visibility/giờ và tăng version', async () => {
-    const { repo, updateMany } = setupAdapter();
+    const { repo, updateMany, findUnique } = setupAdapter();
+    findUnique.mockResolvedValue({ title: 'Cây AVL', slug: null });
     updateMany.mockResolvedValue({ count: 1 });
     await expect(
       repo.publish(quiz().id, 'PUBLIC', NOW),
@@ -2102,6 +2117,7 @@ describe('QuizzesPrismaRepository.publish', () => {
       data: {
         status: 'PUBLISHED',
         visibility: 'PUBLIC',
+        slug: 'cay-avl',
         publishedAt: NOW,
         updatedAt: NOW,
         version: { increment: 1 },
@@ -2130,7 +2146,14 @@ describe('QuizzesPrismaRepository.publish', () => {
 describe('QuizzesPrismaRepository.applyModerationResult', () => {
   function setupTx() {
     const tx = {
-      quiz: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      $executeRaw: jest.fn(),
+      quiz: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ title: 'Cây AVL', slug: null }),
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       quizModeration: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         create: jest.fn(),
@@ -2172,7 +2195,7 @@ describe('QuizzesPrismaRepository.applyModerationResult', () => {
         revisionOfId: null,
         publicHiddenAt: null,
       },
-      data: { visibility: 'PUBLIC' },
+      data: { visibility: 'PUBLIC', slug: 'cay-avl' },
     });
     expect(tx.quizModeration.updateMany).toHaveBeenCalledWith({
       where: { quizId: quiz().id, status: 'PENDING' },
@@ -3920,5 +3943,55 @@ describe('HTTP multipart ảnh bìa và nhập câu hỏi (RB-61, RB-101, AC-40)
       });
       expect(exactRes.body.questions).toHaveLength(1);
     });
+  });
+});
+
+describe('Địa chỉ trang tự chơi theo tên quiz (RB-152)', () => {
+  it.each([
+    ['Cây AVL và cây đỏ-đen', 'cay-avl-va-cay-do-den'],
+    ['  CSC10004 · Ôn tập (đợt 2)!  ', 'csc10004-on-tap-dot-2'],
+    ['Đồ thị: BFS & DFS', 'do-thi-bfs-dfs'],
+    ['???', 'quiz'],
+    [
+      '33333333-3333-4333-8333-333333333333',
+      'quiz-33333333-3333-4333-8333-333333333333',
+    ],
+    // Dài hơn 60 ký tự thì cắt ở ranh giới từ; một từ dài quá thì cắt giữa từ.
+    [
+      `${'cấu trúc '.repeat(10)}`,
+      'cau-truc-cau-truc-cau-truc-cau-truc-cau-truc-cau-truc-cau',
+    ],
+    ['a'.repeat(90), 'a'.repeat(60)],
+  ])('%s → %s', (title, slug) => expect(publicSlugOf(title)).toBe(slug));
+
+  function setupTx(
+    current: { title: string; slug: string | null } | null,
+    taken: string[] = [],
+  ) {
+    const tx = {
+      $executeRaw: jest.fn(),
+      quiz: {
+        findUnique: jest.fn().mockResolvedValue(current),
+        findMany: jest.fn().mockResolvedValue(taken.map((slug) => ({ slug }))),
+      },
+    };
+    return tx as unknown as Prisma.TransactionClient;
+  }
+
+  it('trùng tên thì lấy số trống nhỏ nhất, không nhầm với tên dài hơn có cùng đầu', async () => {
+    const tx = setupTx({ title: 'Cây AVL', slug: null }, [
+      'cay-avl',
+      'cay-avl-2',
+      'cay-avl-nang-cao',
+    ]);
+    await expect(nextPublicSlug(tx, 'q')).resolves.toEqual({
+      slug: 'cay-avl-3',
+    });
+  });
+
+  it('đã có địa chỉ thì giữ, kể cả khi tên đã đổi', async () => {
+    const tx = setupTx({ title: 'Tên mới', slug: 'cay-avl' });
+    await expect(nextPublicSlug(tx, 'q')).resolves.toEqual({});
+    expect(tx.quiz.findMany).not.toHaveBeenCalled();
   });
 });

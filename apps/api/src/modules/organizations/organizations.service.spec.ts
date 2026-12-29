@@ -26,6 +26,15 @@ import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 // Mẫu unit test cho service: repository, email, Supabase, sự kiện là đối tượng giả (jest.fn), không cần database.
 // Viết test cho từng quy tắc trước khi viết thân hàm; đổi it.todo thành it khi làm xong. Dữ liệu mẫu: HCMUS.
 
+/** Cột ảnh đại diện của tài khoản chưa có ảnh (RB-150). */
+const NO_AVATAR = {
+  avatarChoice: 'PROVIDER' as const,
+  avatarPreset: null,
+  avatarImagePath: null,
+  providerAvatarPath: null,
+  providerAvatarCheckedAt: null,
+};
+
 const ORG_ID = '44444444-4444-4444-8444-444444444444';
 const OTHER_ORG_ID = '55555555-5555-4555-8555-555555555555';
 const NOW = new Date('2026-11-07T08:00:00.000Z');
@@ -212,6 +221,7 @@ describe('OrganizationsService', () => {
     ownerId: null,
     suspendedAt: null,
     suspendReason: null,
+    ...NO_AVATAR,
     createdAt: NOW,
     updatedAt: NOW,
     _count: { members: 1 },
@@ -254,6 +264,7 @@ describe('OrganizationsService', () => {
     isPlatformAdmin: false,
     suspendedAt: null,
     suspendReason: null,
+    ...NO_AVATAR,
     createdAt: NOW,
     updatedAt: NOW,
     memberships: [],

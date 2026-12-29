@@ -11,7 +11,7 @@ import {
   type GroupSplit,
 } from '@classail/contracts';
 import { useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -63,8 +63,8 @@ export default function ClassTools() {
   );
 
   return (
-    <TeacherShell
-      active="classes"
+    <PageShell
+      parent="groups"
       title={t('title')}
       sub={
         q.data
@@ -105,7 +105,7 @@ export default function ClassTools() {
             ))}
         </Tabs>
       </Gate>
-    </TeacherShell>
+    </PageShell>
   );
 }
 

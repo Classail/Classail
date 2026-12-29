@@ -48,6 +48,8 @@ export const ERROR_CODES = [
   'QUIZ_REPORT_OWN',
   'QUIZ_ALREADY_REPORTED',
   'QUIZ_PUBLIC_BLOCKED',
+  // Ảnh đại diện tài khoản (RB-151)
+  'ACCOUNT_AVATAR_INVALID',
   // Ảnh bìa và đánh giá sao quiz (RB-101, RB-102)
   'QUIZ_COVER_INVALID',
   'QUIZ_RATING_NOT_ALLOWED',

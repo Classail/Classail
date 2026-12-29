@@ -8,7 +8,7 @@ Trong phạm vi: mọi tính năng thuộc v1.0 ở BRD mục 7 (trừ mục 7.7
 
 Ngoài phạm vi:
 
-- Tính năng v1.1 (BRD mục 7.7): trò chơi, phòng thi, đồng hồ phòng thi, bài kiểm tra giấy, AI chấm tự luận, app di động `apps/mobile`.
+- Tính năng v1.1 (BRD mục 7.7): trò chơi, phòng thi, đồng hồ phòng thi, bài kiểm tra giấy, AI chấm tự luận, app di động (repo `Classail/classail-mobile`).
 - So ảnh giao diện (visual regression), chạy trên nhiều trình duyệt (bộ web e2e chỉ dùng Chromium), đo tải theo lịch. Đo tải chạy tay theo [load-test.md](load-test.md) trước nghiệm thu.
 - Kiểm thử xâm nhập bởi bên ngoài. Bảo mật chỉ kiểm các lớp ở mục 2.6.
 
@@ -91,7 +91,7 @@ Dữ liệu mẫu chỉ dùng HCMUS theo seed (`apps/api/prisma/seed.ts`): email
 
 | Tệp                                                           | Mô-đun                                           | Số ca | P1  | Đã có | Một phần | Ứng viên | Kiểm tay | Gộp |
 | ------------------------------------------------------------- | ------------------------------------------------ | ----- | --- | ----- | -------- | -------- | -------- | --- |
-| [tai-khoan.md](test-cases/tai-khoan.md)                       | Tài khoản, cá nhân hoá, ngôn ngữ, giao diện      | 45    | 18  | 12    | 1        | 26       | 6        | 0   |
+| [tai-khoan.md](test-cases/tai-khoan.md)                       | Tài khoản, cá nhân hoá, ngôn ngữ, giao diện      | 46    | 18  | 13    | 1        | 26       | 6        | 0   |
 | [to-chuc.md](test-cases/to-chuc.md)                           | Tổ chức, thành viên, trang quản trị              | 46    | 18  | 22    | 0        | 19       | 4        | 1   |
 | [soan-quiz.md](test-cases/soan-quiz.md)                       | Soạn và xuất bản quiz, 8 dạng câu                | 46    | 17  | 23    | 1        | 18       | 4        | 0   |
 | [live.md](test-cases/live.md)                                 | Quiz trực tiếp                                   | 51    | 26  | 35    | 0        | 14       | 2        | 0   |
@@ -100,7 +100,7 @@ Dữ liệu mẫu chỉ dùng HCMUS theo seed (`apps/api/prisma/seed.ts`): email
 | [cong-khai-kiem-duyet.md](test-cases/cong-khai-kiem-duyet.md) | Quiz công khai, kiểm duyệt, quản trị nền tảng    | 49    | 19  | 21    | 0        | 27       | 1        | 0   |
 | [phi-chuc-nang.md](test-cases/phi-chuc-nang.md)               | Bảo mật, realtime, trợ năng, hiệu năng, vận hành | 47    | 33  | 18    | 1        | 14       | 12       | 2   |
 | [ky-thuat.md](test-cases/ky-thuat.md)                         | Hợp đồng API, database, CI/CD                    | 48    | 20  | 17    | 3        | 10       | 12       | 6   |
-| Tổng                                                          |                                                  | 429   | 205 | 192   | 8        | 175      | 45       | 9   |
+| Tổng                                                          |                                                  | 430   | 205 | 193   | 8        | 175      | 45       | 9   |
 
 ## 5. Môi trường và dữ liệu
 

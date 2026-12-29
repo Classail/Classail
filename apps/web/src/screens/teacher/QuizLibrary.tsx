@@ -1,14 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { Tabs } from '@classail/ui';
+import { Button, Tabs } from '@classail/ui';
 import { useSearchParams } from '@classail/web-core/router';
 import { useT } from '@classail/web-core/i18n';
+import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { PageShell } from '../../shells';
 import { SearchBox } from '../../components/SearchBox';
+import { FEATURES } from '../../lib/features';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { bPublic } from '../../lib/i18n/messages/b-public';
 import { dQuizLibrary } from '../../lib/i18n/messages/d-quiz-library';
+import { P } from '../../routes';
 import { PublicQuizList, usePublicQuizList } from '../common/PublicQuizzes';
 import { MyQuizzes, QuizCreateActions } from './MyQuizzes';
 
@@ -25,6 +28,7 @@ export default function QuizLibrary() {
   const [params, setParams] = useSearchParams();
   const tab: QuizTab = params.get('tab') === 'library' ? 'library' : 'mine';
   const [terms, setTerms] = useState({ mine: '', library: '' });
+  const ts = useT(aShell);
   const mine = tab === 'mine';
   const search = (
     <SearchBox
@@ -39,7 +43,16 @@ export default function QuizLibrary() {
     <PageShell
       title={t('page')}
       sub={t(mine ? 'lead' : 'libraryLead')}
-      actions={<QuizCreateActions />}
+      actions={
+        <>
+          {FEATURES.games && (
+            <Button to={P.games} variant="ghost">
+              {ts('pageParent.games')}
+            </Button>
+          )}
+          <QuizCreateActions />
+        </>
+      }
     >
       <Tabs
         label={t('page')}

@@ -40,7 +40,12 @@ const PAGES: { path: string; who: Who | null }[] = [
   { path: '/groups/new', who: 'ha' },
   { path: '/quizzes?tab=library', who: 'ha' },
   { path: '/activities', who: 'ha' },
+  { path: '/activities?tab=joined', who: 'trang' },
+  { path: '/teacher/subjects', who: 'ha' },
+  { path: '/learn/grades', who: 'trang' },
+  { path: '/org/members', who: 'vinh' },
   { path: '/learn', who: 'trang' },
+  { path: '/notifications', who: 'ha' },
 ];
 
 async function seriousViolations(page: Page, info: TestInfo) {

@@ -14,7 +14,7 @@ import {
   type RoomLayout,
 } from '@classail/contracts';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -65,9 +65,9 @@ export default function ExamRoomEditor() {
       retry={q.retry}
       apiError={q.error}
       loading={
-        <TeacherShell active="examRooms" title={t('editor.loadingTitle')}>
+        <PageShell parent="examRooms" title={t('editor.loadingTitle')}>
           <SkelCards n={2} />
-        </TeacherShell>
+        </PageShell>
       }
       error={{ title: t('editor.loadFailed') }}
     >
@@ -169,12 +169,13 @@ function Editor({ initial }: { initial: ExamRoomView }) {
   );
 
   return (
-    <TeacherShell
-      active="examRooms"
-      title={t('roomName', { name: name || '…' })}
+    <PageShell
+      parent="examRooms"
+      title={t('editor.loadingTitle')}
+      name={t('roomName', { name: name || '…' })}
       sub={`${t('editor.sub', { rows: layout.rows, cols: layout.cols, seats: usableSeatCount(layout) })}${dirty ? ` · ${t('unsaved')}` : ''}`}
       actions={
-        <div style={{ display: 'flex', gap: 8 }}>
+        <>
           <Button
             variant="ghost"
             icon={Trash2}
@@ -189,7 +190,7 @@ function Editor({ initial }: { initial: ExamRoomView }) {
           >
             {tc('action.save')}
           </Button>
-        </div>
+        </>
       }
     >
       <div style={{ display: 'grid', gap: 16 }}>
@@ -325,6 +326,6 @@ function Editor({ initial }: { initial: ExamRoomView }) {
           )}
         </Card>
       </div>
-    </TeacherShell>
+    </PageShell>
   );
 }

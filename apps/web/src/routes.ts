@@ -41,7 +41,7 @@ export const P = {
   forgot: '/forgot-password', // C-05 (yêu cầu)
   reset: '/reset-password', // C-05 (đặt mật khẩu mới)
   forbidden: '/forbidden', // C-06
-  forbiddenRole: '/forbidden?type=role', // C-06: trang thuộc giao diện khác
+  forbiddenRole: '/forbidden?type=role', // C-06: tài khoản quản trị tổ chức mở trang của tài khoản thường
   forbiddenOrg: '/forbidden?type=org', // C-06: trang chỉ có trong tổ chức (giải đấu)
   // C-06: trang cần vai trò `need` trong tổ chức. Người đã ở trong tổ chức thấy "cần vai trò …";
   // người chưa thuộc tổ chức nào thấy như forbiddenOrg.
@@ -62,7 +62,8 @@ export const P = {
   /** Cộng đồng lọc sẵn theo từ khoá (ô tìm ở trang vào); từ khoá trống thì như `explore`. */
   exploreSearch: (q: string) =>
     q ? `/explore?${new URLSearchParams({ q })}` : '/explore',
-  practice: (quizId: string) => `/practice/${quizId}`,
+  /** Trang tự chơi theo slug của quiz (RB-152); id vẫn mở được, trang tự đổi địa chỉ sang slug. */
+  practice: (slugOrId: string) => `/practice/${slugOrId}`,
   /** Mở phòng live từ quiz công khai rồi vào sảnh chờ (BR-42, RB-129); cần đăng nhập, là returnTo sau Đăng nhập, Đăng ký. */
   playQuiz: (quizId: string) => `/play/${quizId}`,
 
@@ -160,7 +161,7 @@ export const P = {
       ? `/learn/assignments/${aid}/result?tournamentId=${encodeURIComponent(tournamentId)}`
       : `/learn/assignments/${aid}/result`, // S-06, S-07
   myGrades: '/learn/grades', // S-12 Điểm của tôi
-  history: '/learn/history', // S-09
+  history: '/activities?tab=joined', // Hoạt động, mục Tôi tham gia (S-09 cũ)
   myEssayResult: (examId: string) => `/learn/essay-exams/${examId}`, // F30: điểm, nhận xét bài tự luận
 
   // Quản trị tổ chức
@@ -170,17 +171,6 @@ export const P = {
   invitation: (memberId: string) => `/invitations/${memberId}`, // I-01
   activate: (token: string) => `/activate/${token}`, // I-02
 } as const;
-
-/**
- * Trang đầu của từng giao diện, dùng ở mục đổi giao diện của thanh bên cũ và nút Vào làm việc của tài khoản quản trị tổ
- * chức. Trang mặc định sau đăng nhập và các nút "Về Trang chủ" là P.enter.
- */
-export const homeFor = (mode: Mode) =>
-  mode === 'admin'
-    ? P.orgMembers
-    : mode === 'learner'
-      ? P.myAssignments
-      : P.quizzes;
 
 export const BASE_URL =
   typeof window !== 'undefined'

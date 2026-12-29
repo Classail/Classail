@@ -4,21 +4,12 @@ import { useNavigate } from '@classail/web-core/router';
 import {
   Building2,
   ChevronDown,
-  GraduationCap,
   LifeBuoy,
   LogOut,
-  Presentation,
+  MessageSquare,
   Settings,
-  ShieldCheck,
 } from 'lucide-react';
-import {
-  Ic,
-  Menu,
-  MenuButton,
-  MenuItem,
-  RoleAvatar,
-  type Role,
-} from '@classail/ui';
+import { Ic, Menu, MenuButton, MenuItem, RoleAvatar } from '@classail/ui';
 import {
   activeOrg,
   canRegisterOrg,
@@ -26,117 +17,69 @@ import {
   useMe,
   useSession,
 } from '@classail/web-core/session';
-import type { Mode } from '@classail/contracts';
-import { P, homeFor } from '../routes';
+import { MyAvatar } from '../components/AccountAvatar';
+import { P } from '../routes';
 import { useSettingsDialog } from '../lib/settingsDialog';
-import { tr, useT } from '@classail/web-core/i18n';
+import { feedbackChannel, openFeedback } from '../lib/feedback';
+import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { aUi } from '@classail/web-core/i18n/messages/a-ui';
 import { gHelp } from '../lib/i18n/messages/g-help';
+import { gFeedback } from '../lib/i18n/messages/g-feedback';
 import { FEATURES } from '../lib/features';
 
-/** Tên và biểu tượng của từng giao diện (biểu tượng trùng biểu tượng vai trò ở ui/Badge.tsx). */
-function modeLabel(mode: Mode) {
-  // Dịch lúc gọi (trong lúc vẽ) theo ngôn ngữ hiện tại.
-  if (mode === 'admin')
-    return { label: tr(aShell, 'mode.admin'), icon: ShieldCheck };
-  if (mode === 'learner')
-    return { label: tr(aShell, 'mode.learner'), icon: GraduationCap };
-  return { label: tr(aShell, 'mode.teacher'), icon: Presentation };
-}
-
 /**
- * Menu tài khoản (Cài đặt, chuyển giao diện tài khoản được dùng, đăng xuất). Mặc định ở chân thanh bên, mở lên trên;
- * `compact` dùng ở thanh trên: chỉ ảnh đại diện, mở xuống dưới, canh phải. `rail` dùng khi thanh bên thu gọn: chỉ ảnh
- * đại diện, mở lên trên, canh trái.
+ * Menu tài khoản (Cài đặt, Trợ giúp, đăng xuất). Mặc định ở chân thanh bên, mở lên trên; `compact` dùng ở
+ * thanh trên: chỉ ảnh đại diện, mở xuống dưới, canh phải. `rail` dùng khi thanh bên thu gọn: chỉ ảnh đại diện, mở lên
+ * trên, canh trái. `showName` (dùng cùng `compact`): thêm tên người dùng cạnh ảnh, tên dài thì cắt bằng dấu ba chấm.
  *
  * Tài khoản thường không mang vai trò (vai trò tính theo từng nhóm, RB-149): ảnh đại diện màu cát, nút đọc
- * "Tài khoản: <tên>". Chỉ tài khoản quản trị tổ chức (`role="admin"`) có màu, biểu tượng và tên vai trò;
- * `roleAvatar={false}` giữ ảnh màu cát khi đầu trang đã có ô vai trò (RoleDot).
- * `showName` (dùng cùng `compact`): thêm tên người dùng cạnh ảnh đại diện, tên dài thì cắt bằng dấu ba chấm.
- * `noRole`: đầu trang có tab (PublicHeader): không vai trò, không có mục đổi giao diện vì mọi trang nằm sẵn ở tab.
- * `onNavigate` chạy trước khi mục nào đó mở trang khác: drawer của trang ngoài đóng mình cả khi mục trỏ về trang đang mở.
- * `onSettings` thay cách mở hộp Cài đặt: drawer mobile đóng mình trước để focus vào được hộp Cài đặt.
+ * "Tài khoản: <tên>". Chỉ khung quản trị tổ chức (`admin`) có màu, biểu tượng và tên vai trò.
  */
 export function AccountMenu({
   compact = false,
   showName = false,
   rail = false,
-  role: roleProp,
-  roleAvatar = true,
-  noRole = false,
-  onSettings,
-  onNavigate,
+  admin = false,
 }: {
   compact?: boolean;
   showName?: boolean;
   rail?: boolean;
-  role?: Role;
-  roleAvatar?: boolean;
-  noRole?: boolean;
-  onSettings?: () => void;
-  onNavigate?: () => void;
+  admin?: boolean;
 }) {
   const me = useMe();
-  const mode = useSession((s) => s.mode);
   const tu = useT(aUi);
   const org = activeOrg(me);
-  const setMode = useSession((s) => s.setMode);
   const signOut = useSession((s) => s.signOut);
-  const navigate = useNavigate();
-  const nav = (to: string) => {
-    onNavigate?.();
-    navigate(to);
-  };
+  const nav = useNavigate();
   const openSettings = useSettingsDialog((s) => s.open);
   const t = useT(aShell);
   const th = useT(gHelp);
+  const tf = useT(gFeedback);
   if (!me) return null;
-  const admin = !noRole && (roleProp ?? mode) === 'admin';
   const roleName = tu('role.admin');
   const accountLabel = admin
     ? t('menu.open', { name: me.name, role: roleName })
     : t('menu.openPlain', { name: me.name });
   const roleTitle = admin ? tu('roleMark', { role: roleName }) : undefined;
-  const avatar =
-    admin && roleAvatar ? (
-      <RoleAvatar role="admin" initials={initials(me.name)} />
-    ) : (
-      <span className="avatar" aria-hidden="true">
-        {initials(me.name)}
-      </span>
-    );
+  const avatar = admin ? (
+    <RoleAvatar role="admin" initials={initials(me.name)} />
+  ) : (
+    <MyAvatar />
+  );
   const items = (
     <>
-      <MenuItem icon={Settings} onAction={onSettings ?? (() => openSettings())}>
+      <MenuItem icon={Settings} onAction={() => openSettings()}>
         {t('menu.settings')}
       </MenuItem>
-      <MenuItem
-        icon={LifeBuoy}
-        onAction={() =>
-          nav(
-            P.help(
-              noRole ? undefined : mode === 'learner' ? 'learner' : 'teacher',
-            ),
-          )
-        }
-      >
+      <MenuItem icon={LifeBuoy} onAction={() => nav(P.help())}>
         {th('menu')}
       </MenuItem>
-      {(noRole ? [] : me.modes)
-        .filter((m) => m !== mode)
-        .map((m) => (
-          <MenuItem
-            key={m}
-            icon={modeLabel(m).icon}
-            onAction={() => {
-              setMode(m);
-              nav(homeFor(m));
-            }}
-          >
-            {t('menu.switchTo', { mode: modeLabel(m).label })}
-          </MenuItem>
-        ))}
+      {feedbackChannel() && (
+        <MenuItem icon={MessageSquare} onAction={() => openFeedback()}>
+          {tf('title')}
+        </MenuItem>
+      )}
       {FEATURES.organizations && canRegisterOrg(me) && (
         <MenuItem icon={Building2} onAction={() => nav(P.orgCreate)}>
           {t('menu.registerOrg')}

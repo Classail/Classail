@@ -3,7 +3,6 @@
 import { Building2, Users } from 'lucide-react';
 import type {
   MeResponse,
-  Mode,
   TournamentScope,
   TournamentStatus,
   TournamentViewer,
@@ -14,12 +13,11 @@ import { Navigate } from '@classail/web-core/router';
 import {
   activeRole,
   canTeachClasses,
+  isAdminAccount,
   useMe,
-  useSession,
 } from '@classail/web-core/session';
 import { P } from '../../routes';
-import { LearnerShell, TeacherShell } from '../../shells';
-import { useIsMobile } from '../../lib/useIsMobile';
+import { OrgShell, PageShell, type PageParent } from '../../shells';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
 import s from './tournaments.module.css';
 
@@ -34,23 +32,17 @@ export function viewerRoleOf(viewer: TournamentViewer): ViewerRole {
 }
 
 /**
- * Ai tạo được giải (RB-111): quản trị của tổ chức đang làm việc (giải cấp tổ chức, giao diện Quản trị) và tài khoản có
- * vai trò Giảng viên (giải cấp lớp). Không xét theo giao diện đang dùng: mọi tài khoản thường đều có giao diện soạn quiz
- * (`teacher`), kể cả người học (SCRUM-385). Máy chủ vẫn kiểm quyền khi tạo (TournamentsPolicy).
+ * Ai tạo được giải (RB-111): quản trị của tổ chức đang làm việc (giải cấp tổ chức) và tài khoản có vai trò Giảng viên
+ * (giải cấp lớp, SCRUM-385). Máy chủ vẫn kiểm quyền khi tạo (TournamentsPolicy).
  */
 export function canCreateTournament(
   me: MeResponse | null | undefined,
-  mode: Mode,
 ): boolean {
-  if (!me) return false;
-  if (mode === 'admin') return activeRole(me) === 'ADMIN';
-  return canTeachClasses(me);
+  return isAdminAccount(me) ? activeRole(me) === 'ADMIN' : canTeachClasses(me);
 }
 
 export function useCanCreate() {
-  const me = useMe();
-  const mode = useSession((st) => st.mode);
-  return canCreateTournament(me, mode);
+  return canCreateTournament(useMe());
 }
 
 /**
@@ -62,12 +54,12 @@ export function RequireTournamentCreator({
 }: {
   children: React.ReactNode;
 }) {
-  const mode = useSession((st) => st.mode);
+  const me = useMe();
   const canCreate = useCanCreate();
   if (!canCreate)
     return (
       <Navigate
-        to={P.forbiddenNeed(mode === 'admin' ? 'admin' : 'teacher')}
+        to={P.forbiddenNeed(isAdminAccount(me) ? 'admin' : 'teacher')}
         replace
       />
     );
@@ -107,50 +99,44 @@ export function ScopeLine({
   );
 }
 
-/**
- * Khung trang theo giao diện đang dùng: Người học dùng LearnerShell, Giảng viên và Quản trị tổ chức dùng TeacherShell.
- */
+/** Khung trang Giải đấu: tài khoản quản trị tổ chức ở khung quản trị, tài khoản thường ở trang có đầu trang năm tab. */
 export function TournamentFrame({
   title,
+  name,
   sub,
   actions,
+  parent = 'tournaments',
   children,
 }: {
-  title: React.ReactNode;
+  title: string;
+  /** Tên giải ở trang chi tiết (xem PageShell). */
+  name?: string;
   sub?: React.ReactNode;
   actions?: React.ReactNode;
+  parent?: PageParent;
   children: React.ReactNode;
 }) {
-  const mode = useSession((st) => st.mode);
-  const mobile = useIsMobile();
-  if (mode === 'learner') {
-    const bar = actions && (
-      <div className={mobile ? s.footerActions : s.actions}>{actions}</div>
-    );
+  const me = useMe();
+  if (isAdminAccount(me))
     return (
-      <LearnerShell
-        title={title}
+      <OrgShell
+        title={name ?? title}
+        sub={sub}
+        actions={actions}
         active="tournaments"
-        footer={mobile ? bar : undefined}
       >
-        {(sub || (bar && !mobile)) && (
-          <div className={s.learnerHead}>
-            {sub && <p className="muted">{sub}</p>}
-            {!mobile && bar}
-          </div>
-        )}
         {children}
-      </LearnerShell>
+      </OrgShell>
     );
-  }
   return (
-    <TeacherShell
+    <PageShell
       title={title}
+      name={name}
       sub={sub}
-      actions={actions && <div className={s.actions}>{actions}</div>}
-      active="tournaments"
+      actions={actions}
+      parent={parent}
     >
       {children}
-    </TeacherShell>
+    </PageShell>
   );
 }

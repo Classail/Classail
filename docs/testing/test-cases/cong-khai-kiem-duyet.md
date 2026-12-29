@@ -55,6 +55,7 @@ Mô-đun này gồm: chủ quiz bật Công khai khi xuất bản hoặc ở tra
 | TC-PUB-047 | AI nghi ngờ nội dung thù ghét: Chờ duyệt, từ chối kèm lý do   | AC-38, BR-21, RB-98, RB-99                        | P1      | Unit     | Đã có    |
 | TC-PUB-048 | AI lỗi hoặc hết hạn mức: quiz vào Chờ duyệt                   | BR-21, RB-99                                      | P1      | Unit     | Ứng viên |
 | TC-PUB-049 | AI phân loại trên staging với khoá Gemini thật                | AC-38, BR-21, RB-99                               | P2      | Kiểm tay | Kiểm tay |
+| TC-PUB-050 | Địa chỉ trang tự chơi theo tên quiz                           | AC-87, RB-152                                     | P2      | API e2e  | Đã có    |
 
 ## TC-PUB-001: Xuất bản kèm Công khai vào "Chờ duyệt"
 
@@ -920,3 +921,20 @@ Mô-đun này gồm: chủ quiz bật Công khai khi xuất bản hoặc ở tra
 - Nhật ký cho mời thành viên, đóng bài, kết thúc live, xoá tài khoản; giới hạn vào phòng bằng PIN; công cụ theo dõi lỗi (phần còn lại của AC-25): mô-đun Vận hành.
 - Xoá tài khoản gỡ quiz khỏi danh sách công khai, xoá lượt chơi và đánh giá (RB-64, RB-102): mô-đun Quyền dữ liệu cá nhân.
 - Ngôn ngữ, Sáng, Tối của trang công khai (RB-96, RB-97): mô-đun Ngôn ngữ và giao diện.
+
+## TC-PUB-050: Địa chỉ trang tự chơi theo tên quiz
+
+- Đối chiếu: AC-87, RB-152
+- Ưu tiên: P2
+- Loại: Chức năng
+- Mức: API e2e
+- Tự động: Đã có: `apps/api-e2e/src/public-quizzes/public-quiz-slug.spec.ts`, `apps/web/src/screens/common/Practice.test.tsx` (địa chỉ trang theo tên quiz)
+- Tiền điều kiện: ba quiz cùng tên đang chờ duyệt.
+- Bước:
+  1. Quản trị nền tảng duyệt cả ba cùng lúc.
+  2. Khách mở `/practice/{slug}`, rồi mở `/practice/{quizId}`.
+  3. Chủ quiz đổi tên bằng bản sửa, sau đó tắt Công khai.
+- Kết quả mong đợi:
+  - Ba địa chỉ khác nhau: tên bỏ dấu, thêm `-2`, `-3`.
+  - Hai link vào cùng một quiz; link dạng id đổi thanh địa chỉ sang dạng tên, nút Quay lại không thêm bước.
+  - Đổi tên không đổi địa chỉ; tắt Công khai thì link báo quiz không còn công khai, không lộ tên quiz.

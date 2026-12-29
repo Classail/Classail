@@ -11,7 +11,7 @@ import {
   type ExamClockConfig,
 } from '@classail/contracts';
 import { useSearchParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { Button, Card, Notice, TextField } from '@classail/ui';
 import { useLocaleTag, useT } from '@classail/web-core/i18n';
 import { gExamClock } from '@/lib/i18n/messages/g-exam-clock';
@@ -158,7 +158,7 @@ function Setup({
   const ok = !startError && Object.keys(errors).length === 0;
 
   return (
-    <TeacherShell active="examRooms" title={t('title')} sub={t('sub')}>
+    <PageShell parent="examRooms" title={t('title')} sub={t('sub')}>
       <Card style={{ padding: 20, display: 'grid', gap: 16, maxWidth: 640 }}>
         <TextField
           label={t('examName')}
@@ -230,7 +230,7 @@ function Setup({
           {t('noticeText')}
         </Notice>
       </Card>
-    </TeacherShell>
+    </PageShell>
   );
 }
 

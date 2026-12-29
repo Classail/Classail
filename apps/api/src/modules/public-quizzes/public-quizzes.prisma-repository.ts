@@ -136,8 +136,18 @@ export class PublicQuizzesPrismaRepository implements PublicQuizzesRepository {
   }
 
   findById(id: string): Promise<PublicQuizWithQuestions | null> {
+    return this.findOne({ id });
+  }
+
+  findBySlug(slug: string): Promise<PublicQuizWithQuestions | null> {
+    return this.findOne({ slug });
+  }
+
+  private findOne(
+    where: { id: string } | { slug: string },
+  ): Promise<PublicQuizWithQuestions | null> {
     return this.prisma.db.quiz.findUnique({
-      where: { id },
+      where,
       include: {
         owner: { select: { name: true, suspendedAt: true } },
         questions: { orderBy: { position: 'asc' } },

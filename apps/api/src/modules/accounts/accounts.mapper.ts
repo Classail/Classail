@@ -1,6 +1,8 @@
 import {
   LEGAL_TERMS_VERSION,
   type AccountExport,
+  type AvatarImage,
+  type AvatarView,
   type InvitationView,
   type MembershipView,
   type MeResponse,
@@ -26,6 +28,9 @@ export interface MeExtras {
   canTeachClasses: boolean;
   /** plansService.myPlan(user.id); null với tài khoản quản trị tổ chức. */
   plan: MyPlan | null;
+  /** Ảnh đang hiện và ảnh nhà cung cấp, đã ký URL (AvatarImageStore, RB-150). */
+  avatar: AvatarView | null;
+  providerAvatar: AvatarImage | null;
 }
 
 export function toMembershipView(m: MembershipWithOrg): MembershipView {
@@ -51,6 +56,9 @@ export function toMeResponse(
     locale: profile.locale,
     isPlatformAdmin: profile.isPlatformAdmin,
     plan: extras.plan,
+    avatar: extras.avatar,
+    avatarChoice: profile.avatarChoice,
+    providerAvatar: extras.providerAvatar,
   };
 }
 
@@ -72,10 +80,11 @@ export function toInvitationView(
   };
 }
 
-/** GET /me/export (RB-66): ngày giờ sang ISO, không thêm trường nào ngoài AccountExport. */
+/** GET /me/export (RB-66): ngày giờ sang ISO, không thêm trường nào ngoài AccountExport. `images` đọc từ kho ảnh. */
 export function toAccountExport(
   record: AccountExportRecord,
   exportedAt: Date,
+  images: { image: string | null; providerImage: string | null },
 ): AccountExport {
   const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
   const { account } = record;
@@ -88,6 +97,11 @@ export function toAccountExport(
       email: account.email,
       name: account.name,
       createdAt: account.createdAt.toISOString(),
+      avatar: {
+        choice: account.avatarChoice,
+        preset: account.avatarPreset,
+        ...images,
+      },
     },
     memberships: record.memberships.map((m) => ({
       orgName: m.orgName,

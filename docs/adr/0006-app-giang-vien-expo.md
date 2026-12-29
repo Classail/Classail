@@ -1,7 +1,7 @@
 # ADR-0006: App giảng viên bằng Expo (React Native) trong monorepo Nx
 
 - Ngày: 21/11/2026
-- Trạng thái: **đề xuất** (chủ dự án chốt stack Expo ngày 21/11/2026; chờ duyệt cùng PR khung app)
+- Trạng thái: phần đặt app trong monorepo Nx **bị thay thế bởi [ADR-0018](0018-tach-repo-app-giang-vien.md)** (28/12/2026), các quyết định khác còn hiệu lực; **đề xuất** (chủ dự án chốt stack Expo ngày 21/11/2026; chờ duyệt cùng PR khung app)
 - Căn cứ: ADR-0001, ADR-0002, ADR-0005; Epic E13 (app giảng viên chấm bài giấy), BRD v0.7 BR-13, RB-47 đến RB-53
 - Mã nguồn: `apps/mobile`; tài liệu chạy và build: `docs/mobile.md`
 - Task Jira: SCRUM-161

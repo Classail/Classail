@@ -81,3 +81,8 @@
     transition: none;
   }
 }
+
+/* Nút Góp ý, báo lỗi: thẻ xếp cột nên phải tự canh trái, điện thoại thì trải ngang. */
+.feedback {
+  align-self: flex-start;
+}

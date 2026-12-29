@@ -25,6 +25,14 @@ enum Locale {
   EN
 }
 
+/// Ảnh đại diện đang chọn (RB-150, DR-41).
+enum AvatarChoice {
+  PROVIDER
+  PRESET
+  UPLOAD
+  NONE
+}
+
 /// Giao diện người dùng chọn cho khu làm việc và trang công khai (RB-97, DR-27).
 enum ThemePreference {
   LIGHT
@@ -320,28 +328,38 @@ enum LiveStatus {
 /// DR-01. id trùng auth.users.id của Supabase; dòng được tạo bởi trigger on_auth_user_created.
 /// Trạng thái xác minh email nằm ở auth.users (email_confirmed_at), không lưu lặp ở đây.
 model Account {
-  id              String          @id @db.Uuid
-  kind            AccountKind     @default(REGULAR)
-  email           String          @unique
-  name            String
-  activeOrgId     String?         @map("active_org_id") @db.Uuid
+  id                      String          @id @db.Uuid
+  kind                    AccountKind     @default(REGULAR)
+  email                   String          @unique
+  name                    String
+  activeOrgId             String?         @map("active_org_id") @db.Uuid
   /// Phiên bản điều khoản đã đồng ý và thời điểm đồng ý (RB-62, DR-17); null khi chưa đồng ý.
-  termsVersion    String?         @map("terms_version")
-  termsAcceptedAt DateTime?       @map("terms_accepted_at") @db.Timestamptz(3)
+  termsVersion            String?         @map("terms_version")
+  termsAcceptedAt         DateTime?       @map("terms_accepted_at") @db.Timestamptz(3)
   /// Thời điểm xoá tài khoản (RB-63, RB-64); dòng giữ lại dưới tên ẩn danh để bảng điểm không đổi.
-  deletedAt       DateTime?       @map("deleted_at") @db.Timestamptz(3)
+  deletedAt               DateTime?       @map("deleted_at") @db.Timestamptz(3)
   /// Giao diện Sáng, Tối, Theo máy (RB-97); màn live luôn là Sân khấu.
-  theme           ThemePreference @default(SYSTEM)
+  theme                   ThemePreference @default(SYSTEM)
   /// Quản trị nền tảng (RB-98): đội vận hành đặt bằng SQL, không có màn cấp quyền.
-  isPlatformAdmin Boolean         @default(false) @map("is_platform_admin")
+  isPlatformAdmin         Boolean         @default(false) @map("is_platform_admin")
   /// Ngôn ngữ giao diện web: VI (mặc định) hoặc EN (RB-96).
-  locale          Locale          @default(VI)
+  locale                  Locale          @default(VI)
   /// Quản trị nền tảng khoá tài khoản vi phạm (RB-118, DR-34): khác null thì không đăng nhập, API từ chối mọi request.
-  suspendedAt     DateTime?       @map("suspended_at") @db.Timestamptz(3)
+  suspendedAt             DateTime?       @map("suspended_at") @db.Timestamptz(3)
   /// Lý do khoá (1 đến 500 ký tự), chỉ quản trị nền tảng xem.
-  suspendReason   String?         @map("suspend_reason")
-  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  suspendReason           String?         @map("suspend_reason")
+  /// Ảnh đại diện đang dùng (RB-150, DR-41): PROVIDER là mặc định, lấy ảnh Google hay Microsoft nếu có.
+  avatarChoice            AvatarChoice    @default(PROVIDER) @map("avatar_choice")
+  /// Mã ảnh có sẵn (AVATAR_PRESETS ở contracts), chỉ có khi avatar_choice = PRESET.
+  avatarPreset            String?         @map("avatar_preset")
+  /// Đường dẫn ảnh người dùng tải lên trong kho `avatars`, chỉ có khi avatar_choice = UPLOAD.
+  avatarImagePath         String?         @map("avatar_image_path")
+  /// Bản chép ảnh Google hay Microsoft trong kho `avatars`; giữ cả khi đang dùng ảnh khác để chọn lại được.
+  providerAvatarPath      String?         @map("provider_avatar_path")
+  /// Lần gần nhất thử chép ảnh Google; chép lỗi thì sau một giờ mới thử lại.
+  providerAvatarCheckedAt DateTime?       @map("provider_avatar_checked_at") @db.Timestamptz(3)
+  createdAt               DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   activeOrg          Organization?           @relation("ActiveOrganization", fields: [activeOrgId], references: [id], onDelete: SetNull)
   personalSpace      Organization?           @relation("PersonalSpaceOwner")
@@ -571,6 +589,8 @@ model Quiz {
   /// Ảnh bìa (BR-22, RB-101): đường dẫn trong bucket riêng tư `quiz-covers` dạng `<quizId>/<uuid>.webp`; null khi chưa có.
   /// Web nhận URL ký có hạn, không nhận đường dẫn này.
   coverImagePath String?        @map("cover_image_path")
+  /// Địa chỉ trang tự chơi theo tên quiz (RB-152): đặt một lần khi quiz Công khai lần đầu, sau đó không đổi.
+  slug           String?        @unique
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

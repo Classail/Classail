@@ -28,7 +28,7 @@ import {
   type QueryParams,
 } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
-import { TeacherShell } from '../../shells';
+import { OrgShell } from '../../shells';
 import {
   Button,
   Card,
@@ -588,8 +588,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
     );
 
   return (
-    <TeacherShell
-      role="admin"
+    <OrgShell
       active="members"
       title={t('members.title')}
       sub={`${org?.name ?? membership?.orgName ?? ''} · Enterprise${org?.domain ? ` · ${org.domain}` : ''}`}
@@ -641,7 +640,7 @@ export function MembersPage({ invite = false }: { invite?: boolean }) {
           onClose={invite ? undefined : () => setInviteOpen(false)}
         />
       )}
-    </TeacherShell>
+    </OrgShell>
   );
 }
 

@@ -19,7 +19,7 @@ import {
   useSearchParams,
 } from '@classail/web-core/router';
 import { canTeachClasses, useMe } from '@classail/web-core/session';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { ModerationNotice } from './ModerationNotice';
 import { AssignmentSettingsFields } from './AssignmentSettingsFields';
 import {
@@ -44,6 +44,7 @@ import { liveApi, liveErrorText } from '../live/api';
 import { isApiError } from '@classail/web-core/api';
 import { common, tr, useT } from '@classail/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
+import { usePageName } from '@/lib/pageTitle';
 
 type HostMode = 'live' | 'assign';
 
@@ -69,6 +70,7 @@ export default function QuizHost() {
   );
   const [showAssignErrors, setShowAssignErrors] = useState(false);
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
+  usePageName(quiz?.title);
   const [loadedClasses, setClasses] = useState<ClassSummary[] | null>(null);
   const classes = loadedClasses ?? [];
   // Mở từ trang nhóm (`?class=`): chọn sẵn nhóm đó khi gói cho live lớp, không thì mở bằng PIN.
@@ -247,7 +249,7 @@ export default function QuizHost() {
   );
 
   return (
-    <TeacherShell active="quiz" title={t('title')} sub={quiz?.title}>
+    <PageShell parent="quiz" title={t('title')} sub={quiz?.title}>
       <div
         style={{
           maxWidth: 820,
@@ -560,6 +562,6 @@ export default function QuizHost() {
             </Card>
           )}
       </div>
-    </TeacherShell>
+    </PageShell>
   );
 }

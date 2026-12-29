@@ -118,7 +118,6 @@ export default function JoinRoom() {
   }, [initial]);
 
   useEffect(() => {
-    document.title = tr(bLivePlayer, 'join.docTitle');
     const auth = getSupabase()?.auth;
     if (!auth) {
       setAuthReady(true);

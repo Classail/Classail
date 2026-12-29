@@ -16,7 +16,7 @@ import { PracticePage } from './Practice';
 // Trang tự chơi quiz công khai (BR-GST-06, RB-02a..h, RB-17a, RB-45, AC-18): đủ cả 8 dạng câu hỏi.
 
 jest.mock('@classail/web-core/router', () => ({
-  useParams: () => ({ quizId: 'quiz-1' }),
+  useParams: () => ({ slug: 'quiz-1' }),
   useNavigate: () => jest.fn(),
   Link: ({
     to,
@@ -37,8 +37,7 @@ jest.mock('@classail/web-core/session', () => {
   return {
     ...actual,
     useMe: () => null,
-    useSession: (pick: (s: unknown) => unknown) =>
-      pick({ mode: 'learner', setMode: jest.fn() }),
+    useSession: (pick: (s: unknown) => unknown) => pick({ me: null }),
   };
 });
 jest.mock('../../shells', () => ({
@@ -58,6 +57,7 @@ const baseQuiz = (
   questions: PublicQuizDetail['questions'],
 ): PublicQuizDetail => ({
   id: 'quiz-1',
+  slug: null,
   title: 'CSC10004 ôn tập dạng câu',
   description: '',
   authorName: 'Nguyễn Thu Hà',
@@ -680,4 +680,20 @@ it('điện thoại: đầu trang chỉ có tên quiz, dưới đầu trang là 
   ).toBeInTheDocument();
   expect(screen.getByText('Câu 1 / 1 · tự chơi')).toBeInTheDocument();
   expect(screen.getByText('0 đúng')).toBeInTheDocument();
+});
+
+describe('địa chỉ trang theo tên quiz (RB-152)', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('mở bằng id thì đổi địa chỉ sang slug, giữ query, không thêm bước Quay lại', async () => {
+    window.history.replaceState(null, '', '/practice/quiz-1?tu=zalo');
+    const steps = window.history.length;
+    mockedApi.mockResolvedValue({ ...allTypesQuiz, slug: 'csc10004-on-tap' });
+    render(<PracticePage />);
+    await waitFor(() =>
+      expect(window.location.pathname).toBe('/practice/csc10004-on-tap'),
+    );
+    expect(window.location.search).toBe('?tu=zalo');
+    expect(window.history.length).toBe(steps);
+  });
 });

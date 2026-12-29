@@ -81,7 +81,7 @@ Quy tắc (NFR-06, NFR-07):
 
 - [ ] Chính sách dữ liệu được chủ sản phẩm duyệt ([data-policy.md](data-policy.md), bảng duyệt cuối tệp).
 - [ ] Sao lưu và thử khôi phục thành công một lần, có biên bản (SCRUM-217, NFR-06).
-- [ ] Ảnh bìa quiz ở Cloudflare R2 **không nằm trong bản sao lưu của Supabase** (ADR-0012): biên bản sao lưu, khôi phục ghi riêng cách sao lưu bucket R2 (ví dụ `rclone sync` theo lịch) và cách khôi phục, hoặc ghi rõ chấp nhận mất ảnh bìa xoá nhầm.
+- [ ] Ảnh bìa quiz, ảnh đại diện ở Cloudflare R2 **không nằm trong bản sao lưu của Supabase** (ADR-0012): biên bản sao lưu, khôi phục ghi riêng cách sao lưu bucket R2 (ví dụ `rclone sync` theo lịch) và cách khôi phục, hoặc ghi rõ chấp nhận mất ảnh xoá nhầm.
 - [x] Bộ e2e chạy với `E2E_STRICT=true` không còn kiểm tra nào chờ endpoint ([testing/e2e.md](../testing/e2e.md)); CI bật từ 11/11/2026.
 - [ ] Kịch bản mất mạng, lệch đồng hồ đạt ([testing/network-and-clock.md](../testing/network-and-clock.md)); đo tải đạt NFR-01 (SCRUM-54).
 - [ ] Render production ở gói không ngủ; SMTP riêng cho Supabase Auth và email mời trên `classail-prod`.
@@ -168,6 +168,7 @@ API đếm theo `RATE_LIMITS` ở `libs/shared/contracts/src/lib/operations.ts` 
 | `resendEmail`      | 5 lần / 1 giờ    | IP cho route công khai   | Bảo vệ các route gửi lại email kích hoạt công khai; route lớp/tổ chức dùng thêm bộ đếm bền vững tối đa 5 lần/giờ theo từng người nhận             |
 | `reportQuiz`       | 10 lần / 1 giờ   | Tài khoản                | Báo cáo quiz công khai                                                                                                                            |
 | `exportData`       | 3 lần / 1 giờ    | Tài khoản                | Tải dữ liệu tài khoản                                                                                                                             |
+| `uploadAvatar`     | 20 lần / 1 giờ   | Tài khoản                | `PUT /me/avatar/image`                                                                                                                            |
 | `exportSeatingPdf` | 30 lần / 10 phút | Tài khoản                | `GET /exam-seatings/{seatingId}/pdf`                                                                                                              |
 | `joinClass`        | 20 lần / 1 phút  | IP, chỉ lần bị lỗi       | `GET /class-enrollments/{code}`, `POST /class-enrollments`                                                                                        |
 | `publishQuiz`      | 30 lần / 1 giờ   | Tài khoản                | Xuất bản quiz, xuất bản bản sửa, bật hay tắt công khai (bật công khai gọi AI kiểm duyệt)                                                          |
@@ -207,6 +208,7 @@ Tắt khẩn cấp (ô kiểm tra lỗi, người dùng không đăng nhập đ�
 - Render: `SENTRY_DSN` (DSN của `classail-api`), `SENTRY_ENVIRONMENT=staging`. Vercel: `NEXT_PUBLIC_SENTRY_DSN` (DSN của `classail-web`), `NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging`. Bỏ trống thì không gửi gì.
 - API chỉ gửi lỗi 5xx (lỗi ngoài dự kiến), không gửi lỗi nghiệp vụ 4xx. Web gửi lỗi chưa bắt được ở trình duyệt và lỗi làm hỏng cả trang.
 - Không gửi email, tên, đáp án, token: tắt thu thập thông tin người dùng, cookie, header (API giữ `user-agent`), body request, query; web bỏ query và hash của URL (liên kết kích hoạt mang token), không ghi console và nội dung ô nhập.
+- Góp ý, báo lỗi người dùng gửi từ web nằm ở Sentry → **User Feedback**, dự án `classail-web` (cách xử lý: [bug-workflow.md](../bug-workflow.md) mục 2.1). Web gửi bằng một client riêng (`apps/web/src/lib/feedback.ts`), chỉ gồm các trường đã ghi trong hộp góp ý. Bỏ trống `NEXT_PUBLIC_SENTRY_DSN` thì mục này mở ứng dụng thư tới `NEXT_PUBLIC_SUPPORT_EMAIL`; trống cả hai thì ẩn.
 - Sentry → **Alerts**: tạo quy tắc "A new issue is created" gửi email người trực cho cả hai dự án.
 - Kiểm tra sau khi bật: gọi một route lỗi 500 có chủ đích (ví dụ tạm đặt `DATABASE_URL` sai trên một bản xem trước) và mở một trang web rồi chạy `throw new Error('thử Sentry')` trong console của trình duyệt, thấy hai issue mới trên Sentry.
 

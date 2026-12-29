@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { EssayExamStatus } from '@classail/contracts';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -74,8 +74,8 @@ export default function EssayExams() {
   };
 
   return (
-    <TeacherShell
-      active="classes"
+    <PageShell
+      parent="groups"
       title={t('list.title')}
       sub={t('list.sub')}
       actions={
@@ -139,6 +139,6 @@ export default function EssayExams() {
           ))}
         </div>
       </Gate>
-    </TeacherShell>
+    </PageShell>
   );
 }

@@ -29,6 +29,8 @@
   /* Cát: chỉ dùng cho ảnh đại diện (.avatar), không dùng cho nhãn hay trạng thái */
   --sand: #dec6a2;
   --on-sand: #443b2c;
+  /* Viền mảnh quanh ảnh đại diện (.avatar.has-img) */
+  --avatar-edge: rgba(4, 48, 66, 0.14);
   --coral: #e4572e;
 
   /* Thương hiệu (ui/Brand.tsx): viền trong ô logo (chỉ có trên nền tối), màu chữ Classail */
@@ -48,9 +50,13 @@
   --side-bg: #f7efdf;
   --side-border: #e8d9bc;
   --side-hover: #efe3cb;
-  --side-active-bg: #cdeff8;
+  --side-active-bg: #ffffff;
+  --side-active-line: #e8d9bc;
   --side-active-ink: #043042;
   --side-active-bar: #1d9bcd;
+  /* Danh sách mục nằm trên nền trắng (hộp Cài đặt): mục đang chọn nền cát */
+  --nav-plain-active-bg: #f7efdf;
+  --chip-owner-bg: #cdeff8;
   --ink: #043042;
   --text-muted: #565a61;
   /* Placeholder và chữ xám nhạt: màu đặc, không dùng opacity (≥ 4,5:1 trên kem và trắng) */
@@ -166,6 +172,7 @@
  * luôn là sân khấu dù khu làm việc đang tối.
  */
 :root[data-theme='dark'] {
+  --avatar-edge: rgba(246, 240, 231, 0.28);
   --bg: #061822;
   --surface: #0c2533;
   --muted: #12303f;
@@ -194,9 +201,12 @@
   --side-bg: var(--surface);
   --side-border: var(--border-strong);
   --side-hover: var(--muted);
-  --side-active-bg: var(--role-bg);
+  --side-active-bg: #17394a;
+  --side-active-line: var(--border-strong);
   --side-active-ink: var(--ink);
   --side-active-bar: #40c2fb;
+  --nav-plain-active-bg: #17394a;
+  --chip-owner-bg: var(--role-bg);
 
   --role-bg: rgba(64, 194, 251, 0.16);
   --role-ink: #8fd8fb;

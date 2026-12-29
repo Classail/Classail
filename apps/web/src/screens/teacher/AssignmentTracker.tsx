@@ -9,7 +9,7 @@ import {
   type CompletionStatus,
   type UpdateAssignmentRequest,
 } from '@classail/contracts';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -40,6 +40,7 @@ import {
   showCounted,
   violationColumns,
 } from './violations';
+import { usePageName } from '@/lib/pageTitle';
 
 const KIND: Record<CompletionStatus, BadgeKind> = {
   NOT_STARTED: 'attempt-not-started',
@@ -81,6 +82,7 @@ export default function AssignmentTracker() {
     },
   );
   const asg = q.data;
+  usePageName(asg?.title);
 
   // Không có bài, id sai dạng hoặc không phải chủ sở hữu: trang Không có quyền (RB-19).
   if (
@@ -217,9 +219,10 @@ export default function AssignmentTracker() {
   };
 
   return (
-    <TeacherShell
-      active="activities"
-      title={asg?.title ?? t('fallbackTitle')}
+    <PageShell
+      parent="activities"
+      title={t('fallbackTitle')}
+      name={asg?.title}
       sub={sub}
       actions={
         q.state === 'ready' || q.state === 'empty' ? (
@@ -542,6 +545,6 @@ export default function AssignmentTracker() {
           </p>
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }

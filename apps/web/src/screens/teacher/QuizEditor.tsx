@@ -25,7 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Link } from '@classail/web-core/router';
-import { LogoMark, TeacherShell } from '../../shells';
+import { LogoMark, PageShell } from '../../shells';
 import {
   AddSlidePicker,
   QuestionTypeIcon,
@@ -79,6 +79,7 @@ import { common, tr, useLocale, useT } from '@classail/web-core/i18n';
 import { dQuizEditor } from '../../lib/i18n/messages/d-quiz-editor';
 import { ModerationNotice } from './ModerationNotice';
 import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
+import { usePageName } from '@/lib/pageTitle';
 
 /** Câu hỏi đang soạn: `key` chỉ dùng phía máy khách vì API tạo lại id câu sau mỗi lần lưu. */
 type DraftQuestion = AnyQuestionInput & {
@@ -123,11 +124,7 @@ export default function QuizEditorPage() {
 
   if (q.state === 'loading')
     return (
-      <TeacherShell
-        active="quiz"
-        title={t('loadingTitle')}
-        sub={t('loadingSub')}
-      >
+      <PageShell parent="quiz" title={t('loadingTitle')} sub={t('loadingSub')}>
         <div
           style={{
             display: 'flex',
@@ -182,13 +179,13 @@ export default function QuizEditorPage() {
             ))}
           </Card>
         </div>
-      </TeacherShell>
+      </PageShell>
     );
 
   if (q.state === 'error' || !quiz)
     return (
-      <TeacherShell
-        active="quiz"
+      <PageShell
+        parent="quiz"
         title={t('pageTitle')}
         actions={
           <Button variant="secondary" to={P.quizzes}>
@@ -205,7 +202,7 @@ export default function QuizEditorPage() {
           }
           onRetry={q.retry}
         />
-      </TeacherShell>
+      </PageShell>
     );
 
   return <EditorBody key={quiz.id} quiz={quiz} onReload={q.retry} />;
@@ -227,6 +224,7 @@ function EditorBody({
   const readOnly = quiz.status === 'PUBLISHED';
   const isRevision = !!quiz.revisionOfId;
   const [draft, setDraft] = useState<Draft>(() => toDraft(quiz));
+  usePageName(draft.title);
   const [cur, setCur] = useState(() => {
     const n = Number(sp.get('q'));
     return n >= 1 && n <= quiz.questions.length ? n - 1 : 0;

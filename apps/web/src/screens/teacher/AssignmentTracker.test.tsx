@@ -22,9 +22,9 @@ jest.mock('@classail/web-core/router', () => ({
   useSearchParams: () => [new URLSearchParams(search), jest.fn()],
 }));
 
-// Khung trang giảng viên đọc phiên đăng nhập và thanh bên; nút thao tác nằm trong `actions`.
+// Khung trang đọc phiên đăng nhập; nút thao tác nằm trong `actions`.
 jest.mock('../../shells', () => ({
-  TeacherShell: ({
+  PageShell: ({
     children,
     actions,
   }: {

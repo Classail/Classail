@@ -219,14 +219,7 @@ export function InvitationPage() {
   }
 
   return (
-    <LearnerShell
-      role="invite"
-      sidebar={false}
-      menu={false}
-      noBell
-      title={t('invitation.title')}
-      footer={footer}
-    >
+    <LearnerShell role="invite" title={t('invitation.title')} footer={footer}>
       <h1 className="h3">{t('invitation.heading')}</h1>
       {body}
     </LearnerShell>
