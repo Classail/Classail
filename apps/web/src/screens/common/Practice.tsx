@@ -169,7 +169,9 @@ export function PracticePage() {
         <EmptyState
           title={t('practice.notPublicTitle')}
           text={t('practice.notPublicText')}
-          action={<Button to={P.explore}>{t('practice.browse')}</Button>}
+          action={
+            <Button to={P.publicQuizzes()}>{t('practice.browse')}</Button>
+          }
         />
       </PublicShell>
     );
@@ -289,7 +291,7 @@ export function PracticePage() {
             {t('practice.signInToCopy')}
           </Button>
         )}
-        <Button variant="ghost" full to={P.explore}>
+        <Button variant="ghost" full to={P.publicQuizzes()}>
           {t('practice.otherQuizzes')}
         </Button>
         <ReportQuizButton quizId={quiz.id} slug={quiz.slug} />

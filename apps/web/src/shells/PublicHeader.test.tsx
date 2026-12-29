@@ -110,7 +110,10 @@ describe('PublicHeader: máy tính', () => {
   it.each([
     ['/', 'Trang chủ'],
     ['/explore', 'Cộng đồng'],
-    ['/practice/q1', 'Cộng đồng'],
+    ['/explore/0d000000-0000-4000-8000-000000000001', 'Cộng đồng'],
+    ['/explore/quizzes', 'Quiz'],
+    ['/practice/q1', 'Quiz'],
+    ['/play/q1', 'Quiz'],
     ['/learn', 'Trang chủ'],
     ['/learn/grades', 'Trang chủ'],
     ['/learn/assignments/a1/result', 'Trang chủ'],

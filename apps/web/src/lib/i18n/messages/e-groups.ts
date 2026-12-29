@@ -46,13 +46,65 @@ export const eGroups = defineMessages(
       nameRequired: 'Nhập tên nhóm, ví dụ CSC10004 · Nhóm 2.',
       access: 'Ai vào được nhóm',
       private: 'Riêng tư',
-      privateText: 'Chỉ người có mã, link hoặc được bạn thêm vào.',
+      accessHint: 'Đổi được bất cứ lúc nào trong Cài đặt nhóm.',
+      privateText:
+        'Người ngoài thấy tên, mô tả, chủ nhóm và số thành viên; không thấy quiz hay bài. Vào nhóm phải được duyệt hoặc có mã.',
+      /** Khi máy chủ chưa có Cộng đồng của nhóm. */
+      privateOnlyText: 'Chỉ người có mã, link hoặc được bạn thêm vào.',
       public: 'Công khai',
-      publicText: 'Ai cũng tìm thấy nhóm ở Cộng đồng và vào ngay.',
+      publicText: 'Ai cũng xem được danh sách bài, bấm Tham gia là vào ngay.',
+      description: 'Mô tả',
+      descriptionHint: 'Ai cũng đọc được mô tả ở Cộng đồng.',
       submit: 'Tạo nhóm',
       created: 'Đã tạo nhóm',
       failed: 'Chưa tạo được nhóm. Thử lại.',
       used: 'Gói {plan}: đã dùng {used}/{max} nhóm.',
+    },
+    settings: {
+      saved: 'Đã lưu thay đổi',
+      saveFailed: 'Chưa lưu được thay đổi. Thử lại.',
+      save: 'Lưu thay đổi',
+      listed: 'Hiện trong Cộng đồng',
+      listedText:
+        'Người ngoài tìm thấy nhóm theo tên, mô tả hoặc tên bạn. Vào nhóm vẫn phải được duyệt hoặc có mã.',
+      unlisted:
+        'Người ngoài chưa tìm thấy nhóm này. Khi hiện, họ chỉ thấy tên, mô tả, chủ nhóm và số thành viên.',
+      shown: 'Nhóm đã hiện trong Cộng đồng',
+      hidden: 'Nhóm không còn hiện trong Cộng đồng',
+      publicTitle: 'Đổi nhóm sang Công khai?',
+      publicLead: 'Nhóm hiện trong Cộng đồng, ai bấm Tham gia cũng vào ngay.',
+      publicLeadPending:
+        'Nhóm hiện trong Cộng đồng. {count} người đang chờ duyệt vào nhóm ngay, và từ nay ai bấm Tham gia cũng vào ngay.',
+      seen: 'Ai cũng xem được',
+      seenWork:
+        'Danh sách bài: tên, số câu, thời gian, trạng thái, số người đã làm',
+      seenStaff: 'Tên của bạn và các Admin',
+      unseen: 'Người ngoài vẫn không thấy',
+      unseenQuiz: 'Câu hỏi, đáp án, mã PIN và phòng live',
+      unseenPeople: 'Danh sách thành viên, email, bài làm và điểm',
+      keep: 'Giữ Riêng tư',
+      makePublic: 'Đổi sang Công khai',
+    },
+    requests: {
+      title: 'Chờ duyệt, {count} người',
+      pending: '{count} người chờ duyệt',
+      /** Đọc ngay sau số trên tab Thành viên. */
+      waiting: 'người chờ duyệt',
+      col: { name: 'Người xin vào', message: 'Lời nhắn', sent: 'Gửi lúc' },
+      noMessage: 'Không có',
+      approve: 'Duyệt',
+      approveOne: 'Duyệt {name}',
+      approveAll: 'Duyệt cả {count}',
+      reject: 'Từ chối',
+      rejectOne: 'Từ chối {name}',
+      approved: '{name} đã vào nhóm',
+      rejected: 'Đã từ chối {name}. Người này xin lại được sau 24 giờ.',
+      approvedAll: 'Đã duyệt {count} người',
+      approvedSome:
+        'Đã duyệt {count} người, còn {left} người vì nhóm đã đủ chỗ.',
+      approveFailed: 'Chưa duyệt được. Thử lại.',
+      rejectFailed: 'Chưa từ chối được. Thử lại.',
+      loadFailed: 'Không tải được danh sách chờ duyệt',
     },
     page: {
       tabs: 'Các mục của nhóm',
@@ -70,6 +122,8 @@ export const eGroups = defineMessages(
       leaveTitle: 'Rời {name}?',
       leaveMember:
         'Bạn không nhận bài mới của nhóm nữa. Bài và điểm cũ vẫn giữ; muốn vào lại thì cần mã nhóm.',
+      leaveOpen:
+        'Bạn không nhận bài mới của nhóm nữa. Bài và điểm cũ vẫn giữ; muốn vào lại thì bấm Tham gia ở trang nhóm.',
       leaveAdmin:
         'Bạn không quản lý nhóm nữa. Bài bạn đã giao ở lại nhóm và Chủ nhóm quản lý tiếp.',
       left: 'Đã rời nhóm',
@@ -177,6 +231,8 @@ export const eGroups = defineMessages(
       work: 'Việc bạn quản lý',
       allWork: 'Mọi hoạt động',
       submitted: '{done}/{total} đã nộp',
+      requests: '{count} người xin vào nhóm',
+      requestsSince: '{name}, sớm nhất từ {when}',
       track: 'Theo dõi',
       draft: 'Bản nháp, {count} câu, sửa {when}',
       write: 'Soạn tiếp',
@@ -231,13 +287,65 @@ export const eGroups = defineMessages(
       nameRequired: 'Enter a group name, for example CSC10004 · Group 2.',
       access: 'Who can join',
       private: 'Private',
-      privateText: 'Only people with the code or link, or people you add.',
+      accessHint: 'You can change this any time in the group settings.',
+      privateText:
+        'Outsiders see the name, description, owner and member count, but no quizzes or assignments. Joining takes approval or the code.',
+      privateOnlyText: 'Only people with the code or link, or people you add.',
       public: 'Public',
-      publicText: 'Anyone can find the group in Community and join at once.',
+      publicText: 'Anyone can see the assignment list and join at once.',
+      description: 'Description',
+      descriptionHint: 'Anyone can read this in Community.',
       submit: 'Create group',
       created: 'Group created',
       failed: "Couldn't create the group. Try again.",
       used: '{plan} plan: {used}/{max} groups used.',
+    },
+    settings: {
+      saved: 'Changes saved',
+      saveFailed: "Couldn't save your changes. Try again.",
+      save: 'Save changes',
+      listed: 'Show in Community',
+      listedText:
+        'Outsiders can find the group by its name, its description or your name. Joining still takes approval or the code.',
+      unlisted:
+        "Outsiders can't find this group yet. Once shown, they only see the name, description, owner and member count.",
+      shown: 'The group now shows in Community',
+      hidden: 'The group no longer shows in Community',
+      publicTitle: 'Make this group public?',
+      publicLead:
+        'The group shows in Community, and anyone who selects Join is in at once.',
+      publicLeadPending:
+        'The group shows in Community. {count, plural, one {# person waiting for approval joins} other {# people waiting for approval join}} now, and from then on anyone who selects Join is in at once.',
+      seen: 'Anyone can see',
+      seenWork:
+        'The assignment list: title, questions, time limit, status, how many did it',
+      seenStaff: 'Your name and the Admins’ names',
+      unseen: "Outsiders still can't see",
+      unseenQuiz: 'Questions, answers, PINs and live rooms',
+      unseenPeople: 'The member list, emails, submissions and grades',
+      keep: 'Keep it private',
+      makePublic: 'Make public',
+    },
+    requests: {
+      title: 'Waiting for approval, {count}',
+      pending: '{count} waiting for approval',
+      waiting: 'waiting for approval',
+      col: { name: 'Person', message: 'Message', sent: 'Sent' },
+      noMessage: 'None',
+      approve: 'Approve',
+      approveOne: 'Approve {name}',
+      approveAll: 'Approve all {count}',
+      reject: 'Decline',
+      rejectOne: 'Decline {name}',
+      approved: '{name} is in the group',
+      rejected: 'You declined {name}. They can ask again in 24 hours.',
+      approvedAll:
+        '{count, plural, one {# person approved} other {# people approved}}',
+      approvedSome:
+        '{count} approved. {left} still waiting because the group is full.',
+      approveFailed: "Couldn't approve. Try again.",
+      rejectFailed: "Couldn't decline. Try again.",
+      loadFailed: "Couldn't load the people waiting",
     },
     page: {
       tabs: 'Group sections',
@@ -255,6 +363,8 @@ export const eGroups = defineMessages(
       leaveTitle: 'Leave {name}?',
       leaveMember:
         "You won't get new work from this group. Your past work and grades are kept; you need the group code to join again.",
+      leaveOpen:
+        "You won't get new work from this group. Your past work and grades are kept; select Join on the group page to come back.",
       leaveAdmin:
         'You will no longer manage this group. The work you assigned stays, and the owner takes it over.',
       left: 'You left the group',
@@ -364,6 +474,9 @@ export const eGroups = defineMessages(
       work: 'What you manage',
       allWork: 'All activities',
       submitted: '{done}/{total} submitted',
+      requests:
+        '{count, plural, one {# person wants to join} other {# people want to join}}',
+      requestsSince: '{name}, first asked {when}',
       track: 'Track',
       draft:
         'Draft, {count, plural, one {# question} other {# questions}}, edited {when}',

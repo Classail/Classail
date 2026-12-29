@@ -57,6 +57,7 @@ import { AddMemberDialog } from './AddMemberDialog';
 import { managerRole, type GroupRole } from './data';
 import { RoleChip } from './GroupRow';
 import { JoinCode, JoinQrDialog } from './JoinCode';
+import { JoinRequests } from './JoinRequests';
 import { useAction } from './useAction';
 
 type Row = Pick<
@@ -292,163 +293,168 @@ export function GroupMembers({
 
   return (
     <div className="gcols">
-      <section
-        aria-labelledby="group-members"
-        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-      >
-        <div>
-          <h2 id="group-members" className="h2">
-            {t('memberList.title')}
-          </h2>
-          {members.length > 0 && (
-            <p className="sm muted">
-              {adminLimit !== undefined &&
-                `${
-                  isOwner && plan && !cls.orgName
-                    ? t('memberList.adminsOfPlan', {
-                        plan: plan.name,
-                        used: adminCount,
-                        max: adminLimit,
-                      })
-                    : t('memberList.admins', {
-                        used: adminCount,
-                        max: adminLimit,
-                      })
-                } `}
-              {tk('detail.roster.removeNote')}
-            </p>
-          )}
-        </div>
-        <div className="gtools">
-          <SearchBox
-            value={term}
-            onChange={setTerm}
-            label={t('memberList.search')}
-          />
-          {!cls.archived && (
-            <>
-              {canImport && (
+      <div className="group-people">
+        {!cls.archived && !!cls.pendingRequestCount && (
+          <JoinRequests cls={cls} onChange={onChange} />
+        )}
+        <section
+          aria-labelledby="group-members"
+          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        >
+          <div>
+            <h2 id="group-members" className="h2">
+              {t('memberList.title')}
+            </h2>
+            {members.length > 0 && (
+              <p className="sm muted">
+                {adminLimit !== undefined &&
+                  `${
+                    isOwner && plan && !cls.orgName
+                      ? t('memberList.adminsOfPlan', {
+                          plan: plan.name,
+                          used: adminCount,
+                          max: adminLimit,
+                        })
+                      : t('memberList.admins', {
+                          used: adminCount,
+                          max: adminLimit,
+                        })
+                  } `}
+                {tk('detail.roster.removeNote')}
+              </p>
+            )}
+          </div>
+          <div className="gtools">
+            <SearchBox
+              value={term}
+              onChange={setTerm}
+              label={t('memberList.search')}
+            />
+            {!cls.archived && (
+              <>
+                {canImport && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={UserPlus}
+                    onClick={() => setAdding(true)}
+                  >
+                    {t('memberList.add')}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="secondary"
-                  icon={UserPlus}
-                  onClick={() => setAdding(true)}
+                  icon={Upload}
+                  onClick={() => {
+                    if (canImport) setImporting(true);
+                    else if (isOwner) introduce('ROSTER_IMPORT');
+                    else toast(t('page.ownerPlan'), 'info');
+                  }}
                 >
-                  {t('memberList.add')}
+                  {tk('detail.importStudents')}
+                  {!canImport && <ProChip />}
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={Upload}
-                onClick={() => {
-                  if (canImport) setImporting(true);
-                  else if (isOwner) introduce('ROSTER_IMPORT');
-                  else toast(t('page.ownerPlan'), 'info');
-                }}
-              >
-                {tk('detail.importStudents')}
-                {!canImport && <ProChip />}
-              </Button>
-              {members.some((m) => m.status === 'INACTIVE') && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={Mail}
-                  disabled={busy}
-                  onClick={resendAll}
-                >
-                  {tk('detail.roster.resendAll')}
-                </Button>
-              )}
-              {members.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={Shuffle}
-                  to={P.classTools(cls.id)}
-                >
-                  {tk('detail.tools')}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-        {/* Chiếu mã QR lên màn lớp thì làm mờ tên, email phía sau hộp thoại. */}
-        <div className={qr ? 'blur-pii' : undefined}>
-          <Gate
-            state={q.state}
-            retry={q.retry}
-            apiError={q.error}
-            error={{ title: t('memberList.loadFailed') }}
-            loading={<SkelTable heads={heads} rows={4} />}
-          >
-            {members.length === 0 ? (
-              <EmptyState
-                illustration={<IllNoMembers size={120} />}
-                icon={Users}
-                title={tk('detail.roster.emptyTitle')}
-                text={
-                  cls.archived
-                    ? tk('detail.code.archivedText')
-                    : tk(
-                        canImport
-                          ? 'detail.roster.emptyText'
-                          : 'detail.roster.emptyTextCode',
-                      )
-                }
-                action={
-                  cls.archived ? undefined : (
-                    <Button
-                      variant="secondary"
-                      icon={QrCode}
-                      onClick={() => setQr(true)}
-                    >
-                      {tk('detail.code.showQr')}
-                    </Button>
-                  )
-                }
-              />
-            ) : rows.length === 0 ? (
-              <p className="muted">{t('memberList.noMatch')}</p>
-            ) : phone ? (
-              <ul className="class-rows">
-                {rows.map((r) => (
-                  <li key={r.accountId}>
-                    {person(r)}
-                    {r.role !== 'member' && <RoleChip role={r.role} />}
-                    {menu(r)}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    {heads.map((h, i) => (
-                      <th key={i} scope="col">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.accountId}>
-                      <td>{person(r)}</td>
-                      <td>
-                        <RoleChip role={r.role} />
-                      </td>
-                      <td className="muted">{dmy(ts(r.joinedAt))}</td>
-                      <td style={{ textAlign: 'right' }}>{menu(r)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                {members.some((m) => m.status === 'INACTIVE') && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Mail}
+                    disabled={busy}
+                    onClick={resendAll}
+                  >
+                    {tk('detail.roster.resendAll')}
+                  </Button>
+                )}
+                {members.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Shuffle}
+                    to={P.classTools(cls.id)}
+                  >
+                    {tk('detail.tools')}
+                  </Button>
+                )}
+              </>
             )}
-          </Gate>
-        </div>
-      </section>
+          </div>
+          {/* Chiếu mã QR lên màn lớp thì làm mờ tên, email phía sau hộp thoại. */}
+          <div className={qr ? 'blur-pii' : undefined}>
+            <Gate
+              state={q.state}
+              retry={q.retry}
+              apiError={q.error}
+              error={{ title: t('memberList.loadFailed') }}
+              loading={<SkelTable heads={heads} rows={4} />}
+            >
+              {members.length === 0 ? (
+                <EmptyState
+                  illustration={<IllNoMembers size={120} />}
+                  icon={Users}
+                  title={tk('detail.roster.emptyTitle')}
+                  text={
+                    cls.archived
+                      ? tk('detail.code.archivedText')
+                      : tk(
+                          canImport
+                            ? 'detail.roster.emptyText'
+                            : 'detail.roster.emptyTextCode',
+                        )
+                  }
+                  action={
+                    cls.archived ? undefined : (
+                      <Button
+                        variant="secondary"
+                        icon={QrCode}
+                        onClick={() => setQr(true)}
+                      >
+                        {tk('detail.code.showQr')}
+                      </Button>
+                    )
+                  }
+                />
+              ) : rows.length === 0 ? (
+                <p className="muted">{t('memberList.noMatch')}</p>
+              ) : phone ? (
+                <ul className="class-rows">
+                  {rows.map((r) => (
+                    <li key={r.accountId}>
+                      {person(r)}
+                      {r.role !== 'member' && <RoleChip role={r.role} />}
+                      {menu(r)}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <table className="table">
+                  <thead>
+                    <tr>
+                      {heads.map((h, i) => (
+                        <th key={i} scope="col">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.accountId}>
+                        <td>{person(r)}</td>
+                        <td>
+                          <RoleChip role={r.role} />
+                        </td>
+                        <td className="muted">{dmy(ts(r.joinedAt))}</td>
+                        <td style={{ textAlign: 'right' }}>{menu(r)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Gate>
+          </div>
+        </section>
+      </div>
       {!cls.archived && (
         <JoinCode
           onFail={onFail}
