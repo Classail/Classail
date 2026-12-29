@@ -117,6 +117,10 @@ export const gHelp = defineMessages(
       },
       contact: {
         title: 'Liên hệ hỗ trợ',
+        feedbackTitle: 'Góp ý và liên hệ',
+        feedback:
+          'Gặp lỗi hoặc muốn đề xuất thay đổi, gửi ngay tại đây. Không cần tài khoản.',
+        private: 'Cần trao đổi riêng thì gửi email tới',
         emailBefore: 'Gặp lỗi hoặc cần giúp đỡ, gửi email tới',
         emailAfter:
           '. Ghi email tài khoản, trang đang dùng và mô tả lỗi, kèm ảnh chụp màn hình nếu có. Không gửi mật khẩu.',
@@ -238,6 +242,10 @@ export const gHelp = defineMessages(
       },
       contact: {
         title: 'Contact support',
+        feedbackTitle: 'Feedback and contact',
+        feedback:
+          'Found a problem or want to suggest a change? Send it right here. No account needed.',
+        private: 'For anything private, email',
         emailBefore: 'If something goes wrong or you need help, email',
         emailAfter:
           '. Include your account email, the page you were on and what happened, with a screenshot if you can. Never send your password.',

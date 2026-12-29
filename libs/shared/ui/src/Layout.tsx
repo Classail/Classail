@@ -257,6 +257,7 @@ export function Dialog({
   width = 512,
   closeOnBackdrop = false,
   panel = false,
+  pinned = false,
 }: {
   title: string;
   children?: React.ReactNode;
@@ -271,6 +272,8 @@ export function Dialog({
   closeOnBackdrop?: boolean;
   /** Hộp nhiều nội dung (AV-02): hàng nút có vạch ngăn; dưới 768px phủ cả màn, hàng nút ghim ở đáy. */
   panel?: boolean;
+  /** Hộp có form dài: dưới 768px vẫn mở từ đáy màn, phần nhập cuộn còn hàng nút ghim ở đáy hộp. */
+  pinned?: boolean;
 }) {
   const t = useT(aUi);
   const ref = useRef<HTMLDivElement>(null);
@@ -330,7 +333,7 @@ export function Dialog({
     >
       <div
         ref={ref}
-        className={`card aq dlg ${panel ? 'dlg-panel' : ''}`}
+        className={`card aq dlg ${panel ? 'dlg-panel' : ''} ${pinned ? 'dlg-pinned' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}

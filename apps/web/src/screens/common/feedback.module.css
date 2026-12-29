@@ -1,0 +1,43 @@
+/* Hộp Góp ý, báo lỗi (GY-02 đến GY-10). */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.kind {
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-weight: 500;
+}
+.kind > input {
+  margin: 0;
+}
+.attached {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--muted);
+  overflow-wrap: anywhere;
+}
+.attached > .own {
+  padding-top: 4px;
+  color: var(--foreground);
+}
+.mail {
+  color: inherit;
+  font-weight: 600;
+}
+@media (max-width: 767.98px) {
+  .kind {
+    min-height: 48px;
+  }
+}
