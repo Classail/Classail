@@ -52,7 +52,8 @@ export const eGroups = defineMessages(
       /** Khi máy chủ chưa có Cộng đồng của nhóm. */
       privateOnlyText: 'Chỉ người có mã, link hoặc được bạn thêm vào.',
       public: 'Công khai',
-      publicText: 'Ai cũng xem được danh sách bài, bấm Tham gia là vào ngay.',
+      publicText:
+        'Ai cũng xem được bảng tin và danh sách bài, bấm Tham gia là vào ngay.',
       description: 'Mô tả',
       descriptionHint: 'Ai cũng đọc được mô tả ở Cộng đồng.',
       submit: 'Tạo nhóm',
@@ -76,6 +77,7 @@ export const eGroups = defineMessages(
       publicLeadPending:
         'Nhóm hiện trong Cộng đồng. {count} người đang chờ duyệt vào nhóm ngay, và từ nay ai bấm Tham gia cũng vào ngay.',
       seen: 'Ai cũng xem được',
+      seenFeed: 'Bảng tin, gồm cả thông báo đã đăng',
       seenWork:
         'Danh sách bài: tên, số câu, thời gian, trạng thái, số người đã làm',
       seenStaff: 'Tên của bạn và các Admin',
@@ -120,6 +122,7 @@ export const eGroups = defineMessages(
     page: {
       tabs: 'Các mục của nhóm',
       tab: {
+        feed: 'Bảng tin',
         work: 'Bài tập',
         members: 'Thành viên',
         grades: 'Bảng điểm',
@@ -149,6 +152,55 @@ export const eGroups = defineMessages(
       notFound:
         'Liên kết chưa đúng hoặc bạn đã được đưa ra khỏi nhóm. Nhập mã nhóm để vào lại.',
       back: 'Về danh sách nhóm',
+    },
+    feed: {
+      compose: 'Viết thông báo cho nhóm',
+      emptyTitle: 'Bảng tin chưa có gì',
+      empty: 'Thông báo, bài được giao và live của nhóm sẽ hiện ở đây.',
+      loadFailed: 'Không tải được bảng tin',
+      edited: 'đã sửa',
+      /** Người viết đã xoá tài khoản. */
+      deletedAuthor: 'Tài khoản đã xoá',
+      result: 'Đã công bố kết quả.',
+      reopened: 'Bài đã mở lại. Kết quả hiện lại khi bài đóng.',
+      live: 'Live: {title}',
+      liveOn: 'Đang diễn ra, {count} người trong phòng',
+      liveWaiting: 'Sắp bắt đầu, {count} người trong phòng',
+      liveEnded: 'Đã kết thúc, {count} người tham gia',
+      youAnswered: 'bạn đã làm {count} câu',
+      youSubmitted: 'bạn đã nộp',
+      youNotStarted: 'bạn chưa làm',
+      yourGrade: 'Điểm của bạn: {grade}',
+      noGrade: 'Bạn không có điểm ở bài này',
+      menu: 'Thao tác với thông báo {date}',
+      edit: 'Sửa',
+      delete: 'Xoá',
+      writeTitle: 'Viết thông báo',
+      audience: '{count} thành viên của {name} sẽ nhận thông báo.',
+      audienceNone:
+        'Nhóm chưa có thành viên; ai vào sau vẫn đọc được trên bảng tin.',
+      audiencePrivate: 'Nhóm Riêng tư nên người ngoài không đọc được.',
+      audiencePublic: 'Nhóm Công khai nên người ngoài cũng đọc được.',
+      content: 'Nội dung',
+      contentHint: 'Chỉ có chữ. Địa chỉ web tự thành liên kết.',
+      textRequired: 'Nhập nội dung thông báo.',
+      post: 'Đăng',
+      posted: 'Đã đăng thông báo',
+      postFailed: 'Chưa đăng được thông báo. Thử lại.',
+      editTitle: 'Sửa thông báo',
+      editText:
+        'Bài sẽ có nhãn “đã sửa”. Thành viên không nhận thông báo lần nữa.',
+      saved: 'Đã sửa thông báo',
+      saveFailed: 'Chưa sửa được thông báo. Thử lại.',
+      deleteTitle: 'Xoá thông báo này?',
+      deleteText:
+        'Thông báo của {name}, đăng {date}, sẽ biến khỏi bảng tin của mọi người và không lấy lại được.',
+      deleteConfirm: 'Xoá thông báo',
+      deleted: 'Đã xoá thông báo',
+      deleteFailed: 'Chưa xoá được thông báo. Thử lại.',
+      waiting: 'Chờ duyệt',
+      allRequests: 'Xem cả {count} yêu cầu',
+      allTodo: 'Xem cả {count} bài',
     },
     picker: {
       assign: 'Chọn quiz để giao cho nhóm',
@@ -303,7 +355,8 @@ export const eGroups = defineMessages(
         'Outsiders see the name, description, owner and member count, but no quizzes or assignments. Joining takes approval or the code.',
       privateOnlyText: 'Only people with the code or link, or people you add.',
       public: 'Public',
-      publicText: 'Anyone can see the assignment list and join at once.',
+      publicText:
+        'Anyone can see the feed and the assignment list, and join at once.',
       description: 'Description',
       descriptionHint: 'Anyone can read this in Community.',
       submit: 'Create group',
@@ -328,6 +381,7 @@ export const eGroups = defineMessages(
       publicLeadPending:
         'The group shows in Community. {count, plural, one {# person waiting for approval joins} other {# people waiting for approval join}} now, and from then on anyone who selects Join is in at once.',
       seen: 'Anyone can see',
+      seenFeed: 'The feed, including announcements already posted',
       seenWork:
         'The assignment list: title, questions, time limit, status, how many did it',
       seenStaff: 'Your name and the Admins’ names',
@@ -371,6 +425,7 @@ export const eGroups = defineMessages(
     page: {
       tabs: 'Group sections',
       tab: {
+        feed: 'Feed',
         work: 'Assignments',
         members: 'Members',
         grades: 'Gradebook',
@@ -400,6 +455,60 @@ export const eGroups = defineMessages(
       notFound:
         'The link is wrong or you were removed from the group. Enter the group code to join again.',
       back: 'Back to groups',
+    },
+    feed: {
+      compose: 'Write to the group',
+      emptyTitle: 'Nothing on the feed yet',
+      empty:
+        'Announcements, assignments and live sessions of the group will show up here.',
+      loadFailed: "Couldn't load the feed",
+      edited: 'edited',
+      deletedAuthor: 'Deleted account',
+      result: 'Results are out.',
+      reopened:
+        'The assignment is open again. Results come back when it closes.',
+      live: 'Live: {title}',
+      liveOn:
+        'On now, {count, plural, one {# person} other {# people}} in the room',
+      liveWaiting:
+        'Starting soon, {count, plural, one {# person} other {# people}} in the room',
+      liveEnded:
+        'Ended, {count, plural, one {# person} other {# people}} took part',
+      youAnswered: 'you answered {count}',
+      youSubmitted: 'you submitted',
+      youNotStarted: 'you have not started',
+      yourGrade: 'Your grade: {grade}',
+      noGrade: 'You have no grade for this one',
+      menu: 'Actions for the announcement of {date}',
+      edit: 'Edit',
+      delete: 'Delete',
+      writeTitle: 'Write an announcement',
+      audience:
+        '{count, plural, one {# member} other {# members}} of {name} will be notified.',
+      audienceNone:
+        'The group has no members yet; people who join later can still read this on the feed.',
+      audiencePrivate: "The group is Private, so outsiders can't read it.",
+      audiencePublic: 'The group is Public, so outsiders can read it too.',
+      content: 'Message',
+      contentHint: 'Text only. Web addresses become links.',
+      textRequired: 'Enter a message.',
+      post: 'Post',
+      posted: 'Announcement posted',
+      postFailed: "Couldn't post the announcement. Try again.",
+      editTitle: 'Edit announcement',
+      editText: "It will be marked “edited”. Members won't be notified again.",
+      saved: 'Announcement updated',
+      saveFailed: "Couldn't update the announcement. Try again.",
+      deleteTitle: 'Delete this announcement?',
+      deleteText:
+        "The announcement by {name}, posted {date}, will disappear from everyone's feed and can't be recovered.",
+      deleteConfirm: 'Delete announcement',
+      deleted: 'Announcement deleted',
+      deleteFailed: "Couldn't delete the announcement. Try again.",
+      waiting: 'Waiting',
+      allRequests:
+        'See all {count, plural, one {# request} other {# requests}}',
+      allTodo: 'See all {count}',
     },
     picker: {
       assign: 'Choose a quiz to assign to the group',

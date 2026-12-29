@@ -5,6 +5,7 @@ import type {
   Paginated,
   PublicClassAssignment,
   PublicClassDetail,
+  PublicClassPostView,
   PublicClassSummary,
 } from '@classail/contracts';
 import { api } from '@classail/web-core/api';
@@ -30,6 +31,12 @@ export const fetchCommunityGroup = (id: string) =>
 /** Bài của nhóm Công khai, không có câu hỏi, đáp án hay điểm. */
 export const fetchCommunityAssignments = (id: string, page: number) =>
   api<Paginated<PublicClassAssignment>>(`/public-classes/${id}/assignments`, {
+    query: { page, pageSize: PAGE_SIZE },
+  });
+
+/** Bảng tin của nhóm Công khai, không có PIN hay điểm (RB-147). */
+export const fetchCommunityPosts = (id: string, page: number) =>
+  api<Paginated<PublicClassPostView>>(`/public-classes/${id}/posts`, {
     query: { page, pageSize: PAGE_SIZE },
   });
 

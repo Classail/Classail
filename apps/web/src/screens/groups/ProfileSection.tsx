@@ -214,6 +214,7 @@ export function ProfileSection({
               {t('settings.seen')}
             </h3>
             <ul>
+              <li>{t('settings.seenFeed')}</li>
               <li>{t('settings.seenWork')}</li>
               <li>{t('settings.seenStaff')}</li>
             </ul>

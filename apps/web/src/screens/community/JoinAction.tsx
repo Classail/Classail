@@ -42,12 +42,15 @@ export function JoinAction({
   onChange,
   onFail,
   page = false,
+  as,
 }: {
   group: Group;
   onChange: (viewer: ClassViewerState) => void;
   /** Tải lại khi thao tác lỗi, ví dụ nhóm vừa đổi loại hay bị ẩn. */
   onFail: () => void;
   page?: boolean;
+  /** Chữ riêng của nút, ví dụ ở một bài trên bảng tin. */
+  as?: string;
 }) {
   const me = useMe();
   const nav = useNavigate();
@@ -107,15 +110,17 @@ export function JoinAction({
     );
 
   const ask = group.privacy === 'PRIVATE';
-  const label = t(
-    ask
-      ? page
-        ? 'join.askFull'
-        : 'join.askShort'
-      : page
-        ? 'join.full'
-        : 'join.short',
-  );
+  const label =
+    as ??
+    t(
+      ask
+        ? page
+          ? 'join.askFull'
+          : 'join.askShort'
+        : page
+          ? 'join.full'
+          : 'join.short',
+    );
   const name = t('join.of', { action: label, name: group.name });
   if (!me)
     return (

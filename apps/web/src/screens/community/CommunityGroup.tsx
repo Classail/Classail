@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import { Check, Clock, Flag, KeyRound, Lock } from 'lucide-react';
-import type { ClassViewerState, PublicClassDetail } from '@classail/contracts';
+import type {
+  ClassViewerState,
+  PublicClassDetail,
+  PublicClassPostView,
+} from '@classail/contracts';
 import {
   Button,
   EmptyState,
@@ -19,7 +23,6 @@ import { useApiQuery } from '@classail/web-core/query';
 import { isAdminAccount, useMe } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { PageShell } from '../../shells';
-import { AccountAvatar } from '../../components/AccountAvatar';
 import { LoadMore } from '../../components/LoadMore';
 import { usePageName } from '../../lib/pageTitle';
 import { usePagedQuery } from '@classail/web-core/paged-query';
@@ -29,13 +32,19 @@ import { report } from '../../lib/i18n/messages/report';
 import { P } from '../../routes';
 import { ReportDialog } from '../common/ReportDialog';
 import { GroupHeading } from '../groups/GroupHeading';
+import { closedDate, Post } from '../groups/Post';
+import { StaffList } from '../groups/StaffList';
 import { dayClock, dmy } from '../teacher/format';
 import { JoinAction } from './JoinAction';
-import { fetchCommunityAssignments, fetchCommunityGroup } from './data';
+import {
+  fetchCommunityAssignments,
+  fetchCommunityGroup,
+  fetchCommunityPosts,
+} from './data';
 
 /**
  * Trang giới thiệu nhóm cho người ngoài (NH-04 đến NH-06, RB-145). Riêng tư: chỉ phần đầu trang và cách vào nhóm. Công
- * khai: thêm danh sách bài và người quản lý. Nhóm bị ẩn, đã xoá hay sai địa chỉ đều báo "Không có nhóm này".
+ * khai: thêm bảng tin, danh sách bài và người quản lý. Nhóm bị ẩn, đã xoá hay sai địa chỉ đều báo "Không có nhóm này".
  */
 export default function CommunityGroup() {
   const { classId = '' } = useParams();
@@ -93,16 +102,7 @@ export default function CommunityGroup() {
         {group.privacy === 'PRIVATE' ? (
           <Locked group={group} />
         ) : (
-          <Tabs
-            variant="line"
-            label={t('group.sections')}
-            tabs={[{ id: 'work', label: t('group.assignments') }]}
-            value="work"
-            onChange={() => undefined}
-            gap={24}
-          >
-            <Assignments id={group.id} />
-          </Tabs>
+          <Sections group={group} onViewer={setViewer} onFail={q.retry} />
         )}
         <aside className="gside community-side">
           <Staff group={group} />
@@ -197,31 +197,128 @@ function Locked({ group }: { group: PublicClassDetail }) {
 /** Nhóm Công khai hiện cả Admin; nhóm Riêng tư chỉ có tên Chủ nhóm. */
 function Staff({ group }: { group: PublicClassDetail }) {
   const t = useT(eCommunity);
-  const tg = useT(eGroups);
   return (
     <section aria-labelledby="community-staff">
       <h2 id="community-staff" className="h3">
         {t(group.staff ? 'group.staff' : 'group.owner')}
       </h2>
-      <ul className="staff-list">
-        {(
+      <StaffList
+        staff={
           group.staff ?? [
-            { name: group.ownerName, role: 'OWNER' as const, avatar: null },
+            { name: group.ownerName, role: 'OWNER', avatar: null },
           ]
-        ).map((person, i) => (
-          <li key={i}>
-            <AccountAvatar avatar={person.avatar} name={person.name} />
-            <span className="md">{person.name}</span>
-            {group.staff && (
-              <span className="sm muted">
-                {tg(person.role === 'OWNER' ? 'role.owner' : 'role.admin')}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+        }
+        roles={!!group.staff}
+      />
     </section>
   );
+}
+
+/** Bảng tin và Bài tập của nhóm Công khai (NH-06); máy chủ chưa có bảng tin (404) thì chỉ có Bài tập. */
+function Sections({
+  group,
+  onViewer,
+  onFail,
+}: {
+  group: PublicClassDetail;
+  onViewer: (viewer: ClassViewerState) => void;
+  onFail: () => void;
+}) {
+  const t = useT(eCommunity);
+  const tg = useT(eGroups);
+  const lineOf = usePublicLine();
+  const [picked, setPicked] = useState<'feed' | 'work'>('feed');
+  const feed = usePagedQuery(['community-posts', group.id], (page) =>
+    fetchCommunityPosts(group.id, page),
+  );
+  const missing = feed.state === 'error' && feed.error?.status === 404;
+  const tab = missing ? 'work' : picked;
+  return (
+    <Tabs
+      variant="line"
+      label={t('group.sections')}
+      tabs={[
+        ...(missing
+          ? []
+          : [{ id: 'feed' as const, label: tg('page.tab.feed') }]),
+        { id: 'work' as const, label: t('group.assignments') },
+      ]}
+      value={tab}
+      onChange={setPicked}
+      gap={24}
+    >
+      {tab === 'work' ? (
+        <Assignments id={group.id} />
+      ) : feed.state === 'loading' ? (
+        <SkelCards n={2} />
+      ) : feed.state === 'error' ? (
+        <ErrorState title={tg('feed.loadFailed')} onRetry={feed.retry} />
+      ) : feed.items.length === 0 ? (
+        <EmptyState
+          illustration={<IllNoClasses size={120} />}
+          title={tg('feed.emptyTitle')}
+          text={tg('feed.empty')}
+        />
+      ) : (
+        <>
+          <ul className="posts">
+            {feed.items.map((post) => (
+              <Post
+                key={post.id}
+                post={post}
+                attach={{
+                  line: lineOf(post),
+                  // Bài đang mở: vào nhóm rồi làm. Đang chờ hay đã ở trong nhóm thì đầu trang đã nói.
+                  action: post.assignment?.status === 'OPEN' &&
+                    !group.viewer.role &&
+                    !group.viewer.pendingSince && (
+                      <JoinAction
+                        group={group}
+                        as={t('group.joinToDo')}
+                        onChange={onViewer}
+                        onFail={onFail}
+                      />
+                    ),
+                }}
+              />
+            ))}
+          </ul>
+          <LoadMore list={feed} />
+        </>
+      )}
+    </Tabs>
+  );
+}
+
+/** Dòng chữ của hoạt động gắn kèm cho người ngoài: không có PIN, điểm hay số người được giao. */
+function usePublicLine() {
+  const t = useT(eCommunity);
+  const tg = useT(eGroups);
+  return ({ assignment: a, live }: PublicClassPostView) => {
+    if (a?.status === 'OPEN')
+      return [
+        t('group.questions', { count: a.questionCount }),
+        ...(a.timeLimitMinutes
+          ? [t('group.minutes', { count: a.timeLimitMinutes })]
+          : []),
+      ].join(', ');
+    if (a)
+      return [
+        t('group.done', { count: a.submittedCount }),
+        ...(a.closedAt
+          ? [t('group.closedOn', { date: closedDate(a.closedAt) })]
+          : []),
+      ].join(', ');
+    if (!live) return '';
+    return tg(
+      live.status === 'ENDED'
+        ? 'feed.liveEnded'
+        : live.status === 'WAITING'
+          ? 'feed.liveWaiting'
+          : 'feed.liveOn',
+      { count: live.participantCount },
+    );
+  };
 }
 
 /** Danh sách bài của nhóm Công khai: tên, số câu, thời gian, trạng thái, số người đã làm (RB-145). */

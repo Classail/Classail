@@ -340,6 +340,69 @@ describe('Trang giới thiệu nhóm', () => {
     expect(staff.getByText('Admin')).toBeInTheDocument();
   });
 
+  it('Bảng tin mở đầu tiên khi máy chủ đã có: đọc được, muốn làm bài thì vào nhóm (NH-06)', async () => {
+    detail = { ...group(), staff: [] };
+    const answer = apiMock.getMockImplementation();
+    const base = {
+      author: { name: 'Nguyễn Thu Hà', role: 'OWNER', avatar: null },
+      text: null,
+      createdAt: '2026-12-21T01:10:00.000Z',
+      editedAt: null,
+      live: null,
+    };
+    const bai = {
+      id: 'a1',
+      title: 'Va chạm và băm lại',
+      status: 'OPEN',
+      questionCount: 12,
+      timeLimitMinutes: 20,
+      closedAt: null,
+      submittedCount: 5,
+    };
+    apiMock.mockImplementation(async (path, opts) =>
+      path === '/public-classes/g1/posts'
+        ? {
+            data: [
+              {
+                ...base,
+                id: 'p1',
+                kind: 'ASSIGNMENT',
+                text: 'Tuần này ôn bảng băm.',
+                assignment: bai,
+              },
+              {
+                ...base,
+                id: 'p2',
+                kind: 'RESULT',
+                assignment: {
+                  ...bai,
+                  id: 'a0',
+                  title: 'Cây',
+                  status: 'CLOSED',
+                  closedAt: '2026-12-19T02:00:00.000Z',
+                  submittedCount: 186,
+                },
+              },
+            ],
+            meta: { page: 1, pageSize: 24, total: 2 },
+          }
+        : answer?.(path, opts),
+    );
+    const user = userEvent.setup();
+    render(<CommunityGroup />);
+    expect(await screen.findByText('12 câu, 20 phút')).toBeInTheDocument();
+    expect(
+      screen.getByText('186 người đã làm, đóng 19/12'),
+    ).toBeInTheDocument();
+    const join = screen.getAllByRole('button', { name: /^Vào nhóm để làm/ });
+    expect(join).toHaveLength(1);
+    await user.click(join[0]);
+    expect(
+      await screen.findAllByRole('button', { name: /^Vào nhóm/ }),
+    ).toBeTruthy();
+    expect(nav).toHaveBeenCalledWith('/groups/g1');
+  });
+
   it('nhóm bị ẩn hay không tồn tại đều báo như nhau (RB-148)', async () => {
     render(<CommunityGroup />);
     expect(await screen.findByText('Không có nhóm này')).toBeInTheDocument();

@@ -50,7 +50,7 @@ export const eCommunity = defineMessages(
         'Đã gửi yêu cầu {time}. Bạn sẽ nhận thông báo khi chủ nhóm hoặc Admin duyệt.',
       lockedTitle: 'Nội dung chỉ dành cho thành viên',
       locked:
-        'Bạn chưa thấy quiz, bài tập và danh sách thành viên. Có mã nhóm thì vào ngay, không cần duyệt.',
+        'Bạn chưa thấy bảng tin, quiz, bài tập và danh sách thành viên. Có mã nhóm thì vào ngay, không cần duyệt.',
       lockedPending: 'Có mã nhóm thì vào ngay, không cần chờ duyệt.',
       owner: 'Chủ nhóm',
       staff: 'Người quản lý',
@@ -71,6 +71,7 @@ export const eCommunity = defineMessages(
       noLimit: 'không giới hạn thời gian',
       done: '{count} người đã làm',
       closedOn: 'đóng {date}',
+      joinToDo: 'Vào nhóm để làm',
     },
   },
   {
@@ -121,7 +122,7 @@ export const eCommunity = defineMessages(
         "Request sent: {time}. You'll be notified when the owner or an Admin approves it.",
       lockedTitle: 'Only members can see the content',
       locked:
-        "You can't see quizzes, assignments or the member list yet. With the group code you join at once, no approval needed.",
+        "You can't see the feed, quizzes, assignments or the member list yet. With the group code you join at once, no approval needed.",
       lockedPending: 'With the group code you join at once, no need to wait.',
       owner: 'Owner',
       staff: 'Run by',
@@ -143,6 +144,7 @@ export const eCommunity = defineMessages(
       noLimit: 'no time limit',
       done: '{count, plural, one {# person did it} other {# people did it}}',
       closedOn: 'closed {date}',
+      joinToDo: 'Join to do it',
     },
   },
 );
