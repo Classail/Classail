@@ -13,7 +13,7 @@ export const QUIZ_PREVIEW_TIMEOUT_MS = 1500;
 const QUIZ_REF_RE = /^(?=.{1,80}$)[a-z0-9]+(-[a-z0-9]+)*$/i;
 
 /**
- * Next.js trong trình duyệt gọi lại trang này khi chuyển trang và khi tải trước mọi link đang hiện (trang Cộng đồng có
+ * Next.js trong trình duyệt gọi lại trang này khi chuyển trang và khi tải trước mọi link đang hiện (trang Quiz công khai có
  * cả chục link quiz). Lúc đó không ai đọc thẻ xem trước, nên không gọi API. Trình đọc link không gửi `Sec-Fetch-Dest`;
  * mở thẳng link thì trình duyệt gửi `document`.
  */

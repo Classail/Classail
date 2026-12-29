@@ -5,6 +5,7 @@ import type {
   ActivityView,
   ClassDetail,
   ClassGradebook,
+  ClassJoinRequestView,
   ClassMemberView,
   MyAssignmentView,
 } from '@classail/contracts';
@@ -28,6 +29,9 @@ let me: {
   plan: ReturnType<typeof plan>;
 };
 let search: URLSearchParams;
+/** Nhóm có trang giới thiệu cho người ngoài. */
+let introduced: boolean;
+let requests: ClassJoinRequestView[];
 const apiMock = jest.fn();
 const nav = jest.fn();
 
@@ -40,7 +44,7 @@ jest.mock('@classail/web-core/router', () => {
     }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
       <a href={to} {...rest} />
     ),
-    Navigate: () => null,
+    Navigate: ({ to }: { to: string }) => <p>chuyển sang {to}</p>,
     useNavigate: () => nav,
     useParams: () => ({ classId: 'class-1' }),
     useSearchParams: () => {
@@ -188,6 +192,8 @@ beforeEach(() => {
     email: 'anh.tm@hcmus.edu.vn',
     plan: plan('FREE'),
   };
+  introduced = false;
+  requests = [];
   search = new URLSearchParams();
   usePlanDialog.setState({ feature: null });
   nav.mockReset();
@@ -197,7 +203,7 @@ beforeEach(() => {
       path: string,
       opts?: {
         method?: string;
-        body?: { name?: string; role?: ClassMemberView['role'] };
+        body?: Partial<ClassDetail> & { role?: ClassMemberView['role'] };
         query?: Record<string, string>;
       },
     ) => {
@@ -246,6 +252,10 @@ beforeEach(() => {
         };
       if (path === '/quizzes')
         return listOf([{ id: 'quiz-1', title: 'Con trỏ', questionCount: 12 }]);
+      if (path === `/public-classes/${ID}`) {
+        if (introduced) return { id: ID };
+        throw new ApiError(404, 'CLASS_NOT_FOUND', 'Không có nhóm này');
+      }
       if (!server) throw new ApiError(403, 'NOT_OWNER', 'Không có quyền');
       if (path === '/activities')
         return listOf(
@@ -253,6 +263,17 @@ beforeEach(() => {
             (a) => !opts?.query?.type || a.type === opts.query.type,
           ),
         );
+      if (path === `/classes/${ID}/join-requests`) return listOf(requests);
+      if (path === `/classes/${ID}/join-requests/approve-all`) {
+        requests = requests.slice(2);
+        server = { ...server, pendingRequestCount: requests.length };
+        return { approvedCount: 2, remainingCount: requests.length };
+      }
+      if (path.startsWith(`/classes/${ID}/join-requests/`)) {
+        requests = requests.filter((r) => !path.includes(r.id));
+        server = { ...server, pendingRequestCount: requests.length };
+        return undefined;
+      }
       if (path === `/classes/${ID}/members`) return roster;
       if (path === `/classes/${ID}/gradebook`) return gradebook();
       if (opts?.method === 'PUT' && path.endsWith('/role')) {
@@ -271,7 +292,7 @@ beforeEach(() => {
         return undefined;
       }
       if (path === `/classes/${ID}` && opts?.method === 'PATCH')
-        server = { ...server, name: opts.body?.name ?? '' };
+        server = { ...server, ...opts.body };
       if (path === `/classes/${ID}/unarchive`)
         server = { ...server, archived: false };
       if (path === `/classes/${ID}/archive`)
@@ -346,6 +367,15 @@ describe('Trang nhóm theo vai trò (RB-149)', () => {
     render(<Group />);
     expect(
       await screen.findByText('Bạn chưa ở trong nhóm này'),
+    ).toBeInTheDocument();
+  });
+
+  it('không ở trong nhóm mà nhóm có trang giới thiệu: sang trang đó (RB-145)', async () => {
+    server = null;
+    introduced = true;
+    render(<Group />);
+    expect(
+      await screen.findByText(`chuyển sang /explore/${ID}`),
     ).toBeInTheDocument();
   });
 
@@ -888,5 +918,150 @@ describe('Vai trò Admin (RB-142, RB-143)', () => {
     expect(apiMock).toHaveBeenCalledWith(`/me/classes/${ID}`, {
       method: 'DELETE',
     });
+  });
+});
+
+describe('Duyệt người xin vào (NH-10, RB-144)', () => {
+  const request = (
+    id: string,
+    name: string,
+    message: string | null = null,
+  ) => ({
+    id,
+    name,
+    email: `${id}@student.hcmus.edu.vn`,
+    avatar: null,
+    message,
+    requestedAt: '2026-12-28T02:20:00.000Z',
+  });
+  const waiting = (...list: ClassJoinRequestView[]) => {
+    requests = list;
+    if (server)
+      server = {
+        ...server,
+        privacy: 'PRIVATE',
+        pendingRequestCount: list.length,
+      };
+    search = new URLSearchParams('tab=members');
+  };
+
+  it('tab Thành viên có số người chờ; duyệt từng người, từ chối, hết thì ẩn khối', async () => {
+    const user = userEvent.setup();
+    waiting(
+      request('r1', 'Đỗ Khánh Linh', 'Em học nhóm 4'),
+      request('r2', 'Võ Tấn Phát'),
+    );
+    render(<Group />);
+    expect(
+      await screen.findByRole('tab', {
+        name: /Thành viên\s*2 người chờ duyệt/,
+      }),
+    ).toBeInTheDocument();
+    const block = within(
+      await screen.findByRole('region', { name: 'Chờ duyệt, 2 người' }),
+    );
+    expect(await block.findByText('Em học nhóm 4')).toBeInTheDocument();
+    await user.click(
+      block.getByRole('button', { name: 'Duyệt Đỗ Khánh Linh' }),
+    );
+    expect(apiMock).toHaveBeenCalledWith(
+      `/classes/${ID}/join-requests/r1/approve`,
+      { method: 'POST' },
+    );
+    await screen.findByRole('region', { name: 'Chờ duyệt, 1 người' });
+    await user.click(
+      screen.getByRole('button', { name: 'Từ chối Võ Tấn Phát' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: /^Chờ duyệt/ })).toBeNull(),
+    );
+  });
+
+  it('Duyệt cả khi nhóm gần đủ chỗ: người còn lại vẫn ở danh sách chờ', async () => {
+    const user = userEvent.setup();
+    waiting(request('r1', 'Linh'), request('r2', 'Phát'), request('r3', 'Tú'));
+    render(<Group />);
+    await user.click(await screen.findByRole('button', { name: 'Duyệt cả 3' }));
+    expect(
+      await screen.findByRole('region', { name: 'Chờ duyệt, 1 người' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Tú')).toBeInTheDocument();
+  });
+
+  it('nhóm đã lưu trữ không duyệt người', async () => {
+    waiting(request('r1', 'Linh'));
+    if (server) server = { ...server, archived: true };
+    render(<Group />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('region', { name: /^Chờ duyệt/ })).toBeNull();
+  });
+});
+
+describe('Công khai, Riêng tư (NH-14, NH-25, NH-26)', () => {
+  const patched = () =>
+    apiMock.mock.calls
+      .filter(([, opts]) => opts?.method === 'PATCH')
+      .map(([, opts]) => opts.body);
+  beforeEach(() => {
+    if (server)
+      server = {
+        ...server,
+        description: 'Ôn giữa kỳ',
+        privacy: 'PRIVATE',
+        listed: false,
+        pendingRequestCount: 3,
+      };
+    search = new URLSearchParams('tab=settings');
+  });
+
+  it('lưu tên, mô tả một lần; chỉ gửi loại nhóm khi đổi', async () => {
+    const user = userEvent.setup();
+    render(<Group />);
+    const save = await screen.findByRole('button', { name: 'Lưu thay đổi' });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText('Mô tả'), ' CSC10004');
+    await user.click(save);
+    await waitFor(() =>
+      expect(patched()).toEqual([
+        { name: 'CSC10004 · Nhóm 2', description: 'Ôn giữa kỳ CSC10004' },
+      ]),
+    );
+  });
+
+  it('đổi sang Công khai: phải xác nhận sau khi thấy những gì sẽ lộ ra (AC-83)', async () => {
+    const user = userEvent.setup();
+    render(<Group />);
+    await user.click(await screen.findByRole('radio', { name: /^Công khai/ }));
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Đổi nhóm sang Công khai?' }),
+    );
+    expect(dialog.getByText(/3 người đang chờ duyệt/)).toBeInTheDocument();
+    expect(patched()).toEqual([]);
+    await user.click(
+      dialog.getByRole('button', { name: 'Đổi sang Công khai' }),
+    );
+    await waitFor(() =>
+      expect(patched()).toEqual([
+        expect.objectContaining({ privacy: 'PUBLIC' }),
+      ]),
+    );
+  });
+
+  it('Hiện trong Cộng đồng có hiệu lực ngay, không kèm phần đang sửa dở', async () => {
+    const user = userEvent.setup();
+    render(<Group />);
+    await user.type(await screen.findByLabelText('Tên nhóm'), ' mới');
+    await user.click(
+      screen.getByRole('button', { name: 'Hiện trong Cộng đồng' }),
+    );
+    const toggle = await screen.findByRole('switch', {
+      name: 'Hiện trong Cộng đồng',
+    });
+    expect(toggle).toBeChecked();
+    expect(patched()).toEqual([{ name: 'CSC10004 · Nhóm 2', listed: true }]);
+    expect(screen.getByLabelText('Tên nhóm')).toHaveValue(
+      'CSC10004 · Nhóm 2 mới',
+    );
   });
 });

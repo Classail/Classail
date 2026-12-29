@@ -1,6 +1,6 @@
 'use client';
 
-import { ArchiveRestore, KeyRound, Lock, Play, Users } from 'lucide-react';
+import { ArchiveRestore, KeyRound, Play, Users } from 'lucide-react';
 import { useState } from 'react';
 import type { ClassDetail, MyClassView } from '@classail/contracts';
 import {
@@ -8,17 +8,16 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
-  Ic,
   IllCalculator,
   IllNoClasses,
   Notice,
   SkelCards,
-  StatusBadge,
   Tabs,
   toast,
 } from '@classail/ui';
 import { api } from '@classail/web-core/api';
 import {
+  Navigate,
   useNavigate,
   useParams,
   useSearchParams,
@@ -27,31 +26,29 @@ import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { common, useT } from '@classail/web-core/i18n';
 import { PageShell } from '../../shells';
-import { GroupFlag } from '../../components/GroupFlag';
 import { ProChip } from '../../components/ProChip';
 import { refreshPlan, usePlan, usePlanDialog } from '../../lib/plan';
 import { useSettingsDialog } from '../../lib/settingsDialog';
-import { useIsMobile } from '../../lib/useIsMobile';
 import { eClass } from '../../lib/i18n/messages/e-class';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { ePlan } from '../../lib/i18n/messages/e-plan';
 import { P } from '../../routes';
 import { classQueryKey, leaveClass } from '../teacher/classApi';
 import { ClassGradebook } from '../teacher/ClassGradebook';
+import { GroupHeading } from './GroupHeading';
 import { GroupMembers } from './GroupMembers';
-import { RoleChip } from './GroupRow';
 import { GroupSettings, type SettingsDraft } from './GroupSettings';
 import { GroupWork } from './GroupWork';
 import { MyGroupWork } from './MyGroupWork';
 import { QuizPicker, type PickerMode } from './QuizPicker';
-import { loadGroup, managerRole, type GroupRole } from './data';
+import { loadGroup, managerRole } from './data';
 import { useAction } from './useAction';
 import { usePageName } from '@/lib/pageTitle';
 
 /**
  * Trang một nhóm cho mọi vai trò (NH-09 đến NH-13, RB-149): Chủ nhóm có Bài tập, Thành viên, Bảng điểm, Cài đặt; Admin
  * như Chủ nhóm trừ Cài đặt; Thành viên có Bài và điểm. Máy chủ quyết vai trò: đọc được GET /classes/{id} là Chủ nhóm
- * hoặc Admin (`myRole`), có trong GET /me/classes là Thành viên (RB-142).
+ * hoặc Admin (`myRole`), có trong GET /me/classes là Thành viên (RB-142); người ngoài sang trang giới thiệu nhóm.
  */
 export default function Group() {
   const { classId = '' } = useParams();
@@ -63,7 +60,13 @@ export default function Group() {
     { enabled: !!me && !!classId },
   );
   const data = q.data;
-  usePageName(data?.role === 'manager' ? data.cls.name : data?.group.name);
+  usePageName(
+    data?.role === 'manager'
+      ? data.cls.name
+      : data?.role === 'member'
+        ? data.group.name
+        : undefined,
+  );
 
   if (data?.role === 'manager')
     return (
@@ -81,6 +84,8 @@ export default function Group() {
       />
     );
   if (data?.role === 'member') return <MemberGroup group={data.group} />;
+  if (data?.role === 'outsider')
+    return <Navigate to={P.communityGroup(classId)} replace />;
 
   return (
     <PageShell title={t('title')}>
@@ -109,54 +114,18 @@ export default function Group() {
   );
 }
 
-/** Đầu trang nhóm (`ghead`): cờ, tên, Riêng tư, loại, số thành viên, vai trò của người xem. */
-function GroupHeading({
-  group,
-  role,
-}: {
-  group: Pick<
-    MyClassView,
-    'id' | 'name' | 'kind' | 'memberCount' | 'archived'
-  > & {
-    teacherName?: string;
-  };
-  role: GroupRole;
-}) {
-  const t = useT(eGroups);
-  const tk = useT(eClass);
-  const phone = useIsMobile(768);
-  return (
-    <div className="ghead">
-      <GroupFlag id={group.id} size={phone ? 60 : 72} />
-      <div className="ghead-main">
-        <h1 className="h1">{group.name}</h1>
-        <div className="gmeta">
-          <span>
-            <Ic i={Lock} size={16} />
-            {t('form.private')}
-          </span>
-          <span>{tk(`kind.${group.kind ?? 'CLASS'}`)}</span>
-          <span>{t('members', { count: group.memberCount })}</span>
-          {group.teacherName && (
-            <span>{t('page.owner', { name: group.teacherName })}</span>
-          )}
-          <RoleChip role={role} />
-          {group.archived && <StatusBadge kind="class-archived" />}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** Rời nhóm (RB-143): hỏi lại rồi mới gửi, xong thì về danh sách nhóm. */
 function LeaveGroup({
   id,
   name,
   role,
+  open = false,
 }: {
   id: string;
   name: string;
   role: 'admin' | 'member';
+  /** Nhóm Công khai: vào lại không cần mã. */
+  open?: boolean;
 }) {
   const t = useT(eGroups);
   const tc = useT(common);
@@ -189,7 +158,13 @@ function LeaveGroup({
             </>
           }
         >
-          {t(role === 'admin' ? 'page.leaveAdmin' : 'page.leaveMember')}
+          {t(
+            role === 'admin'
+              ? 'page.leaveAdmin'
+              : open
+                ? 'page.leaveOpen'
+                : 'page.leaveMember',
+          )}
         </Dialog>
       )}
     </>
@@ -229,10 +204,25 @@ function ManagedGroup({
     !!plan &&
     plan.used.learners >= plan.limits.maxLearners;
 
+  const pending = cls.archived ? 0 : (cls.pendingRequestCount ?? 0);
+
   // Cài đặt chỉ của Chủ nhóm; nhóm đã lưu trữ không còn gì để đặt, nút Mở lại nằm ở đầu trang.
   const tabs: { id: ManagerTab; label: React.ReactNode }[] = [
     { id: 'work', label: t('page.tab.work') },
-    { id: 'members', label: t('page.tab.members') },
+    {
+      id: 'members',
+      label: (
+        <>
+          {t('page.tab.members')}
+          {pending > 0 && (
+            <span className="badge tone-warning num">
+              {pending}
+              <span className="sr-only"> {t('requests.waiting')}</span>
+            </span>
+          )}
+        </>
+      ),
+    },
     {
       id: 'grades',
       label: (
@@ -398,7 +388,12 @@ function MemberGroup({ group }: { group: MyClassView }) {
       actions={
         // Máy chủ trả `staff` từ khi có vai trò Admin và rời nhóm; bản cũ chưa rời được.
         group.staff ? (
-          <LeaveGroup id={group.id} name={group.name} role="member" />
+          <LeaveGroup
+            id={group.id}
+            name={group.name}
+            role="member"
+            open={group.privacy === 'PUBLIC'}
+          />
         ) : (
           <Button variant="ghost" onClick={() => toast(tc('inDevelopment'))}>
             {t('page.leave')}

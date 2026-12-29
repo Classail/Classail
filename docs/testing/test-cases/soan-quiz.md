@@ -561,7 +561,7 @@ Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng 
 - Tiền điều kiện: bucket `quiz-covers` đã tạo; `avlPublic` của Hà đang công khai, chưa có ảnh bìa; ảnh PNG 1,5 MB.
 - Bước:
   1. Hà mở trình soạn `avlPublic`, vào "Cài đặt", bấm "Tải ảnh bìa", chọn ảnh PNG.
-  2. Mở `/quizzes`, trang chủ `/`, `/explore` và `/practice/{avlPublic}` (khách chưa đăng nhập).
+  2. Mở `/quizzes`, trang chủ `/`, `/explore/quizzes` và `/practice/{avlPublic}` (khách chưa đăng nhập).
 - Kết quả mong đợi: bước 1 hiện "Đã cập nhật ảnh bìa", nút đổi thành "Đổi ảnh" và "Gỡ ảnh". API `PUT /quizzes/{id}/cover` trả 200 có `coverImageUrl` và `coverImageUrlExpiresAt` khoảng 1 giờ sau. Bước 2 thẻ quiz ở mọi trang hiện ảnh mới tỉ lệ 16:9; quiz không cần xuất bản lại.
 
 ## TC-QZ-036: Ảnh bìa: web nhận ảnh iPhone, API chặn sai loại và quá 2 MB

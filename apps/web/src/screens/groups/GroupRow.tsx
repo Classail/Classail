@@ -19,9 +19,15 @@ export function RoleChip({ role }: { role: GroupRole }) {
   );
 }
 
-/** Tình trạng bài của nhóm: việc mình phải làm thì nhấn, số bài đang mở chỉ là thông tin. */
+/** Tình trạng nhóm: việc mình phải làm (duyệt người, làm bài) thì nhấn, số bài đang mở chỉ là thông tin. */
 export function GroupStatus({ group }: { group: GroupItem }) {
   const t = useT(eGroups);
+  if (group.pending > 0)
+    return (
+      <span className="sm todo-note">
+        {t('requests.pending', { count: group.pending })}
+      </span>
+    );
   if (group.open === 0)
     return <span className="sm muted">{t('nothingNew')}</span>;
   return group.role === 'member' ? (
@@ -49,16 +55,19 @@ export function GroupRow({ group }: { group: GroupItem }) {
               {', '}
               <span
                 className={
-                  group.role === 'member' && group.open > 0
+                  group.pending > 0 ||
+                  (group.role === 'member' && group.open > 0)
                     ? 'todo-note'
                     : 'row-note'
                 }
               >
-                {group.open === 0
-                  ? t('nothingNewInline')
-                  : t(group.role === 'member' ? 'todo' : 'open', {
-                      count: group.open,
-                    })}
+                {group.pending > 0
+                  ? t('requests.pending', { count: group.pending })
+                  : group.open === 0
+                    ? t('nothingNewInline')
+                    : t(group.role === 'member' ? 'todo' : 'open', {
+                        count: group.open,
+                      })}
               </span>
             </>
           )}

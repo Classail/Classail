@@ -1,12 +1,13 @@
 import type {
   AssignmentSummary,
+  ClassPrivacy,
   ClassDetail,
   ClassSummary,
   MyAssignmentView,
   MyClassView,
   Paginated,
 } from '@classail/contracts';
-import { api } from '@classail/web-core/api';
+import { api, ApiError } from '@classail/web-core/api';
 import { P } from '../../routes';
 import {
   fetchMyAssignments,
@@ -14,6 +15,7 @@ import {
   inClass,
   phaseOf,
 } from '../learner/data';
+import { fetchCommunityGroup } from '../community/data';
 import { getClass, isClassForbidden } from '../teacher/classApi';
 
 /**
@@ -36,6 +38,11 @@ export type GroupItem = {
   archived: boolean;
   /** Chủ nhóm, Admin: số bài đang mở của nhóm. Thành viên: số bài mình chưa làm xong. */
   open: number;
+  /** Vắng khi máy chủ chưa có nhóm Công khai (RB-144). */
+  privacy?: ClassPrivacy;
+  /** Chủ nhóm, Admin: số người đang chờ duyệt và lúc người đầu tiên gửi. */
+  pending: number;
+  pendingSince?: string | null;
   to: string;
 };
 
@@ -81,6 +88,9 @@ export function toGroups(
         open:
           c.openAssignmentCount ??
           openAssignments.filter((a) => a.classId === c.id).length,
+        privacy: c.privacy,
+        pending: c.archived ? 0 : (c.pendingRequestCount ?? 0),
+        pendingSince: c.oldestPendingRequestAt,
         to: P.group(c.id),
       })),
     joined: [...myClasses].sort(active).map((c) => ({
@@ -90,6 +100,8 @@ export function toGroups(
       members: c.memberCount,
       archived: c.archived,
       open: myAssignments.filter((r) => inClass(r, c) && isTodo(r)).length,
+      privacy: c.privacy,
+      pending: 0,
       to: P.group(c.id),
     })),
     usedByPlan: classes.filter(countsToPlan).length,
@@ -110,10 +122,14 @@ export async function loadGroups(): Promise<GroupsData> {
   return toGroups(classes.data, open.data, myClasses, myAssignments);
 }
 
-/** Một nhóm theo vai trò của người xem; null là không ở trong nhóm hoặc nhóm không tồn tại (RB-19: báo như nhau). */
+/**
+ * Một nhóm theo vai trò của người xem. `outsider`: không ở trong nhóm nhưng nhóm có trang giới thiệu (RB-145); null:
+ * không ở trong nhóm hoặc nhóm không tồn tại, báo như nhau (RB-19).
+ */
 export type GroupData =
   | { role: 'manager'; cls: ClassDetail }
-  | { role: 'member'; group: MyClassView };
+  | { role: 'member'; group: MyClassView }
+  | { role: 'outsider' };
 
 export async function loadGroup(id: string): Promise<GroupData | null> {
   try {
@@ -122,5 +138,12 @@ export async function loadGroup(id: string): Promise<GroupData | null> {
     if (!isClassForbidden(e)) throw e;
   }
   const group = (await fetchMyClasses()).find((c) => c.id === id);
-  return group ? { role: 'member', group } : null;
+  if (group) return { role: 'member', group };
+  try {
+    await fetchCommunityGroup(id);
+    return { role: 'outsider' };
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
 }

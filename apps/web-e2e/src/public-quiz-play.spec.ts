@@ -1,4 +1,4 @@
-// Chơi quiz công khai cùng bạn bè (BR-42, BR-43, AC-63, AC-64, AC-66): nút Chơi trên thẻ ở trang Khám phá, popup
+// Chơi quiz công khai cùng bạn bè (BR-42, BR-43, AC-63, AC-64, AC-66): nút Chơi trên thẻ ở trang Quiz công khai, popup
 // nhắc đăng nhập cho khách, tài khoản quản trị tổ chức không mở phòng, người học mở phòng từ quiz của giảng viên khác,
 // đổi cài đặt trong sảnh rồi bắt đầu với một người tham gia.
 import { expect, test, type Page } from '@playwright/test';
@@ -20,7 +20,7 @@ async function clickPlay(page: Page) {
 test('khách bấm Chơi thấy popup đăng nhập, Esc đóng, chọn khách thì tự chơi (AC-64)', async ({
   page,
 }) => {
-  await page.goto('/explore');
+  await page.goto('/explore/quizzes');
   await clickPlay(page);
 
   const dialog = page.getByRole('dialog', {
@@ -34,7 +34,7 @@ test('khách bấm Chơi thấy popup đăng nhập, Esc đóng, chọn khách t
   await expect(dialog.getByRole('link', { name: 'Đăng ký' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/explore$/);
+  await expect(page).toHaveURL(/\/explore\/quizzes$/);
 
   await clickPlay(page);
   await dialog
@@ -48,7 +48,7 @@ test('tài khoản quản trị tổ chức bấm Chơi thấy thông báo, khô
   page,
 }) => {
   await loginAs(context, 'vinh');
-  await page.goto('/explore');
+  await page.goto('/explore/quizzes');
   await clickPlay(page);
   const dialog = page.getByRole('dialog', {
     name: 'Tài khoản này không mở được phòng live',
@@ -66,7 +66,7 @@ test('người học bấm Chơi vào sảnh, đổi thời gian mỗi câu, b�
   const api = await apiAs('trang');
   let sessionId = '';
   try {
-    await host.goto('/explore');
+    await host.goto('/explore/quizzes');
     await clickPlay(host);
     await expect(host).toHaveURL(/\/host\/[0-9a-f-]{36}$/);
     sessionId = host.url().split('/host/')[1];

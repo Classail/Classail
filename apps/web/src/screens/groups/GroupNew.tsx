@@ -1,9 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import type { ClassDetail, ClassSummary, Paginated } from '@classail/contracts';
-import { Globe, Lock } from 'lucide-react';
-import { Button, Ic, Notice, TextField, toast } from '@classail/ui';
+import {
+  CLASS_DESCRIPTION_MAX_LENGTH,
+  type ClassDetail,
+  type ClassPrivacy,
+  type ClassSummary,
+  type CreateClassRequest,
+  type Paginated,
+} from '@classail/contracts';
+import { Button, Notice, TextArea, TextField, toast } from '@classail/ui';
 import { useNavigate } from '@classail/web-core/router';
 import {
   api,
@@ -20,10 +26,13 @@ import { useSettingsDialog } from '../../lib/settingsDialog';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { ePlan } from '../../lib/i18n/messages/e-plan';
 import { P } from '../../routes';
+import { useCommunityReady } from '../community/data';
 import { countsToPlan } from './data';
+import { PrivacyField } from './PrivacyField';
 
 /**
- * NH-08 Tạo nhóm. Chỉ loại Lớp học mở (RB-127); nhóm nào cũng Riêng tư cho tới khi có nhóm Công khai. Đủ số nhóm của
+ * NH-08 Tạo nhóm. Chỉ loại Lớp học mở (RB-127); mặc định Riêng tư, đổi được sau (RB-144). Mô tả và
+ * Công khai chỉ mở khi máy chủ đã có Cộng đồng của nhóm. Đủ số nhóm của
  * gói (RB-125) thì nói ngay đầu biểu mẫu, không để điền xong mới báo lỗi.
  */
 export default function GroupNew() {
@@ -34,7 +43,10 @@ export default function GroupNew() {
   const tc = useT(common);
   const { plan, allows } = usePlan();
   const openSettings = useSettingsDialog((s) => s.open);
+  const ready = useCommunityReady();
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [privacy, setPrivacy] = useState<ClassPrivacy>('PRIVATE');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState(false);
@@ -65,7 +77,11 @@ export default function GroupNew() {
     try {
       const created = await api<ClassDetail>('/classes', {
         method: 'POST',
-        body: { name: name.trim(), kind: 'CLASS' },
+        body: {
+          name: name.trim(),
+          kind: 'CLASS',
+          ...(ready && { description: description.trim(), privacy }),
+        } satisfies CreateClassRequest,
       });
       toast(t('form.created'));
       void refreshPlan();
@@ -164,32 +180,23 @@ export default function GroupNew() {
             setErr('');
           }}
         />
-        <fieldset className="option-card-field">
-          <legend>{t('form.access')}</legend>
-          <div className="option-card-list">
-            <label className="option-card">
-              <input type="radio" name="group-access" defaultChecked />
-              <span>
-                <span className="md option-card-title">
-                  <Ic i={Lock} size={16} />
-                  {t('form.private')}
-                </span>
-                <span className="sm muted">{t('form.privateText')}</span>
-              </span>
-            </label>
-            <label className="option-card">
-              <input type="radio" name="group-access" disabled />
-              <span>
-                <span className="md option-card-title">
-                  <Ic i={Globe} size={16} />
-                  {t('form.public')}
-                </span>
-                <span className="sm">{t('form.publicText')}</span>
-                {soon}
-              </span>
-            </label>
-          </div>
-        </fieldset>
+        {ready && (
+          <TextArea
+            label={t('form.description')}
+            hint={t('form.descriptionHint')}
+            value={description}
+            maxLength={CLASS_DESCRIPTION_MAX_LENGTH}
+            counter
+            rows={3}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        )}
+        <PrivacyField
+          value={privacy}
+          onChange={setPrivacy}
+          ready={ready}
+          hint={ready ? t('form.accessHint') : undefined}
+        />
         <div className="page-actions">
           <Button type="submit" disabled={busy || full}>
             {t('form.submit')}
