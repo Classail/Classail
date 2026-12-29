@@ -6,6 +6,7 @@ import {
   ChevronDown,
   LifeBuoy,
   LogOut,
+  MessageSquare,
   Settings,
 } from 'lucide-react';
 import { Ic, Menu, MenuButton, MenuItem, RoleAvatar } from '@classail/ui';
@@ -19,10 +20,12 @@ import {
 import { MyAvatar } from '../components/AccountAvatar';
 import { P } from '../routes';
 import { useSettingsDialog } from '../lib/settingsDialog';
+import { feedbackChannel, openFeedback } from '../lib/feedback';
 import { useT } from '@classail/web-core/i18n';
 import { aShell } from '@classail/web-core/i18n/messages/a-shell';
 import { aUi } from '@classail/web-core/i18n/messages/a-ui';
 import { gHelp } from '../lib/i18n/messages/g-help';
+import { gFeedback } from '../lib/i18n/messages/g-feedback';
 import { FEATURES } from '../lib/features';
 
 /**
@@ -52,6 +55,7 @@ export function AccountMenu({
   const openSettings = useSettingsDialog((s) => s.open);
   const t = useT(aShell);
   const th = useT(gHelp);
+  const tf = useT(gFeedback);
   if (!me) return null;
   const roleName = tu('role.admin');
   const accountLabel = admin
@@ -71,6 +75,11 @@ export function AccountMenu({
       <MenuItem icon={LifeBuoy} onAction={() => nav(P.help())}>
         {th('menu')}
       </MenuItem>
+      {feedbackChannel() && (
+        <MenuItem icon={MessageSquare} onAction={() => openFeedback()}>
+          {tf('title')}
+        </MenuItem>
+      )}
       {FEATURES.organizations && canRegisterOrg(me) && (
         <MenuItem icon={Building2} onAction={() => nav(P.orgCreate)}>
           {t('menu.registerOrg')}

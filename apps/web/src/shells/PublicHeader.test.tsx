@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { MeResponse } from '@classail/contracts';
 import { useSession } from '@classail/web-core/session';
 import { useLocale } from '@classail/web-core/i18n';
+import { useFeedbackDialog } from '../lib/feedback';
 import { useSettingsDialog } from '../lib/settingsDialog';
 import { PublicHeader } from './PublicHeader';
 
@@ -206,5 +207,50 @@ describe('PublicHeader: điện thoại', () => {
     );
     expect(useSettingsDialog.getState().section).not.toBeNull();
     act(() => useSettingsDialog.setState({ section: null }));
+  });
+});
+
+describe('Góp ý, báo lỗi trong menu', () => {
+  const NAME = 'Góp ý, báo lỗi';
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_SENTRY_DSN = 'https://abc@o1.ingest.sentry.io/1';
+  });
+  afterEach(() => {
+    delete process.env.NEXT_PUBLIC_SENTRY_DSN;
+    act(() => useFeedbackDialog.setState({ opening: null }));
+  });
+
+  it('máy tính: có trong menu tài khoản, bấm thì mở hộp', async () => {
+    signIn();
+    render(<PublicHeader />);
+    await userEvent.click(
+      screen.getByRole('button', { name: /Trần Minh Anh/ }),
+    );
+    await userEvent.click(await screen.findByRole('menuitem', { name: NAME }));
+    expect(useFeedbackDialog.getState().opening).not.toBeNull();
+  });
+
+  it('điện thoại: khách cũng có mục này, bấm thì ☰ đóng và hộp mở', async () => {
+    phone = true;
+    render(<PublicHeader />);
+    await userEvent.click(screen.getByRole('button', { name: 'Mở menu' }));
+    await userEvent.click(await screen.findByRole('button', { name: NAME }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull(),
+    );
+    expect(useFeedbackDialog.getState().opening).not.toBeNull();
+  });
+
+  it('môi trường không có Sentry và email hỗ trợ: ẩn mục này', async () => {
+    delete process.env.NEXT_PUBLIC_SENTRY_DSN;
+    signIn();
+    render(<PublicHeader />);
+    await userEvent.click(
+      screen.getByRole('button', { name: /Trần Minh Anh/ }),
+    );
+    expect(
+      await screen.findByRole('menuitem', { name: 'Trợ giúp' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: NAME })).toBeNull();
   });
 });

@@ -208,6 +208,7 @@ Tắt khẩn cấp (ô kiểm tra lỗi, người dùng không đăng nhập đ�
 - Render: `SENTRY_DSN` (DSN của `classail-api`), `SENTRY_ENVIRONMENT=staging`. Vercel: `NEXT_PUBLIC_SENTRY_DSN` (DSN của `classail-web`), `NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging`. Bỏ trống thì không gửi gì.
 - API chỉ gửi lỗi 5xx (lỗi ngoài dự kiến), không gửi lỗi nghiệp vụ 4xx. Web gửi lỗi chưa bắt được ở trình duyệt và lỗi làm hỏng cả trang.
 - Không gửi email, tên, đáp án, token: tắt thu thập thông tin người dùng, cookie, header (API giữ `user-agent`), body request, query; web bỏ query và hash của URL (liên kết kích hoạt mang token), không ghi console và nội dung ô nhập.
+- Góp ý, báo lỗi người dùng gửi từ web nằm ở Sentry → **User Feedback**, dự án `classail-web` (cách xử lý: [bug-workflow.md](../bug-workflow.md) mục 2.1). Web gửi bằng một client riêng (`apps/web/src/lib/feedback.ts`), chỉ gồm các trường đã ghi trong hộp góp ý. Bỏ trống `NEXT_PUBLIC_SENTRY_DSN` thì mục này mở ứng dụng thư tới `NEXT_PUBLIC_SUPPORT_EMAIL`; trống cả hai thì ẩn.
 - Sentry → **Alerts**: tạo quy tắc "A new issue is created" gửi email người trực cho cả hai dự án.
 - Kiểm tra sau khi bật: gọi một route lỗi 500 có chủ đích (ví dụ tạm đặt `DATABASE_URL` sai trên một bản xem trước) và mở một trang web rồi chạy `throw new Error('thử Sentry')` trong console của trình duyệt, thấy hai issue mới trên Sentry.
 

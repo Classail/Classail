@@ -77,21 +77,29 @@ export const ROUTE_TITLES: Record<string, MessageKey<typeof pageTitles.vi>> = {
 const segments = (path: string) => path.split('/').filter(Boolean);
 const isParam = (segment: string) => segment.startsWith('[');
 
-/** Khoá tên trang của một địa chỉ. Phần cố định thắng tham số (`/groups/new` không phải nhóm có id "new"). */
-export function routeTitleKey(
-  pathname: string,
-): MessageKey<typeof pageTitles.vi> {
+/**
+ * Mẫu đường dẫn của một địa chỉ, là một khoá của ROUTE_TITLES (`/groups/abc` là `/groups/[classId]`); địa chỉ lạ thì
+ * null. Phần cố định thắng tham số (`/groups/new` không phải nhóm có id "new").
+ */
+export function routePattern(pathname: string): string | null {
   const parts = segments(pathname);
-  let best: { key: MessageKey<typeof pageTitles.vi>; params: number } | null =
-    null;
-  for (const [route, key] of Object.entries(ROUTE_TITLES)) {
+  let best: { route: string; params: number } | null = null;
+  for (const route of Object.keys(ROUTE_TITLES)) {
     const pattern = segments(route);
     if (pattern.length !== parts.length) continue;
     if (!pattern.every((p, i) => isParam(p) || p === parts[i])) continue;
     const params = pattern.filter(isParam).length;
-    if (!best || params < best.params) best = { key, params };
+    if (!best || params < best.params) best = { route, params };
   }
-  return best?.key ?? 'site';
+  return best?.route ?? null;
+}
+
+/** Khoá tên trang của một địa chỉ. */
+export function routeTitleKey(
+  pathname: string,
+): MessageKey<typeof pageTitles.vi> {
+  const route = routePattern(pathname);
+  return route === null ? 'site' : ROUTE_TITLES[route];
 }
 
 /**

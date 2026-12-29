@@ -25,7 +25,19 @@ Bug mới tạo nằm ở **Idea**. Chủ dự án phân loại xong (mục 4) t
 | Lỗi xuất hiện sau khi task đã Done                       | Người phát hiện        | Cùng nguyên nhân: mở lại task cũ. Khác nguyên nhân: tạo Bug mới, liên kết **Relates** tới task cũ (mục 6).                              |
 | Kiểm thử theo tiêu chí nghiệm thu, biên bản thủ công     | NamDinh và chủ mô-đun  | Tạo Bug nhãn `qa`.                                                                                                                      |
 | Staging: log API, log Supabase                           | NamDinh (staging)      | Lỗi 500 được ghi log với `code: INTERNAL_ERROR`. Tạo Bug nhãn `staging`.                                                                |
+| Người dùng gửi từ mục Góp ý, báo lỗi trong web           | Chủ dự án              | Đọc ở Sentry, tạo Bug hoặc task theo mục 2.1.                                                                                           |
 | Buổi thử với người dùng, pilot, người dùng báo trực tiếp | Chủ dự án              | Ghi lại lời người dùng và thời điểm, sau đó tạo Bug nhãn `pilot`.                                                                       |
+
+### 2.1 Góp ý, báo lỗi gửi từ web
+
+Người dùng (kể cả khách) gửi từ menu tài khoản, menu ☰ hoặc trang Trợ giúp. Góp ý vào thẳng Sentry, không qua API và database của Classail.
+
+1. Mở Sentry → **User Feedback**, chọn dự án `classail-web` và environment (`staging`, `production`). Xem cùng lúc duyệt Bug mỗi sáng (mục 4).
+2. Mỗi mục có nội dung, email nếu người gửi điền, và các thẻ: `kind` (`bug` là báo lỗi, `idea` là góp ý), `page` (trang, đã bỏ mã), `web_version`, `device`, `viewport`, `group` (chỉ khi gửi từ nhóm bị ẩn).
+3. `kind: bug`: thử tái hiện theo trang và thiết bị đã ghi, rồi tạo Bug theo mục 3, nhãn `staging` hoặc `pilot`, dán liên kết Sentry vào mục "Bằng chứng". Không chép email người gửi sang Jira. Không tái hiện được mà có email thì hỏi lại người gửi.
+4. `kind: idea`: tạo Task ở backlog, hoặc ghi thêm vào task đã có cùng nhu cầu.
+5. `group`: người quản trị nền tảng xem lại nhóm bị ẩn, không tạo Bug.
+6. Xử lý xong thì bấm **Resolve** trong Sentry; tin rác thì **Mark as Spam**.
 
 ## 3. Ghi Bug trên Jira
 

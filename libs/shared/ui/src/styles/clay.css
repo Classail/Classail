@@ -362,6 +362,16 @@
     flex-direction: column;
     gap: 8px;
   }
+  .field-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .field-count {
+    flex: none;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
   .input {
     display: flex;
     align-items: center;
@@ -1284,6 +1294,10 @@
   .dlg-actions > .dlg-lead {
     margin-right: auto;
   }
+  /* Thông báo đứng cùng hàng nút (gửi không được): chiếm trọn một dòng trên các nút. */
+  .dlg-actions > .dlg-note {
+    flex: 1 0 100%;
+  }
   .dlg-panel .dlg-actions {
     margin: 0 -24px;
     padding: 16px 24px 0;
@@ -1568,7 +1582,19 @@
     .dlg-panel .dlg-body {
       flex: 1 0 auto;
     }
-    .dlg-panel .dlg-actions {
+    /* Hàng nút xếp ngược từ dưới lên: `order` lớn nhất nằm trên cùng. */
+    .dlg-actions > .dlg-note {
+      flex: none;
+      order: 1;
+    }
+    .dlg.dlg-pinned {
+      padding-bottom: 0;
+    }
+    .dlg-pinned .dlg-actions {
+      border-top: 1px solid var(--border);
+    }
+    .dlg-panel .dlg-actions,
+    .dlg-pinned .dlg-actions {
       position: sticky;
       bottom: 0;
       margin: 0 -16px;

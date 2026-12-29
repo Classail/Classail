@@ -9,6 +9,7 @@ import {
   House,
   LifeBuoy,
   LogOut,
+  MessageSquare,
   Play,
   Settings,
   Users,
@@ -29,6 +30,8 @@ import { MyAvatar } from '../components/AccountAvatar';
 import { P } from '../routes';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useSettingsDialog } from '../lib/settingsDialog';
+import { feedbackChannel, openFeedback } from '../lib/feedback';
+import { gFeedback } from '../lib/i18n/messages/g-feedback';
 import { gHelp } from '../lib/i18n/messages/g-help';
 import { AccountMenu } from './AccountMenu';
 import { NotificationBell } from './NotificationBell';
@@ -180,7 +183,7 @@ function HomeLogo({ size }: { size: number }) {
 }
 
 /**
- * Drawer ☰ trên điện thoại: các mục của đầu trang; đáy là Trợ giúp, Cài đặt, Đăng xuất và khối tài khoản (chỉ để xem
+ * Drawer ☰ trên điện thoại: các mục của đầu trang; đáy là Trợ giúp, Góp ý, Cài đặt, Đăng xuất và khối tài khoản (chỉ để xem
  * đang đăng nhập bằng ai). Hộp Cài đặt mở thì drawer đóng, để focus vào được hộp.
  */
 function PublicDrawer({ active }: { active: TabId | null }) {
@@ -190,6 +193,7 @@ function PublicDrawer({ active }: { active: TabId | null }) {
   const nav = useNavigate();
   const t = useT(aShell);
   const th = useT(gHelp);
+  const tf = useT(gFeedback);
   const tabs = useTabs();
   const [open, setOpen] = useState(false);
   const openSettings = useSettingsDialog((s) => s.open);
@@ -247,6 +251,19 @@ function PublicDrawer({ active }: { active: TabId | null }) {
             <Ic i={LifeBuoy} size={20} />
             {th('menu')}
           </Link>
+          {feedbackChannel() && (
+            <button
+              type="button"
+              className="navitem"
+              onClick={() => {
+                close();
+                openFeedback();
+              }}
+            >
+              <Ic i={MessageSquare} size={20} />
+              {tf('title')}
+            </button>
+          )}
           {me ? (
             <>
               <button
