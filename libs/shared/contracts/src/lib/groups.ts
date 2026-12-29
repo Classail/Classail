@@ -1,5 +1,5 @@
 // Nhóm: vai trò, Công khai và Riêng tư, bảng tin, báo cáo (BRD v1.0 mục 7.12, ADR-0017). Tên kỹ thuật vẫn là class.
-// Khung cho đợt 2 đến 4: endpoint tương ứng ở docs/backend/rest-api.md mục "Nhóm", trạng thái ghi tại đó.
+// Khung cho đợt 2 đến 4: endpoint tương ứng ở docs/backend/groups.md.
 import type { AvatarView } from './accounts';
 import type { ClassKind } from './classes';
 import type { Id, IsoDate } from './http';
