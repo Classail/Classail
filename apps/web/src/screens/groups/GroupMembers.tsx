@@ -260,7 +260,7 @@ export function GroupMembers({
                 t('memberList.unmakeAdmin')
               ) : (
                 <>
-                  {t('memberList.makeAdmin')}
+                  {t('memberList.makeAdmin')}{' '}
                   {adminsFull && canUpgrade && <ProChip />}
                 </>
               )}

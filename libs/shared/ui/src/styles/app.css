@@ -1101,6 +1101,11 @@
     .group-actions > .btn {
       flex: 1;
     }
+    /* Rời nhóm của Admin nằm hàng riêng, dưới hai nút chính. */
+    .group-actions > .btn-ghost:not(:only-child) {
+      order: 1;
+      flex-basis: 100%;
+    }
   }
   .group-card-top {
     display: flex;
