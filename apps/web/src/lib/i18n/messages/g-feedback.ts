@@ -39,6 +39,9 @@ export const gFeedback = defineMessages(
     failedOr: ', hoặc',
     failedEmail: 'gửi qua email',
     mailSubject: 'Góp ý, báo lỗi Classail',
+    mailPaste: '(Dán nội dung vào đây)',
+    copied: 'Đã chép nội dung. Dán vào email rồi gửi.',
+    copyFailed: 'Chưa chép được. Bôi đen nội dung trong ô rồi chép sang email.',
   },
   {
     title: 'Feedback',
@@ -77,5 +80,9 @@ export const gFeedback = defineMessages(
     failedOr: ', or',
     failedEmail: 'send it by email',
     mailSubject: 'Classail feedback',
+    mailPaste: '(Paste your message here)',
+    copied: 'Message copied. Paste it into the email and send.',
+    copyFailed:
+      "Couldn't copy. Select your text in the box and copy it into the email.",
   },
 );

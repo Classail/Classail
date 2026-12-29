@@ -105,6 +105,26 @@ describe('Hộp Góp ý, báo lỗi', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it('nội dung dài quá liên kết thư: chép vào bộ nhớ tạm, thư chừa chỗ dán', async () => {
+    const user = userEvent.setup();
+    send.mockRejectedValue(new Error('x'));
+    open();
+    const long = 'Trang trắng ở bước nộp. '.repeat(30).trim();
+    await user.click(message());
+    await user.paste(long);
+    await user.click(screen.getByRole('button', { name: 'Gửi báo lỗi' }));
+    const mail = await screen.findByRole('link', { name: 'gửi qua email' });
+    const href = mail.getAttribute('href') ?? '';
+    expect(href.length).toBeLessThanOrEqual(2000);
+    expect(decodeURIComponent(href)).toContain('(Dán nội dung vào đây)');
+    mail.addEventListener('click', (e) => e.preventDefault());
+    await user.click(mail);
+    expect(
+      await screen.findByText('Đã chép nội dung. Dán vào email rồi gửi.'),
+    ).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe(long);
+  });
+
   it('đang gửi thì không đóng được, không gửi hai lần', async () => {
     let finish: () => void = jest.fn();
     send.mockReturnValue(new Promise<void>((r) => (finish = r)));

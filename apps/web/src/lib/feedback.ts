@@ -106,6 +106,9 @@ export function parseUserAgent(ua: string, touchPoints = 0) {
   return { browser, os: os === 'macOS' && touchPoints > 1 ? 'iPadOS' : os };
 }
 
+/** Chrome trên Windows không mở liên kết thư dài hơn 2048 ký tự; một chữ có dấu thành tới 9 ký tự trong liên kết. */
+const MAILTO_MAX_LENGTH = 2000;
+
 /** Thư soạn sẵn gửi email hỗ trợ, dùng khi không gửi được qua Sentry. */
 export function feedbackMailto(message: string, c: FeedbackContext): string {
   const lines = [
@@ -117,6 +120,16 @@ export function feedbackMailto(message: string, c: FeedbackContext): string {
     `${c.version}, ${c.browser ?? '?'}, ${c.os ?? '?'}, ${c.width} × ${c.height}`,
   ];
   return supportMailto(tr(gFeedback, 'mailSubject'), lines.join('\r\n'));
+}
+
+/** Thư cho nội dung đã viết; dài quá thì thư chỉ có chỗ dán (`paste`), hộp góp ý chép nội dung vào bộ nhớ tạm. */
+export function failedMail(
+  message: string,
+  c: FeedbackContext,
+): { href: string; paste: boolean } {
+  const href = feedbackMailto(message, c);
+  if (href.length <= MAILTO_MAX_LENGTH) return { href, paste: false };
+  return { href: feedbackMailto(tr(gFeedback, 'mailPaste'), c), paste: true };
 }
 
 const SEND_TIMEOUT_MS = 15_000;

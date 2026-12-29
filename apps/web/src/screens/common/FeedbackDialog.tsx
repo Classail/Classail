@@ -17,7 +17,7 @@ import { routePattern, routeTitleKey } from '../../lib/pageTitle';
 import {
   FEEDBACK_MAX_LENGTH,
   closeFeedback,
-  feedbackMailto,
+  failedMail,
   sendFeedback,
   useFeedbackDialog,
   type FeedbackContext,
@@ -97,6 +97,17 @@ function FeedbackModal({
     }
   };
 
+  const mail = failedMail(message.trim(), context);
+  const copyForMail = async () => {
+    if (!mail.paste) return;
+    try {
+      await navigator.clipboard.writeText(message.trim());
+      toast(tr(gFeedback, 'copied'));
+    } catch {
+      toast(tr(gFeedback, 'copyFailed'), 'danger');
+    }
+  };
+
   return (
     <Dialog
       title={t('title')}
@@ -117,7 +128,8 @@ function FeedbackModal({
                     {t('failedOr')}{' '}
                     <a
                       className={styles.mail}
-                      href={feedbackMailto(message.trim(), context)}
+                      href={mail.href}
+                      onClick={() => void copyForMail()}
                     >
                       {t('failedEmail')}
                     </a>
