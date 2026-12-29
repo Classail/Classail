@@ -38,12 +38,12 @@
 
 ## Quy tắc trả lời
 
-- `POST …/join`: máy chủ xét loại nhóm lúc nhận, nên nhóm vừa đổi sang Riêng tư thì trả `PENDING` thay vì cho vào. Người từng bị loại khỏi nhóm Công khai cũng nhận `PENDING`. Đang là thành viên hay đang chờ mà gọi lại thì trả trạng thái hiện tại, không tạo trùng. Bị từ chối chưa đủ 24 giờ: `409 CLASS_JOIN_RETRY_LATER`. Hết chỗ: `422 CLASS_FULL`. Lớp lưu trữ: `409 CLASS_ARCHIVED`.
+- `POST …/join`: máy chủ xét loại nhóm lúc nhận, nên nhóm vừa đổi sang Riêng tư thì trả `PENDING` thay vì cho vào. Người từng bị loại khỏi nhóm Công khai cũng nhận `PENDING`. Đang là thành viên hay đang chờ mà gọi lại thì trả trạng thái hiện tại, không tạo trùng. Phải chờ duyệt mà vừa bị từ chối chưa đủ 24 giờ: `409 CLASS_JOIN_RETRY_LATER`; nhóm Công khai không xét mốc này, trừ người từng bị loại. Hết chỗ: `422 CLASS_FULL`. Lớp lưu trữ: `409 CLASS_ARCHIVED`.
 - Nhóm Riêng tư trả cùng một lỗi `403 CLASS_PRIVATE` cho bài và bảng tin, dù có hay không có nội dung (RB-145).
 - Nhóm bị ẩn, nhóm Riêng tư chưa bật "Hiện trong Cộng đồng", nhóm có chủ hay chỗ chứa bị khoá không có trong `GET /public-classes`. Nhóm bị ẩn trả `404 CLASS_NOT_FOUND` ở mọi đường dẫn `/public-classes/{classId}` và `404 CLASS_CODE_INVALID` khi nhập mã. Nhóm Riêng tư chưa hiện trong Cộng đồng vẫn mở được bằng đường dẫn, để người có link xin vào.
 - Phản hồi của `/public-classes` không bao giờ có PIN, câu hỏi, đáp án, tên thành viên, điểm hay email (AC-82). Dùng câu truy vấn riêng, không lấy phản hồi của thành viên rồi xoá bớt trường (ADR-0017 quyết định 5).
 - Đặt Admin: quá số Admin của gói thì `422 PLAN_LIMIT_REACHED`; người chưa kích hoạt tài khoản thì `422 CLASS_MEMBER_NOT_ACTIVATED`; người gọi không phải Chủ nhóm thì `403 NOT_OWNER`.
-- Nhóm bị ẩn mà Chủ nhóm bật `listed` hoặc chuyển sang Công khai: `409 CLASS_HIDDEN`.
+- Nhóm bị ẩn không nhận người mới bằng cách nào (RB-148): duyệt một hay duyệt cả yêu cầu đang chờ, thêm một sinh viên, nhập danh sách đều trả `409 CLASS_HIDDEN`. Bật `listed` hoặc chuyển sang Công khai khi đang bị ẩn cũng vậy.
 - Báo cáo nhóm của mình: `403 CLASS_REPORT_OWN`; báo cáo lần hai: `409 CLASS_ALREADY_REPORTED`.
 - Yêu cầu đã xử lý hoặc đã huỷ: `404 CLASS_JOIN_REQUEST_NOT_FOUND`. Mục bảng tin do hệ thống thêm không sửa, không xoá được: `404 CLASS_POST_NOT_FOUND`.
 - Duyệt, từ chối, có người xin vào, bị ẩn và thông báo mới đều gửi thông báo trong ứng dụng, không gửi email.
