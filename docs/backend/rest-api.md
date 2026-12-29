@@ -449,6 +449,54 @@ Nhập sinh viên vào lớp (F11, SCRUM-146):
 - `POST /classes/{classId}/members` (BRD v1.0 BR-27, RB-106): thêm một sinh viên, body `{ studentId, name, email }` (`AddClassMemberRequest`, cùng dạng một dòng nhập), trả `201 AddClassMemberResponse` (`member` là `ClassMemberView`, `accountCreated` cho biết đã tạo tài khoản chờ kích hoạt). MSSV không đủ 8 chữ số (`STUDENT_ID_PATTERN`), thiếu họ tên, email sai: `400 VALIDATION_FAILED`. MSSV đã thuộc email khác trong danh bạ của chủ lớp hoặc email đã gắn MSSV khác: `409 STUDENT_ID_CONFLICT`. Đang trong lớp: `409 CLASS_MEMBER_EXISTS`. Email chưa có tài khoản xử lý như nhập tệp (tài khoản `INACTIVE`, email kích hoạt qua Supabase); Supabase chưa cấu hình thì `503 AUTH_NOT_CONFIGURED`.
 - `POST /classes/{classId}/members/{accountId}/resend-activation` và `POST /classes/{classId}/members/resend-all-activations`: cập nhật token kích hoạt mới và gửi lại email kích hoạt cho một hoặc toàn bộ sinh viên chưa kích hoạt trong lớp. Bộ đếm gửi lại dùng chung với các route tổ chức/kích hoạt trên dòng `org_members`; một người nhận tối đa 5 lần trong một giờ. Gửi riêng lần thứ 6 trả `429 ACTIVATION_RESEND_LIMIT`; gửi tất cả bỏ qua người đã đủ lượt và vẫn gửi cho người còn lượt.
 
+### Nhóm: vai trò, Cộng đồng, bảng tin (E19, khung cho đợt 2 đến 4)
+
+**Khung, API chưa có.** Mục này chốt đường dẫn và kiểu dữ liệu trước để làm web và API song song (BRD v1.0 mục 7.12, ADR-0017). Kiểu ở `libs/shared/contracts/src/lib/groups.ts`; trường mới ở các kiểu có sẵn đều là tuỳ chọn cho tới khi API của đợt đó được merge. PR làm API thêm request mẫu ở `apps/api/http` và bỏ chữ "Khung" ở dòng tương ứng.
+
+| Phương thức | Đường dẫn                                              | Quyền                | Việc                                                                                   | Đợt; quy tắc      |
+| ----------- | ------------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------------- | ----------------- |
+| PUT         | `/classes/{classId}/members/{accountId}/role`          | Chủ nhóm             | Đặt hoặc thôi Admin (`SetClassMemberRoleRequest`), trả `ClassMemberView`               | 2; RB-142, RB-125 |
+| DELETE      | `/me/classes/{classId}`                                | Admin, Thành viên    | Rời nhóm, `204`                                                                        | 2; RB-143         |
+| GET         | `/public-classes`                                      | Mở                   | Nhóm trong Cộng đồng (`PublicClassSummary`), tìm `q`, lọc `privacy`, phân trang        | 3; RB-145         |
+| GET         | `/public-classes/{classId}`                            | Mở                   | Trang giới thiệu (`PublicClassDetail`)                                                 | 3; RB-145         |
+| GET         | `/public-classes/{classId}/assignments`                | Mở                   | Bài của nhóm Công khai (`PublicClassAssignment`), phân trang                           | 3; RB-145         |
+| POST        | `/public-classes/{classId}/join`                       | Tài khoản thường     | Tham gia hoặc xin vào (`JoinClassRequest`), trả `JoinClassResponse`                    | 3; RB-144         |
+| DELETE      | `/public-classes/{classId}/join`                       | Tài khoản thường     | Huỷ yêu cầu đang chờ của mình, `204`                                                   | 3; RB-144         |
+| GET         | `/classes/{classId}/join-requests`                     | Chủ nhóm, Admin      | Yêu cầu đang chờ (`ClassJoinRequestView`), cũ nhất trước, phân trang                   | 3; RB-144         |
+| POST        | `/classes/{classId}/join-requests/{requestId}/approve` | Chủ nhóm, Admin      | Duyệt, trả `ClassMemberView`                                                           | 3; RB-144         |
+| POST        | `/classes/{classId}/join-requests/{requestId}/reject`  | Chủ nhóm, Admin      | Từ chối, `204`                                                                         | 3; RB-144         |
+| POST        | `/classes/{classId}/join-requests/approve-all`         | Chủ nhóm, Admin      | Duyệt cả trong hạn mức (`ApproveAllJoinRequestsResponse`)                              | 3; RB-144, RB-125 |
+| POST        | `/public-classes/{classId}/reports`                    | Đăng nhập            | Báo cáo nhóm (`ReportClassRequest`), trả `ClassReportReceipt`                          | 3; RB-148         |
+| GET         | `/platform-admin/class-report-queue`                   | Quản trị nền tảng    | Nhóm có báo cáo chưa xử lý (`ClassReportQueueItem`), nhiều báo cáo trước               | 3; RB-148         |
+| GET         | `/platform-admin/classes/{classId}`                    | Quản trị nền tảng    | Giới thiệu nhóm và các báo cáo (`PlatformClassView`)                                   | 3; RB-148         |
+| GET         | `/platform-admin/classes/{classId}/posts`              | Quản trị nền tảng    | Bảng tin (`PublicClassPostView`), phân trang; có từ đợt 4                              | 4; RB-148         |
+| POST        | `/platform-admin/classes/{classId}/hide`               | Quản trị nền tảng    | Ẩn, body `PlatformDecisionRequest`; đóng các báo cáo đang chờ, trả `PlatformClassView` | 3; RB-148         |
+| POST        | `/platform-admin/classes/{classId}/unhide`             | Quản trị nền tảng    | Bỏ ẩn, trả `PlatformClassView`                                                         | 3; RB-148         |
+| POST        | `/platform-admin/classes/{classId}/reports/dismiss`    | Quản trị nền tảng    | Bỏ qua các báo cáo đang chờ, trả `PlatformClassView`                                   | 3; RB-148         |
+| GET         | `/classes/{classId}/posts`                             | Người trong nhóm     | Bảng tin (`ClassPostView`), mới nhất trước, phân trang                                 | 4; RB-147         |
+| GET         | `/public-classes/{classId}/posts`                      | Mở                   | Bảng tin nhóm Công khai (`PublicClassPostView`), phân trang                            | 4; RB-145, RB-147 |
+| POST        | `/classes/{classId}/posts`                             | Chủ nhóm, Admin      | Viết thông báo (`SaveClassPostRequest`), trả `201` `ClassPostView`                     | 4; RB-147         |
+| PATCH       | `/classes/{classId}/posts/{postId}`                    | Người viết           | Sửa thông báo của mình                                                                 | 4; RB-147         |
+| DELETE      | `/classes/{classId}/posts/{postId}`                    | Người viết, Chủ nhóm | Xoá thông báo, `204`                                                                   | 4; RB-147         |
+
+Đổi ở endpoint có sẵn:
+
+- Đợt 2: `GET /classes` trả nhóm mình là Chủ nhóm hoặc Admin, phân biệt bằng `myRole`; `GET /classes/{classId}` thêm `adminCount`, `adminLimit`; `ClassMemberView.role`; `MyClassView.staff`; `AssignmentSummary` thêm `assignedByName`, `canManage`. Quyền từng thao tác theo bảng ở BRD mục 7.12.
+- Đợt 3: `PATCH /classes/{classId}` nhận thêm `description`, `privacy`, `listed`; `ClassSummary` thêm `privacy`, `pendingRequestCount`; `ClassDetail` thêm `description`, `listed`, `hiddenAt`, `hiddenReason` (hai trường cuối chỉ cho Chủ nhóm).
+- Đợt 4: `POST /assignments` nhận `note`, là câu nhắn vào mục giao bài trên bảng tin.
+
+Quy tắc trả lời:
+
+- `POST …/join`: máy chủ xét loại nhóm lúc nhận, nên nhóm vừa đổi sang Riêng tư thì trả `PENDING` thay vì cho vào. Người từng bị loại khỏi nhóm Công khai cũng nhận `PENDING`. Đang là thành viên hay đang chờ mà gọi lại thì trả trạng thái hiện tại, không tạo trùng. Bị từ chối chưa đủ 24 giờ: `409 CLASS_JOIN_RETRY_LATER`. Hết chỗ: `422 CLASS_FULL`. Lớp lưu trữ: `409 CLASS_ARCHIVED`.
+- Nhóm Riêng tư trả cùng một lỗi `403 CLASS_PRIVATE` cho bài và bảng tin, dù có hay không có nội dung (RB-145).
+- Nhóm bị ẩn, nhóm Riêng tư chưa bật "Hiện trong Cộng đồng", nhóm có chủ hay chỗ chứa bị khoá không có trong `GET /public-classes`. Nhóm bị ẩn trả `404 CLASS_NOT_FOUND` ở mọi đường dẫn `/public-classes/{classId}` và `404 CLASS_CODE_INVALID` khi nhập mã. Nhóm Riêng tư chưa hiện trong Cộng đồng vẫn mở được bằng đường dẫn, để người có link xin vào.
+- Phản hồi của `/public-classes` không bao giờ có PIN, câu hỏi, đáp án, tên thành viên, điểm hay email (AC-82). Dùng câu truy vấn riêng, không lấy phản hồi của thành viên rồi xoá bớt trường (ADR-0017 quyết định 5).
+- Đặt Admin: quá số Admin của gói thì `422 PLAN_LIMIT_REACHED`; người chưa kích hoạt tài khoản thì `422 CLASS_MEMBER_NOT_ACTIVATED`; người gọi không phải Chủ nhóm thì `403 NOT_OWNER`.
+- Nhóm bị ẩn mà Chủ nhóm bật `listed` hoặc chuyển sang Công khai: `409 CLASS_HIDDEN`.
+- Báo cáo nhóm của mình: `403 CLASS_REPORT_OWN`; báo cáo lần hai: `409 CLASS_ALREADY_REPORTED`.
+- Yêu cầu đã xử lý hoặc đã huỷ: `404 CLASS_JOIN_REQUEST_NOT_FOUND`. Mục bảng tin do hệ thống thêm không sửa, không xoá được: `404 CLASS_POST_NOT_FOUND`.
+- Duyệt, từ chối, có người xin vào, bị ẩn và thông báo mới đều gửi thông báo trong ứng dụng, không gửi email.
+
 ### Assignments (E5, SCRUM-93)
 
 | Phương thức | Đường dẫn                                                                | Quyền            | Việc                                                                  | Màn, quy tắc                     |

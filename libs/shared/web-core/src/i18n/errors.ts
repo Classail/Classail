@@ -94,6 +94,16 @@ export const ERROR_MESSAGES_EN: Record<
   CLASS_ARCHIVED: 'This class is archived.',
   CLASS_NOT_ARCHIVED: "This class isn't archived.",
   CLASS_CODE_INVALID: 'This class code is invalid or no longer open.',
+  CLASS_PRIVATE: 'This group is private. Join it to see its content.',
+  CLASS_HIDDEN: "This group is hidden and can't be listed in Community.",
+  CLASS_MEMBER_NOT_ACTIVATED:
+    "This person hasn't activated their account yet, so they can't be an admin.",
+  CLASS_JOIN_REQUEST_NOT_FOUND: 'This request is no longer waiting.',
+  CLASS_JOIN_RETRY_LATER:
+    'Your last request was declined. You can ask again 24 hours after that.',
+  CLASS_REPORT_OWN: "You can't report your own group.",
+  CLASS_ALREADY_REPORTED: "You've already reported this group.",
+  CLASS_POST_NOT_FOUND: "We couldn't find this post.",
   ASSIGNMENT_NOT_FOUND: "We couldn't find this assignment.",
   ASSIGNMENT_CLOSED: 'This assignment is closed.',
   NOT_A_RECIPIENT: "This assignment wasn't given to you.",
