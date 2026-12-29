@@ -2,12 +2,14 @@
 import type { AvatarView } from './accounts';
 import type {
   ClassMemberRole,
+  ClassOwnerView,
   ClassPrivacy,
   ClassRole,
   ClassStaffView,
 } from './groups';
 import type { Id, IsoDate } from './http';
 import type { LiveForm } from './live';
+import type { PlanFeature } from './platform-system';
 import type { MemberStatus } from './statuses';
 import type { Semester } from './subjects';
 
@@ -51,6 +53,14 @@ export interface ClassSummary {
   privacy?: ClassPrivacy;
   /** Số người chờ duyệt vào nhóm (đợt 3, RB-144). */
   pendingRequestCount?: number;
+  /** Yêu cầu chờ lâu nhất gửi lúc này; null khi không có ai chờ (đợt 3). */
+  oldestPendingRequestAt?: IsoDate | null;
+  /**
+   * Tính năng Pro của nhóm theo gói của Chủ nhóm, và phần chỉ còn xem sau khi Pro hết hạn (đợt 2, RB-126, RB-134).
+   * Admin không được xét theo gói của mình; thiếu thì người gọi là Chủ nhóm, đọc `MeResponse.plan`.
+   */
+  features?: PlanFeature[];
+  readOnlyFeatures?: PlanFeature[];
 }
 
 /** GET /classes/{id} (T-12) */
@@ -62,6 +72,8 @@ export interface ClassDetail extends ClassSummary {
   /** Số Admin đang có và tối đa theo gói của Chủ nhóm (đợt 2, RB-125). */
   adminCount?: number;
   adminLimit?: number;
+  /** Chủ nhóm, để Admin thấy trong danh sách thành viên (đợt 2, RB-142). */
+  owner?: ClassOwnerView;
   /** Mô tả nhóm, rỗng khi chưa viết (đợt 3, DR-38). */
   description?: string;
   /** Hiện trong Cộng đồng; nhóm Công khai luôn true (đợt 3, RB-145). */
@@ -76,6 +88,10 @@ export interface CreateClassRequest {
   name: string;
   /** Loại nhóm, bắt buộc, không đổi được sau khi tạo (RB-127). */
   kind: ClassKind;
+  /** Tối đa CLASS_DESCRIPTION_MAX_LENGTH ký tự sau khi trim (đợt 3). */
+  description?: string;
+  /** Bỏ trống là PRIVATE (đợt 3, RB-144). */
+  privacy?: ClassPrivacy;
 }
 
 /** PATCH /classes/{id}. Loại nhóm không đổi được (RB-127). */
@@ -209,6 +225,8 @@ export interface MyClassView {
   archived: boolean;
   memberCount: number;
   joinedAt: IsoDate;
+  /** Công khai hay Riêng tư (đợt 3, RB-144). */
+  privacy?: ClassPrivacy;
   /** Chủ nhóm và các Admin (đợt 2, RB-142); thành viên không thấy danh sách thành viên khác. */
   staff?: ClassStaffView[];
 }

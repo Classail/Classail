@@ -32,8 +32,8 @@
 
 ## Đổi ở endpoint có sẵn
 
-- Đợt 2: `GET /classes` trả nhóm mình là Chủ nhóm hoặc Admin, phân biệt bằng `myRole`; `GET /classes/{classId}` thêm `adminCount`, `adminLimit`; `ClassMemberView.role`; `MyClassView.staff`; `AssignmentSummary` thêm `assignedByName`, `canManage`. Quyền từng thao tác theo bảng ở BRD mục 7.12.
-- Đợt 3: `PATCH /classes/{classId}` nhận thêm `description`, `privacy`, `listed`; `ClassSummary` thêm `privacy`, `pendingRequestCount`; `ClassDetail` thêm `description`, `listed`, `hiddenAt`, `hiddenReason` (hai trường cuối chỉ cho Chủ nhóm).
+- Đợt 2: `GET /classes` trả nhóm mình là Chủ nhóm hoặc Admin, phân biệt bằng `myRole`; `ClassSummary` thêm `features`, `readOnlyFeatures` theo gói của Chủ nhóm; `GET /classes/{classId}` thêm `adminCount`, `adminLimit`, `owner`; `ClassMemberView.role`; `MyClassView.staff`; `AssignmentSummary` thêm `assignedByName`, `canManage`; `GET /activities?classId=` trả hoạt động của cả nhóm kèm `assignedByName` (không có `classId` thì vẫn chỉ hoạt động của mình); báo cáo thêm `canManage`. Quyền từng thao tác theo bảng ở BRD mục 7.12.
+- Đợt 3: `POST /classes` nhận thêm `description`, `privacy`; `PATCH /classes/{classId}` nhận thêm `description`, `privacy`, `listed`; `ClassSummary` thêm `privacy`, `pendingRequestCount`, `oldestPendingRequestAt`; `MyClassView` thêm `privacy`; `ClassDetail` thêm `description`, `listed`, `hiddenAt`, `hiddenReason` (hai trường cuối chỉ cho Chủ nhóm).
 - Đợt 4: `POST /assignments` nhận `note`, là câu nhắn vào mục giao bài trên bảng tin.
 
 ## Quy tắc trả lời

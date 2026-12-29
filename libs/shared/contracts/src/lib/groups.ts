@@ -31,6 +31,13 @@ export interface ClassStaffView {
   avatar: AvatarView | null;
 }
 
+/** Chủ nhóm trong danh sách thành viên, chỉ trả cho Chủ nhóm và Admin. */
+export interface ClassOwnerView {
+  name: string;
+  email: string;
+  avatar: AvatarView | null;
+}
+
 // ---------- Công khai, Riêng tư, Cộng đồng (đợt 3, RB-144, RB-145) ----------
 
 export const CLASS_PRIVACIES = ['PUBLIC', 'PRIVATE'] as const;
@@ -51,13 +58,15 @@ export interface PublicClassQuery {
   pageSize?: number;
 }
 
-/** Quan hệ của người gọi với nhóm. Khách: role, pendingSince và retryAt đều null. */
+/** Quan hệ của người gọi với nhóm. Khách: mọi trường đều null. */
 export interface ClassViewerState {
   role: ClassRole | null;
   /** Đang có yêu cầu chờ duyệt, gửi lúc này. */
   pendingSince: IsoDate | null;
   /** Vừa bị từ chối: gửi lại được từ lúc này. */
   retryAt: IsoDate | null;
+  /** Đã báo cáo nhóm lúc này; mỗi người một lần mỗi nhóm (RB-148). */
+  reportedAt: IsoDate | null;
 }
 
 /** GET /public-classes: một nhóm trong Cộng đồng. Chỉ gồm các trường người ngoài được thấy (RB-145). */
@@ -87,6 +96,7 @@ export interface PublicClassAssignment {
   timeLimitMinutes: number | null;
   submittedCount: number;
   openedAt: IsoDate;
+  closedAt: IsoDate | null;
 }
 
 /** POST /public-classes/{classId}/join: Tham gia hoặc Xin vào nhóm, máy chủ quyết định theo loại nhóm lúc nhận. */
@@ -202,6 +212,8 @@ export interface PublicClassPostView {
 
 export interface ClassPostAuthor {
   name: string;
+  /** Vai trò hiện tại; null khi người viết không còn quản lý nhóm. */
+  role: Exclude<ClassRole, 'MEMBER'> | null;
   avatar: AvatarView | null;
 }
 
@@ -211,6 +223,9 @@ export interface ClassPostAssignment {
   status: AssignmentStatus;
   questionCount: number;
   timeLimitMinutes: number | null;
+  closedAt: IsoDate | null;
+  /** Số người đã nộp, gồm lượt bị chốt khi đóng. */
+  submittedCount: number;
 }
 
 /** Không có PIN: người ngoài cũng nhận kiểu này. */
@@ -218,6 +233,8 @@ export interface ClassPostLive {
   id: Id;
   title: string;
   status: LiveSessionStatus;
+  participantCount: number;
+  endedAt: IsoDate | null;
 }
 
 /** GET /classes/{classId}/posts: mục bảng tin cho người trong nhóm, mới nhất trước. */
@@ -228,6 +245,12 @@ export interface ClassPostView extends PublicClassPostView {
   canDelete: boolean;
   /** Trạng thái làm bài của chính người gọi; null khi không được giao hoặc mục không gắn bài. */
   myAssignmentStatus: CompletionStatus | null;
+  /** Số câu mình đã trả lời; null khi chưa bắt đầu hoặc không được giao. */
+  myAnsweredCount: number | null;
+  /** Điểm thang 10 của mình ở mục RESULT, sau khi công bố; null khi không có điểm. */
+  myGrade10: number | null;
+  /** Số người được giao, chỉ trả cho Chủ nhóm và Admin. */
+  recipientCount: number | null;
   /** PIN để vào phòng, chỉ trả cho người trong nhóm khi phiên chưa kết thúc. */
   livePin: string | null;
 }

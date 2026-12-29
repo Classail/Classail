@@ -175,8 +175,8 @@ export interface AssignmentSummary {
   timeLimitMinutes?: number | null;
   /** Luôn trả; null là không bật (RB-107). */
   antiCheat?: AntiCheatSettings | null;
-  /** Người giao bài (nhóm đợt 2, RB-143). */
-  assignedByName?: string;
+  /** Người giao bài; null khi chính người gọi giao (nhóm đợt 2, RB-143). */
+  assignedByName?: string | null;
   /** false: Admin xem bài của người khác, chỉ được xem báo cáo (RB-143). Thiếu thì là true. */
   canManage?: boolean;
 }

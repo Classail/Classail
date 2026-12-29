@@ -36,6 +36,8 @@ export interface ActivityView {
   recipientCount: number | null;
   createdAt: IsoDate;
   endedAt: IsoDate | null;
+  /** Người giao bài hoặc mở phiên; null khi là chính người gọi (nhóm đợt 2, RB-143). */
+  assignedByName?: string | null;
 }
 
 /** Một dòng bảng xếp hạng; đồng điểm đồng hạng 1, 1, 3 (RB-28). */
@@ -120,6 +122,8 @@ export interface ActivityReport {
   averageAccuracy: number;
   participants: ParticipantResultRow[];
   questions: QuestionStat[];
+  /** false: Admin xem báo cáo của người khác, không chấm lại được (nhóm đợt 2, RB-143). Thiếu thì là true. */
+  canManage?: boolean;
   createdAt: IsoDate;
   endedAt: IsoDate | null;
 }
