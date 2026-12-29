@@ -462,12 +462,14 @@ export function GroupMembers({
         </section>
       </div>
       {!cls.archived && (
-        <JoinCode
-          onFail={onFail}
-          cls={cls}
-          onChange={onChange}
-          onShowQr={() => setQr(true)}
-        />
+        <aside className="gside">
+          <JoinCode
+            onFail={onFail}
+            cls={cls}
+            onChange={onChange}
+            onShowQr={() => setQr(true)}
+          />
+        </aside>
       )}
 
       {qr && <JoinQrDialog cls={cls} onClose={() => setQr(false)} />}

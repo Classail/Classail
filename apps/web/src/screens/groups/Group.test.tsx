@@ -7,6 +7,7 @@ import type {
   ClassGradebook,
   ClassJoinRequestView,
   ClassMemberView,
+  ClassPostView,
   MyAssignmentView,
 } from '@classail/contracts';
 import { ApiError } from '@classail/web-core/api';
@@ -32,6 +33,8 @@ let search: URLSearchParams;
 /** Nhóm có trang giới thiệu cho người ngoài. */
 let introduced: boolean;
 let requests: ClassJoinRequestView[];
+/** null: máy chủ chưa có bảng tin (404). */
+let posts: ClassPostView[] | null;
 const apiMock = jest.fn();
 const nav = jest.fn();
 
@@ -136,6 +139,35 @@ const gradebook = (): ClassGradebook => ({
     average10: null,
   })),
 });
+const post = (over: Partial<ClassPostView> = {}): ClassPostView => ({
+  id: 'p1',
+  kind: 'ANNOUNCEMENT',
+  author: { name: 'Phạm Gia Huy', role: 'ADMIN', avatar: null },
+  text: 'Phòng máy đổi sang I.51 từ tuần này.',
+  createdAt: '2026-12-22T02:00:00.000Z',
+  editedAt: null,
+  assignment: null,
+  live: null,
+  canEdit: true,
+  canDelete: true,
+  isMine: false,
+  myAssignmentStatus: null,
+  myAnsweredCount: null,
+  myGrade10: null,
+  recipientCount: null,
+  livePin: null,
+  ...over,
+});
+const work = (over = {}) => ({
+  id: 'b1',
+  title: 'Vòng lặp và mảng',
+  status: 'OPEN' as const,
+  questionCount: 12,
+  timeLimitMinutes: null,
+  closedAt: null,
+  submittedCount: 11,
+  ...over,
+});
 const activity = (over: Partial<ActivityView>): ActivityView => ({
   id: 'a1',
   type: 'ASSIGNMENT',
@@ -194,6 +226,7 @@ beforeEach(() => {
   };
   introduced = false;
   requests = [];
+  posts = null;
   search = new URLSearchParams();
   usePlanDialog.setState({ feature: null });
   nav.mockReset();
@@ -207,6 +240,26 @@ beforeEach(() => {
         query?: Record<string, string>;
       },
     ) => {
+      if (path.startsWith(`/classes/${ID}/posts`)) {
+        if (!posts) throw new ApiError(404, 'NOT_FOUND', 'Không có');
+        const id = path.split('/posts/')[1];
+        if (opts?.method === 'POST')
+          return post({
+            id: 'p-new',
+            text: (opts.body as { text: string }).text,
+          });
+        if (opts?.method === 'PATCH')
+          return post({
+            id,
+            text: (opts.body as { text: string }).text,
+            editedAt: '2026-12-22T04:00:00.000Z',
+          });
+        if (opts?.method === 'DELETE') {
+          posts = posts.filter((x) => x.id !== id);
+          return undefined;
+        }
+        return listOf(posts);
+      }
       if (path === '/me/classes') return joined;
       if (path === `/me/classes/${ID}`) return undefined;
       if (path === '/me/assignments') return mine;
@@ -1121,5 +1174,335 @@ describe('Nhóm bị quản trị nền tảng ẩn (NH-29, RB-148)', () => {
     expect(
       screen.queryByRole('button', { name: 'Hiện trong Cộng đồng' }),
     ).toBeNull();
+  });
+});
+
+describe('Bảng tin (NH-09, NH-12, NH-21 đến NH-24, RB-147)', () => {
+  const member = (over = {}) => {
+    server = null;
+    joined = [
+      {
+        id: ID,
+        name: 'CSC10004 · Nhóm 2',
+        teacherName: 'Nguyễn Thu Hà',
+        memberCount: 30,
+        archived: false,
+        staff: [{ name: 'Nguyễn Thu Hà', role: 'OWNER', avatar: null }],
+        ...over,
+      },
+    ];
+  };
+
+  it('mở đầu tiên với mọi vai trò; máy chủ chưa có thì giữ các tab như trước', async () => {
+    posts = [];
+    const { unmount } = render(<Group />);
+    expect((await tabNames())[0]).toBe('Bảng tin');
+    expect(await screen.findByText('Bảng tin chưa có gì')).toBeInTheDocument();
+    unmount();
+
+    member();
+    const second = render(<Group />);
+    expect(await tabNames()).toEqual(['Bảng tin', 'Bài và điểm']);
+    second.unmount();
+
+    posts = null;
+    render(<Group />);
+    expect(await tabNames()).toEqual(['Bài và điểm']);
+  });
+
+  it('lỗi tải bảng tin không che phần còn lại của nhóm', async () => {
+    const answer = apiMock.getMockImplementation();
+    apiMock.mockImplementation(async (path, opts) => {
+      if (path === `/classes/${ID}/posts`)
+        throw new ApiError(500, 'INTERNAL', 'Lỗi');
+      return answer?.(path, opts);
+    });
+    render(<Group />);
+    expect(
+      await screen.findByText('Không tải được bảng tin'),
+    ).toBeInTheDocument();
+    await openTab(/Bài tập/);
+    expect(await screen.findByText('Nhóm chưa có bài nào')).toBeInTheDocument();
+  });
+
+  it('viết thông báo: chữ trống thì báo, đóng hộp thoại không mất phần đang viết, đăng xong lên đầu', async () => {
+    const user = userEvent.setup();
+    if (server) server = { ...server, privacy: 'PRIVATE' };
+    roster = [student('s1', 'Nguyễn Đạt'), student('s2', 'Trần Bình')];
+    posts = [post()];
+    render(<Group />);
+    const compose = await screen.findByRole('button', {
+      name: 'Viết thông báo cho nhóm',
+    });
+    await user.click(compose);
+    let dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        '2 thành viên của CSC10004 · Nhóm 2 sẽ nhận thông báo. Nhóm Riêng tư nên người ngoài không đọc được.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Đăng' }));
+    expect(
+      within(dialog).getByText('Nhập nội dung thông báo.'),
+    ).toBeInTheDocument();
+    await user.type(
+      within(dialog).getByLabelText('Nội dung'),
+      'Bài ở https://courses.fit.hcmus.edu.vn. ',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Huỷ' }));
+    await user.click(compose);
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Đăng' }));
+
+    const link = await screen.findByRole('link', {
+      name: 'https://courses.fit.hcmus.edu.vn',
+    });
+    expect(apiMock).toHaveBeenCalledWith(`/classes/${ID}/posts`, {
+      method: 'POST',
+      body: { text: 'Bài ở https://courses.fit.hcmus.edu.vn.' },
+    });
+    expect(screen.getAllByText(/Phạm Gia Huy/)).toHaveLength(2);
+    expect(link.closest('li')?.previousElementSibling).toBeNull();
+  });
+
+  it('sửa thì có nhãn đã sửa; xoá phải xác nhận; menu theo quyền máy chủ trả', async () => {
+    const user = userEvent.setup();
+    posts = [
+      post(),
+      post({ id: 'p2', text: 'Nghỉ học thứ Sáu.', canEdit: false }),
+      post({
+        id: 'p3',
+        text: null,
+        canEdit: false,
+        canDelete: false,
+        kind: 'ASSIGNMENT',
+        assignment: work(),
+      }),
+    ];
+    render(<Group />);
+    await screen.findByText('Nghỉ học thứ Sáu.');
+    const menus = screen.getAllByRole('button', { name: /^Thao tác với/ });
+    expect(menus).toHaveLength(2);
+    await user.click(menus[0]);
+    await user.click(await screen.findByRole('menuitem', { name: 'Sửa' }));
+    const box = await screen.findByLabelText('Nội dung');
+    await user.clear(box);
+    await user.type(box, 'Phòng máy I.52.');
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    const edited = (await screen.findByText('Phòng máy I.52.')).closest('li');
+    expect(edited).toHaveTextContent('đã sửa');
+
+    await user.click(menus[1]);
+    expect(await screen.findByRole('menuitem', { name: 'Xoá' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Sửa' })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Xoá' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Phạm Gia Huy, đăng 22/12');
+    expect(dialog).toHaveTextContent('Nghỉ học thứ Sáu.');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Xoá thông báo' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('Nghỉ học thứ Sáu.')).toBeNull(),
+    );
+    expect(apiMock).toHaveBeenCalledWith(`/classes/${ID}/posts/p2`, {
+      method: 'DELETE',
+    });
+  });
+
+  it('người quản lý: theo dõi bài, xem báo cáo, chỉ vào phòng mình mở', async () => {
+    const live = {
+      id: 'l1',
+      title: 'Ôn tập',
+      status: 'RUNNING' as const,
+      participantCount: 14,
+      endedAt: null,
+    };
+    posts = [
+      post({ id: 'p1', kind: 'LIVE', live, isMine: true }),
+      post({ id: 'p2', kind: 'LIVE', live: { ...live, id: 'l2' } }),
+      post({
+        id: 'p3',
+        kind: 'ASSIGNMENT',
+        assignment: work(),
+        recipientCount: 18,
+      }),
+      post({
+        id: 'p4',
+        kind: 'RESULT',
+        text: null,
+        assignment: work({
+          id: 'b2',
+          status: 'CLOSED',
+          closedAt: '2026-12-18T02:00:00.000Z',
+          submittedCount: 16,
+        }),
+        recipientCount: 18,
+      }),
+    ];
+    render(<Group />);
+    expect(await screen.findByText('12 câu, 11/18 đã nộp')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Theo dõi' })).toHaveAttribute(
+      'href',
+      '/teacher/assignments/b1',
+    );
+    expect(screen.getByText('Đã công bố kết quả.')).toBeInTheDocument();
+    expect(screen.getByText('16/18 đã nộp, đóng 18/12')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem báo cáo' })).toHaveAttribute(
+      'href',
+      '/activities/b2/report',
+    );
+    expect(screen.getAllByRole('link', { name: 'Vào phòng' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Vào phòng' })).toHaveAttribute(
+      'href',
+      '/host/l1',
+    );
+  });
+
+  it('Thành viên: chỉ đọc; vào phòng, làm tiếp, xem kết quả của mình; bài cần làm và người quản lý ở cột bên', async () => {
+    member();
+    mine = [task({ id: 'b1', title: 'Bảng băm' })];
+    const own = { canEdit: false, canDelete: false };
+    posts = [
+      post({
+        ...own,
+        id: 'p1',
+        kind: 'LIVE',
+        live: {
+          id: 'l1',
+          title: 'Ôn tập',
+          status: 'RUNNING',
+          participantCount: 14,
+          endedAt: null,
+        },
+        livePin: '123456',
+      }),
+      post({
+        ...own,
+        id: 'p2',
+        kind: 'ASSIGNMENT',
+        assignment: work(),
+        myAssignmentStatus: 'IN_PROGRESS',
+        myAnsweredCount: 3,
+      }),
+      post({
+        ...own,
+        id: 'p3',
+        kind: 'RESULT',
+        text: null,
+        assignment: work({ id: 'b2', status: 'CLOSED' }),
+        myAssignmentStatus: 'SUBMITTED',
+        myGrade10: 7,
+      }),
+      // Đóng trước khi vào nhóm: không được giao nên không có nút.
+      post({
+        ...own,
+        id: 'p4',
+        kind: 'ASSIGNMENT',
+        assignment: work({ id: 'b0', title: 'Bài cũ', status: 'CLOSED' }),
+      }),
+    ];
+    render(<Group />);
+    expect(
+      await screen.findByRole('link', { name: 'Vào phòng' }),
+    ).toHaveAttribute('href', expect.stringContaining('/join?pin=123456'));
+    expect(
+      screen.queryByRole('button', { name: /Viết thông báo|Thao tác/ }),
+    ).toBeNull();
+    expect(screen.getByText('12 câu, bạn đã làm 3 câu')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Làm tiếp' })).toHaveAttribute(
+      'href',
+      '/learn/assignments/b1',
+    );
+    expect(screen.getByText('Điểm của bạn: 7,0')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem kết quả' })).toHaveAttribute(
+      'href',
+      '/learn/assignments/b2/result',
+    );
+    expect(
+      within(
+        screen.getByText('Bài cũ').closest('li') as HTMLElement,
+      ).queryByRole('link'),
+    ).toBeNull();
+    const todo = await screen.findByRole('region', { name: 'Bài cần làm' });
+    expect(
+      within(todo).getByRole('link', { name: 'Bảng băm' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Người quản lý' })).getByText(
+        'Nguyễn Thu Hà',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('bài đã công bố rồi mở lại: không báo là không có điểm, nói rõ kết quả đang ẩn (RB-105)', async () => {
+    member();
+    const result = {
+      canEdit: false,
+      canDelete: false,
+      kind: 'RESULT' as const,
+      text: null,
+    };
+    posts = [
+      post({
+        ...result,
+        id: 'p1',
+        assignment: work({ id: 'b1' }),
+        myAssignmentStatus: 'SUBMITTED',
+      }),
+      post({
+        ...result,
+        id: 'p2',
+        assignment: work({ id: 'b2' }),
+        myAssignmentStatus: 'NOT_STARTED',
+      }),
+    ];
+    render(<Group />);
+    expect(await screen.findByText('12 câu, bạn đã nộp')).toBeInTheDocument();
+    expect(screen.getByText('12 câu, bạn chưa làm')).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Bài đã mở lại. Kết quả hiện lại khi bài đóng.'),
+    ).toHaveLength(2);
+    expect(screen.queryByText('Đã công bố kết quả.')).toBeNull();
+    expect(screen.queryByText('Bạn không có điểm ở bài này')).toBeNull();
+  });
+
+  it('cột bên của người quản lý: duyệt nhanh, mở tab Thành viên', async () => {
+    const user = userEvent.setup();
+    posts = [];
+    if (server) server = { ...server, pendingRequestCount: 1 };
+    requests = [
+      {
+        id: 'r1',
+        accountId: 'x1',
+        name: 'Đỗ Khánh Linh',
+        email: 'linh@student.hcmus.edu.vn',
+        avatar: null,
+        message: null,
+        requestedAt: '2026-12-22T02:00:00.000Z',
+      } as ClassJoinRequestView,
+    ];
+    render(<Group />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Duyệt Đỗ Khánh Linh' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: /Chờ duyệt/ })).toBeNull(),
+    );
+    expect(apiMock).toHaveBeenCalledWith(
+      `/classes/${ID}/join-requests/r1/approve`,
+      { method: 'POST' },
+    );
+  });
+
+  it('nhóm đã lưu trữ: đọc được, không viết', async () => {
+    if (server) server = { ...server, archived: true };
+    posts = [post()];
+    render(<Group />);
+    expect(await screen.findByText(/Phòng máy đổi sang/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Viết thông báo cho nhóm' }),
+    ).toBeNull();
+    expect(screen.queryByText('T6WX3N')).toBeNull();
   });
 });

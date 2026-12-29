@@ -960,7 +960,7 @@
   .community-side {
     gap: 28px;
   }
-  .community-side > section {
+  .gside > section {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -977,6 +977,88 @@
   }
   .user-text {
     white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  /* Ô viết thông báo: nút trông như ô nhập, bấm thì mở hộp thoại. */
+  .composer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 7px 14px 7px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: var(--input-bg);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .composer:hover {
+    border-color: var(--primary);
+  }
+  .post-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .post-top > .btn {
+    margin-block: -8px;
+  }
+  .post-text a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .post-attach > .row-text {
+    flex: 1 1 200px;
+  }
+  .gside .link-button {
+    align-self: flex-start;
+    text-align: left;
+  }
+  .posts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .composer + .posts {
+    margin-top: 20px;
+  }
+  /* Bài sắp xoá, nhắc lại trong hộp hỏi. */
+  .post-quote {
+    max-height: 160px;
+    overflow-y: auto;
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--muted) 35%, var(--surface));
+    font-size: 14px;
+    line-height: 21px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .side-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .side-list > li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+  }
+  .side-list > li:first-child {
+    border-top: 0;
+  }
+  .side-list a {
+    min-width: 0;
     overflow-wrap: anywhere;
   }
   /* Bảng tin nhóm: mỗi mục một dòng kẻ, hoạt động gắn kèm nằm trong khung riêng. */
@@ -1350,6 +1432,10 @@
     }
   }
   @media (max-width: 767.98px) {
+    /* Nút xuống dòng riêng: chữ của nút không khung thẳng hàng với tên bài. */
+    .post-attach > .btn-ghost {
+      margin-inline-start: -14px;
+    }
     .ghead {
       gap: 14px;
       align-items: flex-start;

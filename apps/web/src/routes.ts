@@ -89,7 +89,7 @@ export const P = {
   groups: '/groups', // NH-07
   groupNew: '/groups/new', // NH-08
   /** Trang một nhóm, tab hiện theo vai trò (NH-10 đến NH-13); `tab` không hợp với vai trò thì mở tab đầu. */
-  group: (id: string, tab?: 'members' | 'grades' | 'settings') =>
+  group: (id: string, tab?: 'members' | 'grades' | 'settings' | 'mine') =>
     tab ? `/groups/${id}?tab=${tab}` : `/groups/${id}`,
   classLearner: (classId: string, accountId: string) =>
     `/groups/${classId}/learners/${accountId}`, // T-13

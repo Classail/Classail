@@ -37,6 +37,8 @@ import { P } from '../../routes';
 import { classQueryKey, leaveClass } from '../teacher/classApi';
 import { ClassGradebook } from '../teacher/ClassGradebook';
 import { dmy } from '../teacher/format';
+import { ManagerSide, MemberSide } from './FeedSide';
+import { GroupFeed, hasFeed, useGroupFeed, type Feed } from './GroupFeed';
 import { GroupHeading } from './GroupHeading';
 import { GroupMembers } from './GroupMembers';
 import { GroupSettings, type SettingsDraft } from './GroupSettings';
@@ -48,8 +50,8 @@ import { useAction } from './useAction';
 import { usePageName } from '@/lib/pageTitle';
 
 /**
- * Trang một nhóm cho mọi vai trò (NH-09 đến NH-13, RB-149): Chủ nhóm có Bài tập, Thành viên, Bảng điểm, Cài đặt; Admin
- * như Chủ nhóm trừ Cài đặt; Thành viên có Bài và điểm. Máy chủ quyết vai trò: đọc được GET /classes/{id} là Chủ nhóm
+ * Trang một nhóm cho mọi vai trò (NH-09 đến NH-13, RB-149): Chủ nhóm có Bảng tin, Bài tập, Thành viên, Bảng điểm, Cài
+ * đặt; Admin như Chủ nhóm trừ Cài đặt; Thành viên có Bảng tin, Bài và điểm. Máy chủ quyết vai trò: đọc được GET /classes/{id} là Chủ nhóm
  * hoặc Admin (`myRole`), có trong GET /me/classes là Thành viên (RB-142); người ngoài sang trang giới thiệu nhóm.
  */
 export default function Group() {
@@ -62,6 +64,10 @@ export default function Group() {
     { enabled: !!me && !!classId },
   );
   const data = q.data;
+  const feed = useGroupFeed(classId, !!me && !!classId);
+  // Chờ bảng tin một lần để biết tab đầu là gì; sau đó tải lại bảng tin không che cả trang.
+  const [opened, setOpened] = useState(false);
+  if (!opened && data && feed.state !== 'loading') setOpened(true);
   usePageName(
     data?.role === 'manager'
       ? data.cls.name
@@ -70,11 +76,12 @@ export default function Group() {
         : undefined,
   );
 
-  if (data?.role === 'manager')
+  if (opened && data?.role === 'manager')
     return (
       <ManagedGroup
         key={data.cls.id}
         cls={data.cls}
+        feed={feed}
         onChange={(next) =>
           q.setData((cur) =>
             cur?.role === 'manager'
@@ -85,13 +92,14 @@ export default function Group() {
         onFail={() => void invalidateApiQueries(classQueryKey(classId))}
       />
     );
-  if (data?.role === 'member') return <MemberGroup group={data.group} />;
+  if (opened && data?.role === 'member')
+    return <MemberGroup group={data.group} feed={feed} />;
   if (data?.role === 'outsider')
     return <Navigate to={P.communityGroup(classId)} replace />;
 
   return (
     <PageShell title={t('title')}>
-      {q.state === 'loading' ? (
+      {q.state === 'loading' || data ? (
         <SkelCards n={3} />
       ) : q.state === 'error' ? (
         <ErrorState title={t('page.loadFailed')} onRetry={q.retry} />
@@ -207,14 +215,16 @@ function HiddenNotice({
   );
 }
 
-type ManagerTab = 'work' | 'members' | 'grades' | 'settings';
+type ManagerTab = 'feed' | 'work' | 'members' | 'grades' | 'settings';
 
 function ManagedGroup({
   cls,
+  feed,
   onChange,
   onFail,
 }: {
   cls: ClassDetail;
+  feed: Feed;
   onChange: (next: Partial<ClassDetail>) => void;
   onFail: () => void;
 }) {
@@ -244,6 +254,9 @@ function ManagedGroup({
 
   // Cài đặt chỉ của Chủ nhóm; nhóm đã lưu trữ không còn gì để đặt, nút Mở lại nằm ở đầu trang.
   const tabs: { id: ManagerTab; label: React.ReactNode }[] = [
+    ...(hasFeed(feed)
+      ? [{ id: 'feed' as const, label: t('page.tab.feed') }]
+      : []),
     { id: 'work', label: t('page.tab.work') },
     {
       id: 'members',
@@ -273,6 +286,8 @@ function ManagedGroup({
       : [{ id: 'settings' as const, label: t('page.tab.settings') }]),
   ];
   const tab = tabs.find((x) => x.id === params.get('tab'))?.id ?? tabs[0].id;
+  const openTab = (next: ManagerTab) =>
+    setParams(next === tabs[0].id ? {} : { tab: next }, { replace: true });
 
   /** Mở lại nhóm đã lưu trữ: nhận thành viên và hoạt động mới như trước (RB-24). */
   const unarchive = () =>
@@ -358,11 +373,24 @@ function ManagedGroup({
         label={t('page.tabs')}
         tabs={tabs}
         value={tab}
-        onChange={(next) =>
-          setParams(next === 'work' ? {} : { tab: next }, { replace: true })
-        }
+        onChange={openTab}
         gap={24}
       >
+        {tab === 'feed' && (
+          <GroupFeed
+            group={cls}
+            feed={feed}
+            manager
+            side={
+              <ManagerSide
+                cls={cls}
+                onChange={onChange}
+                onFail={onFail}
+                onRequests={() => openTab('members')}
+              />
+            }
+          />
+        )}
         {tab === 'work' && (
           <GroupWork cls={cls} onAssign={() => setPicker('assign')} />
         )}
@@ -414,9 +442,15 @@ function ManagedGroup({
   );
 }
 
-function MemberGroup({ group }: { group: MyClassView }) {
+function MemberGroup({ group, feed }: { group: MyClassView; feed: Feed }) {
   const t = useT(eGroups);
   const tc = useT(common);
+  const [params, setParams] = useSearchParams();
+  const mine = { id: 'mine' as const, label: t('page.tab.mine') };
+  const tabs = hasFeed(feed)
+    ? [{ id: 'feed' as const, label: t('page.tab.feed') }, mine]
+    : [mine];
+  const tab = tabs.find((x) => x.id === params.get('tab'))?.id ?? tabs[0].id;
   return (
     <PageShell
       title={group.name}
@@ -442,12 +476,22 @@ function MemberGroup({ group }: { group: MyClassView }) {
       <Tabs
         variant="line"
         label={t('page.tabs')}
-        tabs={[{ id: 'mine', label: t('page.tab.mine') }]}
-        value="mine"
-        onChange={() => undefined}
+        tabs={tabs}
+        value={tab}
+        onChange={(next) =>
+          setParams(next === tabs[0].id ? {} : { tab: next }, { replace: true })
+        }
         gap={24}
       >
-        <MyGroupWork group={group} />
+        {tab === 'feed' ? (
+          <GroupFeed
+            group={group}
+            feed={feed}
+            side={<MemberSide group={group} />}
+          />
+        ) : (
+          <MyGroupWork group={group} />
+        )}
       </Tabs>
     </PageShell>
   );

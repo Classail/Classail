@@ -232,6 +232,36 @@ describe('QuizHost: giao bài kèm giới hạn thời gian và chống gian l�
     });
   });
 
+  it.each([
+    ['máy chủ đã có bảng tin: gửi kèm câu nhắn (RB-147)', true],
+    ['máy chủ chưa có bảng tin: không có ô nhắn', false],
+  ])('%s', async (_name, ready) => {
+    search = new URLSearchParams('mode=assign&class=class-1');
+    classesFn.mockResolvedValue({
+      data: [{ id: 'class-1', name: 'CSC10004 · Nhóm 2', memberCount: 31 }],
+      meta: { page: 1, pageSize: 100, total: 1 },
+    });
+    apiMock.mockImplementation(async (path: string) => {
+      if (path !== '/classes/class-1/posts') return { id: 'assignment-1' };
+      if (!ready) throw new Error('404');
+      return { data: [], meta: { page: 1, pageSize: 1, total: 0 } };
+    });
+    const user = userEvent.setup();
+    render(<QuizHost />);
+    const assign = await screen.findByRole('button', {
+      name: tr(dQuizHost, 'assign'),
+    });
+    const label = tr(dQuizHost, 'note');
+    if (ready)
+      await user.type(await screen.findByLabelText(label), ' Làm trước nhé ');
+    else expect(screen.queryByLabelText(label)).toBeNull();
+    await user.click(assign);
+    const body = apiMock.mock.calls.find((c) => c[0] === '/assignments')?.[1]
+      .body;
+    expect(body.classId).toBe('class-1');
+    expect(body.note).toBe(ready ? 'Làm trước nhé' : undefined);
+  });
+
   it('gói Miễn phí bấm Chống gian lận thì thấy giới thiệu gói, bài vẫn giao được không kèm chống gian lận (RB-134)', async () => {
     me = { canTeachClasses: true, plan: plan('FREE') };
     const user = userEvent.setup();

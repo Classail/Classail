@@ -34,6 +34,8 @@ export const dQuizHost = defineMessages(
     openLinkSub: 'Ai có link và tài khoản đều làm được.',
     classesFailedAssign:
       'Chưa tải được danh sách lớp. Bạn vẫn có thể giao bằng link.',
+    note: 'Câu nhắn (không bắt buộc)',
+    noteHint: 'Hiện cùng bài trên bảng tin của nhóm.',
     dueDate: 'Hạn nộp',
     noDueDate: 'Không đặt hạn',
     dueDateHint: 'Bài mở đến khi bạn bấm Đóng bài.',
@@ -109,6 +111,8 @@ export const dQuizHost = defineMessages(
     openLinkSub: 'Anyone with the link and an account can take it.',
     classesFailedAssign:
       "Couldn't load your classes. You can still assign by link.",
+    note: 'Message (optional)',
+    noteHint: "Shown with the assignment on the group's feed.",
     dueDate: 'Due date',
     noDueDate: 'No due date',
     dueDateHint: 'The assignment stays open until you press Close assignment.',

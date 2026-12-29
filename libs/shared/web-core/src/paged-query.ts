@@ -14,6 +14,8 @@ export interface PagedQuery<T> {
   reload: () => void;
   /** Sửa tại chỗ một mục; trả null thì bỏ mục đó khỏi danh sách. */
   patch: (change: (item: T) => T | null) => void;
+  /** Thêm một mục vừa tạo lên đầu danh sách. */
+  prepend: (item: T) => void;
   loadingMore: boolean;
   moreFailed: boolean;
   loadMore: () => Promise<void>;
@@ -70,6 +72,14 @@ export function usePagedQuery<T extends { id: string }>(
         meta: { ...cur.meta, total: cur.meta.total - removed },
       }));
       setMore((cur) => ({ ...cur, items: apply(cur.items) }));
+    },
+    prepend(item) {
+      const base = q.data;
+      if (!base) return;
+      q.setData((cur = base) => ({
+        data: [item, ...cur.data],
+        meta: { ...cur.meta, total: cur.meta.total + 1 },
+      }));
     },
     loadingMore: busyFor === id,
     moreFailed: failedFor === id,

@@ -23,11 +23,14 @@ export function JoinCode({
   onChange,
   onFail,
   onShowQr,
+  canRotate = true,
 }: {
   cls: ClassDetail;
   onChange: (next: Partial<ClassDetail>) => void;
   onFail: () => void;
   onShowQr: () => void;
+  /** Bảng tin chỉ đưa mã; đổi mã ở tab Thành viên. */
+  canRotate?: boolean;
 }) {
   const t = useT(eGroups);
   const tk = useT(eClass);
@@ -47,7 +50,7 @@ export function JoinCode({
   // Nhóm bị ẩn: máy chủ từ chối mã (RB-148), nên không đưa mã để gửi đi.
   if (cls.hiddenAt)
     return (
-      <aside className="gside" aria-labelledby="group-code">
+      <section aria-labelledby="group-code">
         <h2 id="group-code" className="h3">
           {tk('detail.code.label')}
         </h2>
@@ -56,10 +59,10 @@ export function JoinCode({
           {t('hidden.code')}
         </p>
         <p className="sm muted">{t('hidden.codeText')}</p>
-      </aside>
+      </section>
     );
   return (
-    <aside className="gside" aria-labelledby="group-code">
+    <section aria-labelledby="group-code">
       <h2 id="group-code" className="h3">
         {tk('detail.code.label')}
       </h2>
@@ -77,14 +80,16 @@ export function JoinCode({
         <Button size="sm" variant="secondary" icon={QrCode} onClick={onShowQr}>
           {tk('detail.code.showQr')}
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={RefreshCw}
-          onClick={() => setConfirming(true)}
-        >
-          {tk('detail.code.rotate')}
-        </Button>
+        {canRotate && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={RefreshCw}
+            onClick={() => setConfirming(true)}
+          >
+            {tk('detail.code.rotate')}
+          </Button>
+        )}
       </div>
       {confirming && (
         <Dialog
@@ -104,7 +109,7 @@ export function JoinCode({
           {tk('detail.rotate.text')}
         </Dialog>
       )}
-    </aside>
+    </section>
   );
 }
 

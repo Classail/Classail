@@ -265,6 +265,8 @@ export interface ClassPostView extends PublicClassPostView {
   canEdit: boolean;
   /** Như canEdit, hoặc Chủ nhóm với thông báo của người khác. */
   canDelete: boolean;
+  /** Người gọi là người giao bài hay mở phiên này: người mở phiên mới vào được màn điều khiển phòng. */
+  isMine: boolean;
   /** Trạng thái làm bài của chính người gọi; null khi không được giao hoặc mục không gắn bài. */
   myAssignmentStatus: CompletionStatus | null;
   /** Số câu mình đã trả lời; null khi chưa bắt đầu hoặc không được giao. */
