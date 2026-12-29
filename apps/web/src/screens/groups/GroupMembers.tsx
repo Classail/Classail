@@ -5,6 +5,8 @@ import {
   FileText,
   Mail,
   QrCode,
+  ShieldCheck,
+  ShieldOff,
   Shuffle,
   Upload,
   UserPlus,
@@ -34,6 +36,7 @@ import { ProChip } from '../../components/ProChip';
 import { SearchBox } from '../../components/SearchBox';
 import { foldText } from '../../lib/foldText';
 import { refreshPlan, usePlan, usePlanDialog } from '../../lib/plan';
+import { useSettingsDialog } from '../../lib/settingsDialog';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { eClass } from '../../lib/i18n/messages/e-class';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
@@ -44,12 +47,14 @@ import {
   removeMember,
   resendActivation,
   resendAllActivations,
+  setMemberRole,
   ts,
 } from '../teacher/classApi';
 import { dmy } from '../teacher/format';
 import { Gate } from '../teacher/Gate';
 import { ImportStudentsDialog } from '../teacher/ImportStudentsDialog';
 import { AddMemberDialog } from './AddMemberDialog';
+import { managerRole, type GroupRole } from './data';
 import { RoleChip } from './GroupRow';
 import { JoinCode, JoinQrDialog } from './JoinCode';
 import { useAction } from './useAction';
@@ -58,13 +63,15 @@ type Row = Pick<
   ClassMemberView,
   'accountId' | 'name' | 'email' | 'joinedAt' | 'avatar'
 > & {
-  /** null: dòng của chính Chủ nhóm, không có menu. */
+  role: GroupRole;
+  /** null: dòng của Chủ nhóm, không có menu. */
   member: ClassMemberView | null;
 };
 
 /**
- * Tab Thành viên của Chủ nhóm (NH-10): mã tham gia, danh sách có tìm kiếm, thêm và loại người. API chỉ trả người học nên
- * dòng Chủ nhóm lấy từ tài khoản đang mở trang.
+ * Tab Thành viên của Chủ nhóm và Admin (NH-10): mã tham gia, danh sách có tìm kiếm, thêm và loại người; Chủ nhóm đặt và
+ * thôi Admin (RB-142). API không trả Chủ nhóm trong danh sách nên dòng đó lấy từ `cls.owner`, thiếu thì là tài khoản đang
+ * mở trang.
  */
 export function GroupMembers({
   cls,
@@ -81,19 +88,29 @@ export function GroupMembers({
   const t = useT(eGroups);
   const tk = useT(eClass);
   const tc = useT(common);
-  const { allows } = usePlan();
+  const isOwner = managerRole(cls) === 'owner';
+  const { plan, allows } = usePlan();
   const introduce = usePlanDialog((s) => s.open);
+  const openSettings = useSettingsDialog((s) => s.open);
   const [term, setTerm] = useState('');
   const [qr, setQr] = useState(false);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [removing, setRemoving] = useState<ClassMemberView | null>(null);
+  const [changing, setChanging] = useState<ClassMemberView | null>(null);
   const q = useApiQuery([...classQueryKey(cls.id), 'members'], () =>
     getClassMembers(cls.id),
   );
   const { busy, run } = useAction(onFail);
   const canImport = allows('ROSTER_IMPORT', cls);
   const members = q.data ?? [];
+  // Máy chủ trả hạn mức từ khi có vai trò Admin.
+  const adminLimit = cls.adminLimit;
+  const adminCount =
+    cls.adminCount ?? members.filter((m) => m.role === 'ADMIN').length;
+  const adminsFull = adminLimit !== undefined && adminCount >= adminLimit;
+  /** Gói Miễn phí: nâng gói thì có thêm suất Admin. Đủ suất của Pro thì chỉ còn cách thôi bớt. */
+  const canUpgrade = !allows('CLASS_LIVE', cls);
 
   /** Danh sách vừa đổi: làm mới ngầm mọi khung theo khoá lớp, gồm số thành viên ở đầu trang và Bảng điểm. */
   const rosterChanged = () => {
@@ -110,6 +127,29 @@ export function GroupMembers({
       const res = await resendAllActivations(cls.id);
       toast(tk('detail.resendAllDone', { count: res.resentCount }));
     }, tk('detail.resendFailed'));
+  const askRole = (m: ClassMemberView) => {
+    if (m.role === 'ADMIN' || !adminsFull) setChanging(m);
+    else if (canUpgrade) openSettings('plan');
+    else toast(t('memberList.adminFull', { max: adminLimit }), 'info');
+  };
+  const changeRole = (m: ClassMemberView) =>
+    void run(async () => {
+      const role = m.role === 'ADMIN' ? 'MEMBER' : 'ADMIN';
+      const saved = await setMemberRole(cls.id, m.accountId, role);
+      q.setData((cur) =>
+        (cur ?? members).map((x) =>
+          x.accountId === m.accountId ? { ...x, ...saved, role } : x,
+        ),
+      );
+      rosterChanged();
+      setChanging(null);
+      toast(
+        t(
+          role === 'ADMIN' ? 'memberList.madeAdmin' : 'memberList.unmadeAdmin',
+          { name: m.name },
+        ),
+      );
+    }, t('memberList.roleFailed'));
   const remove = (m: ClassMemberView) =>
     void run(async () => {
       await removeMember(cls.id, m.accountId);
@@ -122,20 +162,27 @@ export function GroupMembers({
     }, tk('detail.remove.failed'));
 
   const wanted = foldText(term);
+  const owner = cls.owner ?? (isOwner ? me : null);
+  const byRole = (role: 'admin' | 'member'): Row[] =>
+    members
+      .filter((m) => (m.role === 'ADMIN') === (role === 'admin'))
+      .map((m) => ({ ...m, role, member: m }));
   const rows: Row[] = [
-    ...(me
+    ...(owner
       ? [
           {
-            accountId: me.id,
-            name: me.name,
-            email: me.email,
+            accountId: 'owner',
+            name: owner.name,
+            email: owner.email,
             joinedAt: cls.createdAt,
-            avatar: me.avatar,
+            avatar: owner.avatar,
+            role: 'owner' as const,
             member: null,
           },
         ]
       : []),
-    ...members.map((m) => ({ ...m, member: m })),
+    ...byRole('admin'),
+    ...byRole('member'),
   ].filter(
     (r) =>
       !wanted ||
@@ -171,6 +218,9 @@ export function GroupMembers({
       </span>
     </span>
   );
+  /** Admin không đụng tới Admin khác; tự rời nhóm bằng nút ở đầu trang (RB-142). */
+  const canEdit = (m: ClassMemberView) =>
+    !cls.archived && (isOwner || m.role !== 'ADMIN');
   const menu = ({ member: m }: Row) =>
     m && (
       <Menu
@@ -192,12 +242,36 @@ export function GroupMembers({
         >
           {t('memberList.result')}
         </MenuItem>
+        {isOwner &&
+          !cls.archived &&
+          adminLimit !== undefined &&
+          m.status !== 'INACTIVE' && (
+            <MenuItem
+              id="role"
+              icon={m.role === 'ADMIN' ? ShieldOff : ShieldCheck}
+              textValue={t(
+                m.role === 'ADMIN'
+                  ? 'memberList.unmakeAdmin'
+                  : 'memberList.makeAdmin',
+              )}
+              onAction={() => askRole(m)}
+            >
+              {m.role === 'ADMIN' ? (
+                t('memberList.unmakeAdmin')
+              ) : (
+                <>
+                  {t('memberList.makeAdmin')}{' '}
+                  {adminsFull && canUpgrade && <ProChip />}
+                </>
+              )}
+            </MenuItem>
+          )}
         {m.status === 'INACTIVE' && !cls.archived && (
           <MenuItem id="resend" icon={Mail} onAction={() => resendOne(m)}>
             {tk('detail.roster.resendOne')}
           </MenuItem>
         )}
-        {!cls.archived && (
+        {canEdit(m) && (
           <MenuItem
             id="remove"
             icon={UserX}
@@ -227,7 +301,22 @@ export function GroupMembers({
             {t('memberList.title')}
           </h2>
           {members.length > 0 && (
-            <p className="sm muted">{tk('detail.roster.removeNote')}</p>
+            <p className="sm muted">
+              {adminLimit !== undefined &&
+                `${
+                  isOwner && plan && !cls.orgName
+                    ? t('memberList.adminsOfPlan', {
+                        plan: plan.name,
+                        used: adminCount,
+                        max: adminLimit,
+                      })
+                    : t('memberList.admins', {
+                        used: adminCount,
+                        max: adminLimit,
+                      })
+                } `}
+              {tk('detail.roster.removeNote')}
+            </p>
           )}
         </div>
         <div className="gtools">
@@ -252,9 +341,11 @@ export function GroupMembers({
                 size="sm"
                 variant="secondary"
                 icon={Upload}
-                onClick={() =>
-                  canImport ? setImporting(true) : introduce('ROSTER_IMPORT')
-                }
+                onClick={() => {
+                  if (canImport) setImporting(true);
+                  else if (isOwner) introduce('ROSTER_IMPORT');
+                  else toast(t('page.ownerPlan'), 'info');
+                }}
               >
                 {tk('detail.importStudents')}
                 {!canImport && <ProChip />}
@@ -325,7 +416,8 @@ export function GroupMembers({
                 {rows.map((r) => (
                   <li key={r.accountId}>
                     {person(r)}
-                    {r.member ? menu(r) : <RoleChip role="owner" />}
+                    {r.role !== 'member' && <RoleChip role={r.role} />}
+                    {menu(r)}
                   </li>
                 ))}
               </ul>
@@ -345,7 +437,7 @@ export function GroupMembers({
                     <tr key={r.accountId}>
                       <td>{person(r)}</td>
                       <td>
-                        <RoleChip role={r.member ? 'member' : 'owner'} />
+                        <RoleChip role={r.role} />
                       </td>
                       <td className="muted">{dmy(ts(r.joinedAt))}</td>
                       <td style={{ textAlign: 'right' }}>{menu(r)}</td>
@@ -381,6 +473,37 @@ export function GroupMembers({
           onClose={() => setImporting(false)}
           onSuccess={rosterChanged}
         />
+      )}
+      {changing && (
+        <Dialog
+          title={t(
+            changing.role === 'ADMIN'
+              ? 'memberList.unmakeAdminTitle'
+              : 'memberList.makeAdminTitle',
+            { name: changing.name },
+          )}
+          onClose={() => setChanging(null)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setChanging(null)}>
+                {tc('action.cancel')}
+              </Button>
+              <Button disabled={busy} onClick={() => changeRole(changing)}>
+                {t(
+                  changing.role === 'ADMIN'
+                    ? 'memberList.unmakeAdmin'
+                    : 'memberList.makeAdmin',
+                )}
+              </Button>
+            </>
+          }
+        >
+          {t(
+            changing.role === 'ADMIN'
+              ? 'memberList.unmakeAdminText'
+              : 'memberList.makeAdminText',
+          )}
+        </Dialog>
       )}
       {removing && (
         <Dialog

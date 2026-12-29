@@ -20,6 +20,7 @@ import { useSettingsDialog } from '../../lib/settingsDialog';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { ePlan } from '../../lib/i18n/messages/e-plan';
 import { P } from '../../routes';
+import { countsToPlan } from './data';
 
 /**
  * NH-08 Tạo nhóm. Chỉ loại Lớp học mở (RB-127); nhóm nào cũng Riêng tư cho tới khi có nhóm Công khai. Đủ số nhóm của
@@ -44,7 +45,7 @@ export default function GroupNew() {
     () =>
       api<Paginated<ClassSummary>>('/classes', {
         query: { pageSize: 100 },
-      }).then((p) => p.data.filter((c) => !c.archived && !c.orgName).length),
+      }).then((p) => p.data.filter(countsToPlan).length),
     { enabled: !!me },
   );
   const used = q.data ?? plan?.used.classes ?? 0;

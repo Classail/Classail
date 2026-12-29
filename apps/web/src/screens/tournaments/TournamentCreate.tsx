@@ -56,7 +56,8 @@ export default function TournamentCreate() {
       const page = await api<Paginated<ClassSummary>>('/classes', {
         query: { archived: false, pageSize: 100 },
       });
-      return page.data;
+      // Giải đấu cấp lớp chỉ Chủ nhóm tạo được, Admin thì không (RB-142).
+      return page.data.filter((c) => c.myRole !== 'ADMIN');
     },
     { enabled: !admin && !!me },
   );

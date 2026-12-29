@@ -151,6 +151,8 @@ export default function ActivityReport() {
   const n = report?.questionCount ?? 0;
   const gradedN = report?.gradedQuestionCount ?? n;
   const denominator = report?.denominator ?? 0;
+  // Admin xem báo cáo của người khác: không chấm lại, không ghép danh sách (RB-143).
+  const canManage = report?.canManage !== false;
   const expected = report?.recipientCount ?? denominator;
 
   const title = report?.title ?? '';
@@ -244,7 +246,7 @@ export default function ActivityReport() {
       actions={
         q.state === 'ready' ? (
           <>
-            {live && rows.some((row) => row.studentLink) && (
+            {live && canManage && rows.some((row) => row.studentLink) && (
               <Button variant="secondary" to={P.host(id)}>
                 {t('matchRoster')}
               </Button>
@@ -526,7 +528,7 @@ export default function ActivityReport() {
                       )}
                       {/* Thêm đáp án chấp nhận rồi chấm lại (BR-25, RB-104): bài giao, hoặc live đã kết thúc
                           (báo cáo live chỉ có sau ENDED). Báo cáo chỉ chủ hoạt động mở được (RB-19). */}
-                      {type && isFillInStat(s) && (
+                      {type && canManage && isFillInStat(s) && (
                         <AcceptedAnswersPanel
                           type={type}
                           activityId={id}

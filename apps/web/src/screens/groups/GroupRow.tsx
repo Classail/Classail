@@ -7,12 +7,16 @@ import { useT } from '@classail/web-core/i18n';
 import { GroupFlag } from '../../components/GroupFlag';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
-import type { GroupItem } from './data';
+import type { GroupItem, GroupRole } from './data';
 
-/** Vai trò của mình trong nhóm (RB-149): Chủ nhóm nền nước nông, Thành viên chỉ có viền. */
-export function RoleChip({ role }: { role: GroupItem['role'] }) {
+/** Vai trò trong nhóm (RB-149): Chủ nhóm, Admin nền nước nông; Thành viên chỉ có viền. */
+export function RoleChip({ role }: { role: GroupRole }) {
   const t = useT(eGroups);
-  return <span className={`badge chip-${role}`}>{t(`role.${role}`)}</span>;
+  return (
+    <span className={`badge chip-${role === 'member' ? 'member' : 'owner'}`}>
+      {t(`role.${role}`)}
+    </span>
+  );
 }
 
 /** Tình trạng bài của nhóm: việc mình phải làm thì nhấn, số bài đang mở chỉ là thông tin. */

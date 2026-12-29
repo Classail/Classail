@@ -23,6 +23,18 @@ describe('Khoá tính năng theo gói ở giao diện (RB-126, RB-134, RB-135)',
     expect(planReadOnly(plan('PRO'), 'GRADEBOOK')).toBe(false);
   });
 
+  it('nhóm có gói của Chủ nhóm thì không xét gói của Admin (RB-134)', () => {
+    const shared = { orgName: null, features: plan('PRO').features };
+    expect(planAllows(plan('FREE'), 'GRADEBOOK', shared)).toBe(true);
+    const ended = {
+      orgName: null,
+      features: [],
+      readOnlyFeatures: plan('EXPIRED').readOnlyFeatures,
+    };
+    expect(planAllows(plan('PRO'), 'GRADEBOOK', ended)).toBe(false);
+    expect(planReadOnly(plan('PRO'), 'GRADEBOOK', ended)).toBe(true);
+  });
+
   it('chưa có thông tin gói thì không khoá gì, để API quyết', () => {
     expect(planAllows(null, 'SUBJECTS')).toBe(true);
     expect(planReadOnly(null, 'GRADEBOOK')).toBe(false);

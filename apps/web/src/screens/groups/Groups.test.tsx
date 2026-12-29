@@ -118,4 +118,16 @@ describe('Nhóm', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Bạn chưa tham gia nhóm nào')).toBeInTheDocument();
   });
+
+  it('nhóm mình là Admin nằm ở phần quản lý, không tính vào hạn mức gói của mình', async () => {
+    owned = [
+      cls('Nhóm 1'),
+      cls('Thực hành', { myRole: 'ADMIN', openAssignmentCount: 2 }),
+    ];
+    render(<Groups />);
+    const managed = await region('Bạn quản lý');
+    expect(managed.getByText('Admin')).toBeInTheDocument();
+    expect(managed.getByText('2 bài đang mở')).toBeInTheDocument();
+    expect(managed.getByText('1/3')).toBeInTheDocument();
+  });
 });
