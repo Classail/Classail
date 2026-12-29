@@ -295,6 +295,16 @@ export default function PaperExamEditor() {
   const results = qResults.data;
   const hasDuplicates = results?.rows.some((r) => r.duplicate);
 
+  const backToList = exam && (
+    <Button
+      variant="secondary"
+      icon={ArrowLeft}
+      to={P.paperExams(exam.classId)}
+    >
+      {t('editor.backToList')}
+    </Button>
+  );
+
   return (
     <PageShell
       parent="groups"
@@ -309,7 +319,7 @@ export default function PaperExamEditor() {
           : undefined
       }
       actions={
-        exam ? (
+        exam && isDraft ? (
           <div
             style={{
               display: 'flex',
@@ -318,75 +328,65 @@ export default function PaperExamEditor() {
               alignItems: 'center',
             }}
           >
+            {backToList}
+            {isModified && (
+              <Button onClick={() => void handleSave()} disabled={busy}>
+                {tc('action.saveChanges')}
+              </Button>
+            )}
             <Button
               variant="secondary"
-              icon={ArrowLeft}
-              to={P.paperExams(exam.classId)}
+              icon={RefreshCw}
+              onClick={() => void handleRegenerateVersions()}
+              disabled={busy}
             >
-              {t('editor.backToList')}
+              {t('editor.reshuffle')}
             </Button>
-            {isDraft && (
-              <>
-                {isModified && (
-                  <Button onClick={() => void handleSave()} disabled={busy}>
-                    {tc('action.saveChanges')}
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  icon={RefreshCw}
-                  onClick={() => void handleRegenerateVersions()}
-                  disabled={busy}
-                >
-                  {t('editor.reshuffle')}
-                </Button>
-                {/* Một nút nổi: Lưu thay đổi khi đang sửa, không thì Chốt đề. */}
-                <Button
-                  variant={isModified ? 'secondary' : 'primary'}
-                  icon={Lock}
-                  onClick={() => setConfirmLock(true)}
-                  disabled={busy}
-                >
-                  {t('editor.lock')}
-                </Button>
-                <Button
-                  variant="danger-flat"
-                  icon={Trash2}
-                  onClick={() => setConfirmDelete(true)}
-                  disabled={busy}
-                >
-                  {t('editor.delete')}
-                </Button>
-              </>
-            )}
-            {!isDraft && (
-              <>
-                <Button
-                  variant="secondary"
-                  icon={FileSpreadsheet}
-                  onClick={() => void handleDownloadResultsExcel()}
-                  disabled={busy}
-                >
-                  {t('editor.exportExcel')}
-                </Button>
-                {exam.status === 'SCANNING' && (
-                  <>
-                    <Button
-                      variant="secondary"
-                      icon={Send}
-                      onClick={() => setConfirmPublish(true)}
-                      disabled={busy}
-                    >
-                      {t('editor.publish')}
-                    </Button>
-                    <Button icon={ScanLine} to={P.paperScan(exam.id)}>
-                      {ts('scan.open')}
-                    </Button>
-                  </>
-                )}
-              </>
-            )}
+            {/* Một nút nổi: Lưu thay đổi khi đang sửa, không thì Chốt đề. */}
+            <Button
+              variant={isModified ? 'secondary' : 'primary'}
+              icon={Lock}
+              onClick={() => setConfirmLock(true)}
+              disabled={busy}
+            >
+              {t('editor.lock')}
+            </Button>
+            <Button
+              variant="danger-flat"
+              icon={Trash2}
+              onClick={() => setConfirmDelete(true)}
+              disabled={busy}
+            >
+              {t('editor.delete')}
+            </Button>
           </div>
+        ) : exam ? (
+          <>
+            {backToList}
+            <Button
+              variant="secondary"
+              icon={FileSpreadsheet}
+              onClick={() => void handleDownloadResultsExcel()}
+              disabled={busy}
+            >
+              {t('editor.exportExcel')}
+            </Button>
+            {exam.status === 'SCANNING' && (
+              <>
+                <Button
+                  variant="secondary"
+                  icon={Send}
+                  onClick={() => setConfirmPublish(true)}
+                  disabled={busy}
+                >
+                  {t('editor.publish')}
+                </Button>
+                <Button icon={ScanLine} to={P.paperScan(exam.id)}>
+                  {ts('scan.open')}
+                </Button>
+              </>
+            )}
+          </>
         ) : undefined
       }
     >
