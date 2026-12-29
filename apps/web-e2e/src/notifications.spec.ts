@@ -85,7 +85,7 @@ test('bấm một thông báo: đánh dấu đã đọc; có nơi liên quan th�
   await panel(page)
     .getByRole('button', { name: /Bài đã đóng/ })
     .click();
-  await expect(page).toHaveURL(/\/learn\/history$/);
+  await expect(page).toHaveURL(/\/activities\?tab=joined$/);
   await expect(panel(page)).toBeHidden();
   await expect(bell(page)).toHaveAccessibleName('Thông báo');
 });
@@ -93,7 +93,7 @@ test('bấm một thông báo: đánh dấu đã đọc; có nơi liên quan th�
 test('Đọc tất cả đưa số trên chuông về 0', async ({ context, page }) => {
   await loginAs(context, 'ha');
   await mockNotices(page);
-  // Màn còn thanh bên cũng xổ tại chỗ.
+  // Trang bên trong cũng xổ tại chỗ.
   await page.goto('/teacher/subjects');
   await bell(page).click();
   await panel(page).getByRole('button', { name: 'Đọc tất cả' }).click();

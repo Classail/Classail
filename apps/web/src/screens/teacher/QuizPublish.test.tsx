@@ -30,11 +30,9 @@ jest.mock('./quizApi', () => ({
   },
 }));
 
-// Khung trang cần phiên đăng nhập và thanh bên; test chỉ cần nội dung bên trong.
+// Khung trang cần phiên đăng nhập; test chỉ cần nội dung bên trong.
 jest.mock('../../shells', () => ({
-  TeacherShell: ({ children }: { children: ReactNode }) => (
-    <main>{children}</main>
-  ),
+  PageShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 
 const quiz = (patch: Partial<QuizDetail> = {}): QuizDetail =>

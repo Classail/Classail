@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChartColumn, History, KeyRound } from 'lucide-react';
+import { ChartColumn, KeyRound } from 'lucide-react';
 import {
   Button,
   EmptyState,
@@ -25,7 +25,7 @@ import {
 
 /**
  * Bài được giao cho mình ở mọi nhóm (`/learn`, S-01 cũ), mở từ "Mọi bài" ở Trang chủ: lọc theo nhóm và trạng thái;
- * điểm và lịch sử của mình là hai nút ở đầu trang.
+ * Điểm của tôi là nút ở đầu trang.
  */
 export function MyAssignments() {
   const [group, setGroup] = useState('all');
@@ -52,14 +52,9 @@ export function MyAssignments() {
     <PageShell
       title={t('home.assigned')}
       actions={
-        <>
-          <Button to={P.history} variant="secondary" icon={History}>
-            {t('history.title')}
-          </Button>
-          <Button to={P.myGrades} variant="secondary" icon={ChartColumn}>
-            {t('grades.title')}
-          </Button>
-        </>
+        <Button to={P.myGrades} variant="secondary" icon={ChartColumn}>
+          {t('grades.title')}
+        </Button>
       }
     >
       <Gate

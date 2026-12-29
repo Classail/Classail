@@ -51,6 +51,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 | TC-ACC-043 | Đánh dấu đã đọc, chưa đọc, tất cả; chặn thông báo người khác       | RB-19, NFR-02                | P2      | Unit     | Đã có    |
 | TC-ACC-044 | Nút hành động trong thông báo mở đúng trang                        | BR-ORG-04, RB-95, RB-12      | P2      | Web e2e  | Ứng viên |
 | TC-ACC-045 | Thông báo viết theo ngôn ngữ người nhận                            | RB-96, RB-95                 | P3      | Unit     | Đã có    |
+| TC-ACC-046 | Góp ý, báo lỗi trong web                                           | NFR-06, NFR-11               | P2      | Unit     | Đã có    |
 
 ## TC-ACC-001: Đăng ký thành công, không chọn vai trò
 
@@ -387,10 +388,10 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   5. Gọi lại `GET /api/v1/me`, tải lại `/quizzes`.
 - Kết quả mong đợi:
   - Bước 1: `termsAcceptedVersion: null`, `mustAcceptTerms: true`.
-  - Bước 2: mọi trang làm việc chỉ hiện màn điều khoản có tiêu đề "Đồng ý điều khoản sử dụng", phiên bản `1.3`, toàn văn Điều khoản và Chính sách, nút "Tôi đã đọc và đồng ý" và nút Đăng xuất; không hiện nội dung trang. `/terms`, `/privacy` vẫn mở được.
+  - Bước 2: mọi trang làm việc chỉ hiện màn điều khoản có tiêu đề "Đồng ý điều khoản sử dụng", phiên bản `1.4`, toàn văn Điều khoản và Chính sách, nút "Tôi đã đọc và đồng ý" và nút Đăng xuất; không hiện nội dung trang. `/terms`, `/privacy` vẫn mở được.
   - Bước 3: nút bị khoá kèm câu "Cuộn đến cuối văn bản để bấm đồng ý."; tới cuối thì nút mở, cuộn ngược lên vẫn bấm được. Màn đủ cao để thấy hết văn bản thì nút mở ngay.
   - Bước 4: `POST /me/terms-acceptance` trả `200`, trang làm việc hiện ra.
-  - Bước 5: `termsAcceptedVersion: "1.3"`, `mustAcceptTerms: false`; database lưu thời điểm đồng ý; tải lại không hỏi lại.
+  - Bước 5: `termsAcceptedVersion: "1.4"`, `mustAcceptTerms: false`; database lưu thời điểm đồng ý; tải lại không hỏi lại.
 
 ## TC-ACC-020: Đổi phiên bản điều khoản thì hỏi lại
 
@@ -399,12 +400,12 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Loại: Chức năng
 - Mức: API e2e
 - Tự động: Ứng viên: API e2e
-- Tiền điều kiện: Postgres e2e; `ha.nt@hcmus.edu.vn` đã đồng ý `1.3`.
+- Tiền điều kiện: Postgres e2e; `ha.nt@hcmus.edu.vn` đã đồng ý `1.4`.
 - Bước:
   1. Đặt `accounts.terms_version = '1.0'` cho Hà (giả lập điều khoản lên phiên bản mới).
   2. Gọi `GET /api/v1/me` bằng tài khoản Hà.
   3. Trên web, mở `/quizzes`.
-  4. Gọi `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "1.3" }`.
+  4. Gọi `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "1.4" }`.
 - Kết quả mong đợi:
   - Bước 2: `termsAcceptedVersion: "1.0"`, `mustAcceptTerms: true`.
   - Bước 3: web chặn trang làm việc và hiện màn điều khoản.
@@ -421,7 +422,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Bước:
   1. `POST /api/v1/me/terms-acceptance` với `{ "termsVersion": "0.9" }`.
   2. Gửi body rỗng `{}`.
-  3. Gửi `{ "termsVersion": "1.3" }` hai lần liên tiếp.
+  3. Gửi `{ "termsVersion": "1.4" }` hai lần liên tiếp.
 - Kết quả mong đợi:
   - Bước 1: `409 TERMS_VERSION_OUTDATED`, "Điều khoản đã được cập nhật. Hãy tải lại trang và xem phiên bản mới."; không ghi gì.
   - Bước 2: `400 VALIDATION_FAILED`, lỗi ở trường `termsVersion`, câu tiếng Việt.
@@ -837,7 +838,7 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
   3. Mở `/?settings=account`, xem khối lời mời đang chờ.
 - Kết quả mong đợi:
   - Bước 1: mở `/invitations/<memberId>` đúng lời mời; thông báo được đánh dấu đã đọc.
-  - Bước 2: mở `/learn/history`.
+  - Bước 2: mở `/activities?tab=joined`.
   - Bước 3: hộp Cài đặt liệt kê lời mời đang chờ (`GET /me/invitations`), lời mời quá 7 ngày ghi đã hết hạn theo giờ máy chủ.
 
 ## TC-ACC-045: Thông báo viết theo ngôn ngữ người nhận
@@ -855,6 +856,28 @@ Mô-đun gồm đăng ký, xác minh email bằng mã 6 số, đăng nhập bằ
 - Kết quả mong đợi:
   - Minh nhận "Assignment closed: <tên bài>"; Trang nhận "Bài đã đóng: <tên bài>"; tên bài giữ nguyên văn.
   - Bước 3: thông báo cũ không được dịch lại, vẫn tiếng Anh.
+
+## TC-ACC-046: Góp ý, báo lỗi trong web
+
+- Đối chiếu: NFR-06, NFR-11
+- Ưu tiên: P2
+- Loại: Chức năng, bảo mật
+- Mức: Unit
+- Tự động: Đã có: `apps/web/src/lib/feedback.test.ts`, `apps/web/src/screens/common/FeedbackDialog.test.tsx`, `apps/web/src/shells/PublicHeader.test.tsx`. Gửi thật tới Sentry: kiểm tay trên staging.
+- Tiền điều kiện: môi trường có `NEXT_PUBLIC_SENTRY_DSN` và `NEXT_PUBLIC_SUPPORT_EMAIL`.
+- Bước:
+  1. Khách mở `/join?pin=<PIN>`, sang Trợ giúp, tab Tài khoản và hỗ trợ, bấm "Góp ý, báo lỗi".
+  2. Bấm gửi khi chưa viết gì và email là `anh.tm@hcmus`.
+  3. Viết nội dung, sửa email thành `anh.tm@hcmus.edu.vn`, ngắt mạng rồi gửi.
+  4. Nối mạng, bấm "Gửi lại".
+  5. Đăng nhập `minh.tran@hcmus.edu.vn`, mở một nhóm, gửi góp ý từ menu tài khoản, để trống email.
+  6. Mở Sentry, dự án `classail-web`, **User Feedback**, xem hai mục vừa gửi.
+- Kết quả mong đợi:
+  - Bước 2: báo lỗi ở từng ô, con trỏ về ô nội dung, không gửi.
+  - Bước 3: hộp ghi "Chưa gửi được", nội dung còn nguyên, có liên kết "gửi qua email".
+  - Bước 4: hộp đóng, hiện "Đã gửi báo lỗi. Cảm ơn bạn.".
+  - Bước 5: phần "Gửi kèm" ghi `/groups/…`, không có mã nhóm.
+  - Bước 6: chỉ có nội dung, email đã tự điền, trang, phiên bản, trình duyệt, kích thước màn hình; không có PIN, mã nhóm, tên, email tài khoản của Minh.
 
 ## Ngoài phạm vi
 

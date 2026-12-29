@@ -80,7 +80,8 @@ export function Stat({
  *
  * `children` là nội dung của tab đang chọn, vẽ trong `role="tabpanel"` nối với tab (`aria-controls`,
  * `aria-labelledby`); khoảng cách giữa dải tab, nội dung và các khối trong nội dung là `gap`. `aside` nằm cùng hàng
- * với dải tab, sát phải (nút tải PDF). `scroll` cho dải tab cuộn ngang trên màn hẹp. Chọn một giá trị cho ô khác
+ * với dải tab, sát phải (nút tải PDF), `asideAlign="start"` thì đứng ngay sau dải tab (chip lọc). `fill`: điện thoại
+ * chia đều dải tab theo chiều ngang màn. `scroll` cho dải tab cuộn ngang trên màn hẹp. Chọn một giá trị cho ô khác
  * (không có nội dung riêng) thì dùng `Segmented`. `variant="line"` là dải tab chữ có vạch đáy của trang nhóm (`gtabs`),
  * tự cuộn ngang trên màn hẹp; `label` của tab nhận cả nhãn kèm theo (ví dụ nhãn Pro).
  */
@@ -91,7 +92,9 @@ export function Tabs<T extends string>({
   label,
   children,
   aside,
+  asideAlign = 'end',
   scroll,
+  fill,
   variant = 'pill',
   gap = 16,
 }: {
@@ -101,7 +104,9 @@ export function Tabs<T extends string>({
   label: string;
   children: React.ReactNode;
   aside?: React.ReactNode;
+  asideAlign?: 'start' | 'end';
   scroll?: boolean;
+  fill?: boolean;
   variant?: 'pill' | 'line';
   gap?: number;
 }) {
@@ -129,13 +134,13 @@ export function Tabs<T extends string>({
       <div
         style={{
           display: 'flex',
-          gap: 8,
+          gap: asideAlign === 'start' ? '12px 24px' : 8,
           flexWrap: 'wrap',
           alignItems: 'center',
         }}
       >
         {head}
-        <span style={{ flex: 1 }} />
+        {asideAlign === 'end' && <span style={{ flex: 1 }} />}
         {aside}
       </div>
     );
@@ -143,7 +148,7 @@ export function Tabs<T extends string>({
     <AriaTabs
       selectedKey={value}
       onSelectionChange={(k) => onChange(k as T)}
-      className="tabs-root"
+      className={fill ? 'tabs-root tabs-fill' : 'tabs-root'}
       style={{ '--tabs-gap': `${gap}px` } as React.CSSProperties}
     >
       {head}
@@ -252,6 +257,7 @@ export function Dialog({
   width = 512,
   closeOnBackdrop = false,
   panel = false,
+  pinned = false,
 }: {
   title: string;
   children?: React.ReactNode;
@@ -266,6 +272,8 @@ export function Dialog({
   closeOnBackdrop?: boolean;
   /** Hộp nhiều nội dung (AV-02): hàng nút có vạch ngăn; dưới 768px phủ cả màn, hàng nút ghim ở đáy. */
   panel?: boolean;
+  /** Hộp có form dài: dưới 768px vẫn mở từ đáy màn, phần nhập cuộn còn hàng nút ghim ở đáy hộp. */
+  pinned?: boolean;
 }) {
   const t = useT(aUi);
   const ref = useRef<HTMLDivElement>(null);
@@ -325,7 +333,7 @@ export function Dialog({
     >
       <div
         ref={ref}
-        className={`card aq dlg ${panel ? 'dlg-panel' : ''}`}
+        className={`card aq dlg ${panel ? 'dlg-panel' : ''} ${pinned ? 'dlg-pinned' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -1,6 +1,6 @@
-/** Nhóm: mọi tài khoản thường, dù đang dạy hay đang học (xem RequireAuthor). */
-import { RequireAuthor } from '@/components/Guards';
+/** Nhóm: mọi tài khoản thường (xem RequireRegularAccount). */
+import { RequireRegularAccount } from '@/components/Guards';
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <RequireAuthor>{children}</RequireAuthor>;
+  return <RequireRegularAccount>{children}</RequireRegularAccount>;
 }

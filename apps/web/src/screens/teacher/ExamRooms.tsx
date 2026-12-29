@@ -8,7 +8,7 @@ import {
   type PaperExamSummary,
 } from '@classail/contracts';
 import { useNavigate } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -68,12 +68,12 @@ export default function ExamRooms() {
   };
 
   return (
-    <TeacherShell
-      active="examRooms"
+    <PageShell
+      parent="groups"
       title={t('rooms.title')}
       sub={t('rooms.sub')}
       actions={
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <>
           <Button variant="secondary" icon={Timer} to={P.examClock}>
             {t('rooms.clock')}
           </Button>
@@ -91,7 +91,7 @@ export default function ExamRooms() {
           >
             {t('rooms.newSession')}
           </Button>
-        </div>
+        </>
       }
     >
       <Gate
@@ -210,7 +210,7 @@ export default function ExamRooms() {
           onCreated={(id) => navigate(P.examSeating(id))}
         />
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }
 

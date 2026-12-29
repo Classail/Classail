@@ -26,7 +26,7 @@ import {
 import { PublicShell } from '../../shells';
 import { api, errorMessage, isApiError } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
-import { useMe, useSession } from '@classail/web-core/session';
+import { isAdminAccount, useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { bPublic } from '@/lib/i18n/messages/b-public';
@@ -91,7 +91,6 @@ export function PracticePage() {
     () => api<PublicQuizDetail>(`/public-quizzes/${slug}`),
     { enabled: !!slug },
   );
-  const setMode = useSession((s) => s.setMode);
   const [step, setStep] = useState<Step>('intro');
   /** Đếm lượt bắt đầu để reset sạch trạng thái nháp của câu hỏi khi bấm Chơi lại. */
   const [run, setRun] = useState(0);
@@ -182,7 +181,7 @@ export function PracticePage() {
     isGradedType(questionTypeOf(x)),
   ).length;
   // Hợp đồng không trả chủ quiz; máy chủ cho nhân bản cả quiz của mình lẫn quiz công khai (RB-45).
-  const canCopy = !!me && me.modes.includes('teacher');
+  const canCopy = !!me && !isAdminAccount(me);
 
   const start = () => {
     setRun((r) => r + 1);
@@ -197,7 +196,6 @@ export function PracticePage() {
         method: 'POST',
         body: {},
       });
-      setMode('teacher');
       toast(tr(bPublic, 'practice.copied'));
       nav(P.quizEdit(copied.id));
     } catch (e) {

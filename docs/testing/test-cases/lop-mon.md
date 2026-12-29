@@ -117,7 +117,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
 - Ưu tiên: P2
 - Loại: Chức năng
 - Mức: Unit
-- Tự động: Đã có: `apps/web/src/screens/groups/Group.test.tsx` ("đổi tên thì tiêu đề và danh sách ở thanh bên cập nhật"; "tên trống thì báo dưới ô, không gọi máy chủ"); `apps/api/src/modules/classes/classes.service.spec.ts` (rename, archive › "đổi tên lớp lưu trữ thì CLASS_ARCHIVED")
+- Tự động: Đã có: `apps/web/src/screens/groups/Group.test.tsx` ("đổi tên thì tiêu đề cập nhật"; "tên trống thì báo dưới ô, không gọi máy chủ"); `apps/api/src/modules/classes/classes.service.spec.ts` (rename, archive › "đổi tên lớp lưu trữ thì CLASS_ARCHIVED")
 - Tiền điều kiện: đăng nhập `ha.nt@hcmus.edu.vn`, lớp "CSC10004 · Nhóm 2" đang hoạt động; một lớp khác của Hà đã lưu trữ.
 - Bước:
   1. Mở `/groups/{id lớp Nhóm 2}`, tab Cài đặt.
@@ -125,7 +125,7 @@ Mô-đun gồm: tạo lớp, đổi tên, lưu trữ và mở lại lớp; mã l
   3. Xoá hết tên, bấm "Lưu tên".
   4. Gọi `PATCH /api/v1/classes/{id lớp đã lưu trữ}` với `{ "name": "Tên mới" }`.
 - Kết quả mong đợi:
-  - Bước 2: `PATCH` trả `200`; toast "Đã đổi tên"; tiêu đề trang và thanh bên hiện tên mới; mã tham gia, roster và hoạt động giữ nguyên.
+  - Bước 2: `PATCH` trả `200`; toast "Đã đổi tên"; tiêu đề trang hiện tên mới; mã tham gia, roster và hoạt động giữ nguyên.
   - Bước 3: dưới ô hiện "Nhập tên nhóm, ví dụ CSC10004 · Nhóm 2.", không gọi máy chủ.
   - Bước 4: `409 CLASS_ARCHIVED`, tên không đổi.
 - Ghi chú: code hiện chỉ sửa được tên (`UpdateClassDto` chỉ có `name`); BR-CLS-01 có sửa mô tả lớp nhưng lớp chưa có trường mô tả.

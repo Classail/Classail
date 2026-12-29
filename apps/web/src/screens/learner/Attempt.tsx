@@ -189,7 +189,14 @@ function AnswerEditor({
         {question.options.map((option, index) => (
           <Choice
             key={index}
-            letter={LETTERS[index]}
+            // Khảo sát có tới 6 lựa chọn, bảng màu chỉ có A–D: lựa chọn thứ năm, thứ sáu dùng lại màu A, B và mang
+            // chữ E, F. Thiếu `letter` thì ô chữ cái ném lỗi, cả màn làm bài sập.
+            letter={LETTERS[index % LETTERS.length]}
+            label={
+              index < LETTERS.length
+                ? undefined
+                : String.fromCharCode(65 + index)
+            }
             state={stateOf(index)}
             onClick={() => {
               if (locked) return;
@@ -744,7 +751,7 @@ export function Attempt() {
 
   if (q.state === 'loading')
     return (
-      <LearnerShell title={t('attempt.title')} menu={false} noBell fixedHeight>
+      <LearnerShell title={t('attempt.title')} fixedHeight>
         <div
           aria-busy="true"
           style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
@@ -769,13 +776,7 @@ export function Attempt() {
     return <Navigate to={P.attempt(aid, tournamentId)} replace />;
   if (q.state === 'error')
     return (
-      <LearnerShell
-        title={t('attempt.title')}
-        menu={false}
-        noBell
-        fixedHeight
-        footer={back}
-      >
+      <LearnerShell title={t('attempt.title')} fixedHeight footer={back}>
         <ErrorState
           title={t('attempt.loadErrorTitle')}
           text={t('attempt.loadErrorText')}
@@ -967,8 +968,6 @@ export function Attempt() {
   return (
     <LearnerShell
       title={t('attempt.questionTitle', { n: cur + 1, total: n })}
-      menu={false}
-      noBell
       fixedHeight
       right={<SaveIndicator state={save} time={savedAt ? hm(savedAt) : ''} />}
       banner={

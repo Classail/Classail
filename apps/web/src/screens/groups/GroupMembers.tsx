@@ -29,7 +29,6 @@ import { Link, useNavigate } from '@classail/web-core/router';
 import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { common, useT } from '@classail/web-core/i18n';
-import { refreshTeacherClasses } from '../../shells';
 import { AccountAvatar } from '../../components/AccountAvatar';
 import { ProChip } from '../../components/ProChip';
 import { SearchBox } from '../../components/SearchBox';
@@ -99,7 +98,6 @@ export function GroupMembers({
   /** Danh sách vừa đổi: làm mới ngầm mọi khung theo khoá lớp, gồm số thành viên ở đầu trang và Bảng điểm. */
   const rosterChanged = () => {
     void refreshPlan();
-    refreshTeacherClasses();
     void invalidateApiQueries(classQueryKey(cls.id));
   };
   const resendOne = (m: ClassMemberView) =>

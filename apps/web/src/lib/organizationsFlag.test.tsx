@@ -37,9 +37,7 @@ jest.mock('@classail/web-core/session', () => ({
   useSession: (pick: (s: unknown) => unknown) =>
     pick({
       me,
-      mode: 'teacher',
       status: 'authenticated',
-      setMode: jest.fn(),
       setActiveOrg: jest.fn(),
       signOut: jest.fn(),
     }),
@@ -107,7 +105,7 @@ describe.each([
 
   it('menu của tài khoản cá nhân', async () => {
     me = account(false);
-    render(<AccountMenu />);
+    render(<AccountMenu admin />);
     await userEvent.click(screen.getByRole('button'));
     expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(1);
     expect(
@@ -117,7 +115,7 @@ describe.each([
 
   it('menu của giảng viên: dòng dưới tên', () => {
     me = account(true);
-    render(<AccountMenu />);
+    render(<AccountMenu admin />);
     expect(
       screen.getByText(on ? 'Trường ĐH Khoa học Tự nhiên' : me.email),
     ).toBeInTheDocument();

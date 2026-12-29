@@ -25,9 +25,7 @@ jest.mock('@classail/web-core/api', () => ({
 }));
 
 jest.mock('../../shells', () => ({
-  TeacherShell: ({ children }: { children: ReactNode }) => (
-    <main>{children}</main>
-  ),
+  PageShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 
 jest.mock('@classail/web-core/query', () => ({

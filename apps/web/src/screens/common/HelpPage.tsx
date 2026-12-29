@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Mail } from 'lucide-react';
+import { ChevronDown, Mail, MessageSquare } from 'lucide-react';
 import { PublicShell } from '@/shells/PublicShell';
 import {
+  Button,
   Card,
   IllModeAssign,
   IllModeAuthor,
@@ -13,9 +14,10 @@ import {
 } from '@classail/ui';
 import { Ic } from '@classail/ui';
 import { useSearchParams } from '@classail/web-core/router';
-import { useSession } from '@classail/web-core/session';
 import { useT, type MessageKey } from '@classail/web-core/i18n';
+import { feedbackChannel, openFeedback } from '../../lib/feedback';
 import { SUPPORT_EMAIL } from '../../lib/support';
+import { gFeedback } from '@/lib/i18n/messages/g-feedback';
 import { gHelp } from '@/lib/i18n/messages/g-help';
 import { useIsMobile } from '@/lib/useIsMobile';
 import styles from './help.module.css';
@@ -242,15 +244,14 @@ function SectionAccordion({
 /** Trang Trợ giúp (F24): hướng dẫn ngắn cho giảng viên, sinh viên và cách liên hệ hỗ trợ. Ai cũng xem được. */
 export default function HelpPage() {
   const t = useT(gHelp);
-  const mode = useSession((s) => s.mode);
   const [params] = useSearchParams();
   const asked = params.get('for');
-  const [group, setGroup] = useState<Group>(
-    isGroup(asked) ? asked : mode === 'learner' ? 'learner' : 'teacher',
-  );
+  const [group, setGroup] = useState<Group>(isGroup(asked) ? asked : 'teacher');
   const sections =
     group === 'teacher' ? TEACHER : group === 'learner' ? LEARNER : ACCOUNT;
   const phone = useIsMobile(768);
+  const tf = useT(gFeedback);
+  const channel = feedbackChannel();
 
   return (
     <PublicShell width={900} top>
@@ -303,9 +304,24 @@ export default function HelpPage() {
               }}
             >
               <h2 id="help-contact" className="h3">
-                {t('account.contact.title')}
+                {channel === 'form'
+                  ? t('account.contact.feedbackTitle')
+                  : t('account.contact.title')}
               </h2>
-              {SUPPORT_EMAIL ? (
+              {channel === 'form' ? (
+                <>
+                  <p>{t('account.contact.feedback')}</p>
+                  <Button
+                    variant="secondary"
+                    icon={MessageSquare}
+                    full={phone}
+                    className={styles.feedback}
+                    onClick={() => openFeedback()}
+                  >
+                    {tf('title')}
+                  </Button>
+                </>
+              ) : SUPPORT_EMAIL ? (
                 <p
                   style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}
                 >
@@ -319,7 +335,16 @@ export default function HelpPage() {
               ) : (
                 <p>{t('account.contact.noEmail')}</p>
               )}
-              <p className="sm muted">{t('account.contact.learner')}</p>
+              <p className="sm muted">
+                {channel === 'form' && SUPPORT_EMAIL && (
+                  <>
+                    {t('account.contact.private')}{' '}
+                    <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+                    .{' '}
+                  </>
+                )}
+                {t('account.contact.learner')}
+              </p>
             </Card>
           )}
         </Tabs>

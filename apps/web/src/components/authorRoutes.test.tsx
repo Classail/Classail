@@ -4,11 +4,12 @@ import { P } from '@/routes';
 import HostLayout from '@/app/(app)/host/layout';
 import QuizzesLayout from '@/app/(app)/quizzes/layout';
 import ActivitiesLayout from '@/app/(app)/activities/layout';
+import GroupsLayout from '@/app/(app)/groups/layout';
+import LearnLayout from '@/app/(app)/learn/layout';
+import TeacherLayout from '@/app/(app)/teacher/layout';
 
 const redirects: string[] = [];
-const setMode = jest.fn();
 let modes: Mode[] = ['teacher', 'learner'];
-let currentMode: Mode = 'learner';
 
 jest.mock('@classail/web-core/router', () => ({
   Navigate: ({ to }: { to: string }) => {
@@ -19,9 +20,8 @@ jest.mock('@classail/web-core/router', () => ({
 
 jest.mock('@classail/web-core/session', () => ({
   useMe: () => ({ id: 'learner01', modes, memberships: [] }),
-  useSession: (
-    pick: (s: { mode: Mode; setMode: (m: Mode) => void }) => unknown,
-  ) => pick({ mode: currentMode, setMode }),
+  useSession: jest.fn(),
+  managesOrg: jest.fn(),
   isAdminAccount: (me: { modes: Mode[] } | null) =>
     !!me && me.modes.length === 1 && me.modes[0] === 'admin',
   canTeachClasses: () => false,
@@ -29,9 +29,7 @@ jest.mock('@classail/web-core/session', () => ({
 
 beforeEach(() => {
   redirects.length = 0;
-  setMode.mockClear();
   modes = ['teacher', 'learner'];
-  currentMode = 'learner';
 });
 
 /**
@@ -52,26 +50,27 @@ describe('đường dẫn màn soạn quiz và Hoạt động', () => {
   });
 });
 
-/** Người học mở màn soạn quiz cá nhân không bị đổi hẳn giao diện (setMode lưu vào localStorage). */
+/** Một giao diện cho mọi tài khoản thường (RB-149): trang dạy hay trang học đều mở thẳng, chỉ chặn tài khoản quản trị. */
 describe.each([
   ['/host', HostLayout],
   ['/quizzes', QuizzesLayout],
   ['/activities', ActivitiesLayout],
+  ['/groups', GroupsLayout],
+  ['/learn', LearnLayout],
+  ['/teacher', TeacherLayout],
 ])('%s', (_path, Layout) => {
-  it('người học đang ở giao diện Người học vào được mà không bị chuyển chế độ', () => {
+  it('tài khoản thường vào được, không bị chuyển trang', () => {
     render(
       <Layout>
         <p>Phiên live</p>
       </Layout>,
     );
     expect(screen.getByText('Phiên live')).toBeInTheDocument();
-    expect(setMode).not.toHaveBeenCalled();
     expect(redirects).toEqual([]);
   });
 
   it('tài khoản quản trị tổ chức sang trang Không có quyền', () => {
     modes = ['admin'];
-    currentMode = 'admin';
     render(
       <Layout>
         <p>Phiên live</p>

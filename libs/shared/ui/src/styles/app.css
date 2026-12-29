@@ -369,21 +369,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.classmark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  background: var(--role-bg);
-  color: var(--role-ink);
-  font-size: 12px;
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
 .teacher-side.is-collapsed .side-head {
   flex-direction: column;
   align-items: center;
@@ -553,6 +538,15 @@
     font-size: 14px;
     line-height: 20px;
     color: var(--text-muted);
+  }
+  /* Nút chính ở cuối nội dung trên máy tính (PageShell `footer`): không kéo dài hết cột. */
+  .page-end {
+    display: flex;
+    gap: 12px;
+  }
+  .page-end > .btn {
+    width: auto;
+    min-width: 200px;
   }
   .page-section {
     display: flex;
@@ -816,6 +810,36 @@
     align-items: center;
     gap: 8px 12px;
   }
+  /* Hoạt động trên điện thoại: mỗi dòng là một liên kết, tên và nhãn trạng thái ở hàng đầu. */
+  .activity-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .activity-list > li + li {
+    border-top: 1px solid var(--border);
+  }
+  .activity-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 0;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .activity-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .activity-title {
+    min-width: 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
   /* Ảnh nhỏ đứng trước tên (bảng điểm). */
   .person {
     display: flex;
@@ -1051,6 +1075,14 @@
       gap: 22px;
       margin: 0 -16px;
       padding: 0 16px;
+    }
+    .tabs-fill .tabs {
+      width: 100%;
+    }
+    .tabs-fill .tab {
+      flex: 1;
+      height: 44px;
+      font-size: 15px;
     }
     /* Bảng không nằm trong khung thẻ: dòng thẳng lề trang. */
     .table.table-bare tbody tr {

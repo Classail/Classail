@@ -34,9 +34,12 @@ describe('noticeAction: nơi mở khi bấm một thông báo', () => {
 
   it.each([
     [{ kind: 'INVITE', memberId: 'm-1' }, '/invitations/m-1'],
-    [{ title: 'Bài đã đóng: Ôn tập CSC10004' }, '/learn/history'],
-    [{ title: 'Điểm đã được cập nhật: Ôn tập CSC10004' }, '/learn/history'],
-    [{ title: 'Score updated: Ôn tập CSC10004' }, '/learn/history'],
+    [{ title: 'Bài đã đóng: Ôn tập CSC10004' }, '/activities?tab=joined'],
+    [
+      { title: 'Điểm đã được cập nhật: Ôn tập CSC10004' },
+      '/activities?tab=joined',
+    ],
+    [{ title: 'Score updated: Ôn tập CSC10004' }, '/activities?tab=joined'],
     [{ title: 'Bạn được thêm vào lớp CSC10004' }, '/groups'],
     [{ title: 'You were added to class CSC10004' }, '/groups'],
   ] as const)('%o mở %s', (over, to) => {

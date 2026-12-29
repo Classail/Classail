@@ -6,7 +6,7 @@ import { Link, useNavigate } from '@classail/web-core/router';
 import { P } from '../../routes';
 import { errorMessage, fieldErrors } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Button,
   Card,
@@ -23,9 +23,6 @@ import { ProChip } from '../../components/ProChip';
 import { usePlan, usePlanDialog } from '../../lib/plan';
 import { common, useT } from '@classail/web-core/i18n';
 import { eSubject } from '../../lib/i18n/messages/e-subject';
-
-/** Khoá mục điều hướng của TeacherShell, không phải chữ hiển thị. */
-const NAV = 'subjects' as const;
 
 /** F10 — danh sách mã môn, lớp và số quiz trong kho. */
 export default function Subjects() {
@@ -88,12 +85,12 @@ export default function Subjects() {
   };
 
   return (
-    <TeacherShell
-      active={NAV}
+    <PageShell
+      parent="groups"
       title={t('list.title')}
       sub={t('list.sub')}
       actions={
-        <div style={{ display: 'flex', gap: 8 }}>
+        <>
           <Button
             variant="ghost"
             icon={Archive}
@@ -109,7 +106,7 @@ export default function Subjects() {
             {t('list.create')}
             {!canEdit && <ProChip />}
           </Button>
-        </div>
+        </>
       }
     >
       <Gate
@@ -227,6 +224,6 @@ export default function Subjects() {
           />
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }

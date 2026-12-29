@@ -1,13 +1,12 @@
 import { render, screen } from '@testing-library/react';
-import type { MeResponse, Mode } from '@classail/contracts';
+import type { MeResponse } from '@classail/contracts';
 import { P } from '../../routes';
 import { RequireTournamentCreator, canCreateTournament } from './common';
 
 // SCRUM-385, RB-111: chỉ quản trị tổ chức (giải cấp tổ chức) và giảng viên (giải cấp lớp) tạo được giải. Mọi tài khoản
-// thường đều có giao diện soạn quiz (`teacher`), nên không xét theo giao diện đang dùng mà theo vai trò trong tổ chức.
+// thường đều soạn được quiz (`modes` có `teacher`), nên xét theo vai trò trong tổ chức.
 
 let me: MeResponse | null = null;
-let mode: Mode = 'teacher';
 
 jest.mock('@classail/web-core/router', () => ({
   Navigate: ({ to }: { to: string }) => <p>chuyển tới {to}</p>,
@@ -15,8 +14,6 @@ jest.mock('@classail/web-core/router', () => ({
 jest.mock('@classail/web-core/session', () => ({
   ...jest.requireActual('@classail/web-core/session'),
   useMe: () => me,
-  useSession: (pick: (s: { mode: Mode; me: MeResponse | null }) => unknown) =>
-    pick({ mode, me }),
 }));
 
 const ORG = 'org-hcmus';
@@ -40,32 +37,19 @@ function account(
 const Form = () => <p>Form tạo giải</p>;
 
 describe('canCreateTournament (SCRUM-385, RB-111)', () => {
-  it.each<[string, MeResponse | null, Mode, boolean]>([
-    ['quản trị tổ chức ở giao diện Quản trị', account('ADMIN'), 'admin', true],
-    ['giảng viên của tổ chức', account('TEACHER'), 'teacher', true],
-    [
-      'giảng viên đang ở giao diện Người học',
-      account('TEACHER'),
-      'learner',
-      true,
-    ],
-    [
-      'người học đang ở giao diện soạn quiz',
-      account('LEARNER'),
-      'teacher',
-      false,
-    ],
-    ['người học ở giao diện Người học', account('LEARNER'), 'learner', false],
-    ['chưa đăng nhập', null, 'teacher', false],
-  ])('%s', (_name, who, current, expected) => {
-    expect(canCreateTournament(who, current)).toBe(expected);
+  it.each<[string, MeResponse | null, boolean]>([
+    ['quản trị tổ chức', account('ADMIN'), true],
+    ['giảng viên của tổ chức', account('TEACHER'), true],
+    ['người học', account('LEARNER'), false],
+    ['chưa đăng nhập', null, false],
+  ])('%s', (_name, who, expected) => {
+    expect(canCreateTournament(who)).toBe(expected);
   });
 });
 
 describe('RequireTournamentCreator (SCRUM-385)', () => {
   it('người học mở thẳng /tournaments/new: sang trang Không có quyền, cần vai trò Giảng viên', () => {
     me = account('LEARNER');
-    mode = 'teacher';
     render(
       <RequireTournamentCreator>
         <Form />
@@ -79,7 +63,6 @@ describe('RequireTournamentCreator (SCRUM-385)', () => {
 
   it('giảng viên của tổ chức thấy form tạo giải', () => {
     me = account('TEACHER');
-    mode = 'teacher';
     render(
       <RequireTournamentCreator>
         <Form />
@@ -90,7 +73,6 @@ describe('RequireTournamentCreator (SCRUM-385)', () => {
 
   it('quản trị tổ chức thấy form tạo giải', () => {
     me = account('ADMIN');
-    mode = 'admin';
     render(
       <RequireTournamentCreator>
         <Form />

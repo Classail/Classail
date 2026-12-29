@@ -29,7 +29,7 @@ import {
   TextField,
   toast,
 } from '@classail/ui';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { P } from '../../routes';
 import { fPaperScan } from '@/lib/i18n/messages/f-paper-scan';
 import { Gate } from './Gate';
@@ -195,8 +195,11 @@ export default function PaperSheetReview() {
   };
 
   return (
-    <TeacherShell
-      active="classes"
+    <PageShell
+      parent="groups"
+      crumb={
+        exam.data && { label: exam.data.title, to: P.paperExam(exam.data.id) }
+      }
       title={t('review.title')}
       sub={exam.data && t('review.sub', { exam: exam.data.title, count: left })}
       actions={
@@ -456,6 +459,6 @@ export default function PaperSheetReview() {
           {t('review.rejectText')}
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }

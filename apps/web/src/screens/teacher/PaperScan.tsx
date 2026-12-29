@@ -25,7 +25,7 @@ import {
   Notice,
   SkelCards,
 } from '@classail/ui';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import { P } from '../../routes';
 import { fPaperScan } from '@/lib/i18n/messages/f-paper-scan';
 import {
@@ -182,8 +182,9 @@ export default function PaperScan() {
   const open = exam?.status === 'SCANNING';
 
   return (
-    <TeacherShell
-      active="classes"
+    <PageShell
+      parent="groups"
+      crumb={exam && { label: exam.title, to: P.paperExam(examId) }}
       title={t('scan.title')}
       sub={
         exam && t('scan.sub', { exam: exam.title, className: exam.className })
@@ -484,7 +485,7 @@ export default function PaperScan() {
           {t('scan.discardText')}
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }
 

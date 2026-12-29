@@ -8,7 +8,7 @@ import {
   type EssayQuestionInput,
 } from '@classail/contracts';
 import { useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -76,15 +76,15 @@ export default function EssayExamEditor() {
 
   if (q.state === 'loading')
     return (
-      <TeacherShell active="classes" title={t('editor.shellTitle')}>
+      <PageShell parent="groups" title={t('editor.shellTitle')}>
         <SkelCards n={3} />
-      </TeacherShell>
+      </PageShell>
     );
   if (q.state === 'error' || !q.data)
     return (
-      <TeacherShell active="classes" title={t('editor.shellTitle')}>
+      <PageShell parent="groups" title={t('editor.shellTitle')}>
         <ErrorState title={t('loadFailed')} onRetry={q.retry} />
-      </TeacherShell>
+      </PageShell>
     );
 
   const exam = q.data;
@@ -146,16 +146,17 @@ export default function EssayExamEditor() {
   const total = questions.reduce((s, x) => s + x.maxPoints, 0);
 
   return (
-    <TeacherShell
-      active="classes"
-      title={exam.title}
+    <PageShell
+      parent="groups"
+      title={t('editor.shellTitle')}
+      name={exam.title}
       sub={`${exam.className} · ${t('summary', {
         questions: questions.length,
         points: formatPoints(total),
         pages: exam.pageCount,
       })}`}
       actions={
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <>
           <Button variant="ghost" to={P.essayExams(exam.classId)}>
             {t('editor.backToList')}
           </Button>
@@ -197,7 +198,7 @@ export default function EssayExamEditor() {
               {tc('action.save')}
             </Button>
           )}
-        </div>
+        </>
       }
     >
       <div style={{ display: 'grid', gap: 16 }}>
@@ -411,6 +412,6 @@ export default function EssayExamEditor() {
           <p>{t('editor.lockText')}</p>
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }

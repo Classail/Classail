@@ -77,7 +77,6 @@ export function LmsLaunch({ code }: { code: string }) {
       body: { launch: code, confirm },
     });
     ltiLaunchCode.clear();
-    useSession.getState().setMode(r.mode);
     nav(r.path, { replace: true });
   };
   const start = async () => {

@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import type {
   MeResponse,
-  Mode,
   NotificationView,
   OrgRole,
   Paginated,
@@ -26,20 +25,9 @@ import { common } from './i18n/messages/common';
 
 /**
  * Phiên đăng nhập của web: hồ sơ người đang đăng nhập lấy từ GET /me (giao diện được dùng, tổ chức, vai trò
- * đều do API tính theo RB-43, RB-46). Giao diện đang chọn (Giáo viên, Người học, Quản trị) lưu ở trình duyệt.
+ * đều do API tính theo RB-43, RB-46). Tài khoản thường có một giao diện duy nhất, không có chế độ để chuyển (RB-149).
  */
 export type SessionStatus = 'loading' | 'ready' | 'anonymous' | 'error';
-
-const MODE_KEY = 'aq-mode';
-
-function readMode(): Mode | null {
-  try {
-    const m = localStorage.getItem(MODE_KEY);
-    return m === 'teacher' || m === 'learner' || m === 'admin' ? m : null;
-  } catch {
-    return null;
-  }
-}
 
 type SessionState = {
   me: MeResponse | null;
@@ -58,10 +46,8 @@ type SessionState = {
   notice: string;
   /** Đang thử lại /me vì máy chủ chưa phản hồi (đang ngủ hay khởi động lại); màn chờ báo cho người dùng. */
   waking: boolean;
-  mode: Mode;
   /** Tải lại hồ sơ từ /me (sau đăng nhập, đổi tên, đổi tổ chức, chấp nhận lời mời…). */
   load: () => Promise<MeResponse | null>;
-  setMode: (mode: Mode) => void;
   setActiveOrg: (orgId: string | null) => Promise<void>;
   /** `scope` như signOut của supabase.ts: mặc định `global` (xoá tài khoản dùng mặc định này); nút Đăng xuất của web và trang quản trị truyền `local`. */
   signOut: (scope?: 'global' | 'local') => Promise<void>; /**
@@ -97,7 +83,6 @@ export const useSession = create<SessionState>()((set, get) => ({
   errorCode: null,
   notice: '',
   waking: false,
-  mode: 'teacher',
   load: async () => {
     const headers = await authHeaders();
     if (Object.keys(headers).length === 0) {
@@ -110,8 +95,6 @@ export const useSession = create<SessionState>()((set, get) => ({
       const me = await retryTransient(() => api<MeResponse>('/me'), {
         onRetry: () => set({ waking: true }),
       });
-      const saved = readMode();
-      const mode = saved && me.modes.includes(saved) ? saved : defaultMode(me);
       applyAccountTheme(me.theme);
       applyAccountLocale(me.locale);
       set({
@@ -121,7 +104,6 @@ export const useSession = create<SessionState>()((set, get) => ({
         errorCode: null,
         notice: '',
         waking: false,
-        mode,
       });
       void get().loadUnread();
       return me;
@@ -153,14 +135,6 @@ export const useSession = create<SessionState>()((set, get) => ({
       });
       return get().me;
     }
-  },
-  setMode: (mode) => {
-    try {
-      localStorage.setItem(MODE_KEY, mode);
-    } catch {
-      // Không lưu được thì chỉ giữ trong phiên.
-    }
-    set({ mode });
   },
   setActiveOrg: async (orgId) => {
     await api('/me/active-organization', {
@@ -249,6 +223,10 @@ export const activeRole = (me: MeResponse | null | undefined) =>
 export const activeOrg = (me: MeResponse | null | undefined) =>
   me?.memberships.find((m) => m.orgId === me.activeOrgId) ?? null;
 
+/** Có quyền quản trị ít nhất một tổ chức: mở được trang Thành viên. */
+export const managesOrg = (me: MeResponse | null | undefined) =>
+  !!me && me.modes.includes('admin');
+
 /** Tài khoản quản trị tổ chức (RB-43): chỉ có giao diện Quản trị. */
 export const isAdminAccount = (me: MeResponse | null | undefined) =>
   !!me && me.modes.length === 1 && me.modes[0] === 'admin';
@@ -262,22 +240,6 @@ export const canTeachClasses = (me: MeResponse | null | undefined) =>
  */
 export const canRegisterOrg = (me: MeResponse | null | undefined) =>
   !!me && me.memberships.length === 0;
-
-/**
- * Giao diện mở ra sau khi đăng nhập lần đầu trên trình duyệt (sau đó nhớ lựa chọn). Mọi tài khoản thường dạy được và học
- * được (RB-46), nên chỉ đoán: người chỉ là Người học trong tổ chức mở giao diện Người học, còn lại mở giao diện dạy.
- */
-export function defaultMode(me: MeResponse): Mode {
-  if (me.modes.includes('admin') && !me.modes.includes('teacher'))
-    return 'admin';
-  if (
-    hasRole(me, 'LEARNER') &&
-    !hasRole(me, 'TEACHER') &&
-    me.modes.includes('learner')
-  )
-    return 'learner';
-  return me.modes[0] ?? 'teacher';
-}
 
 export const initials = (name: string) =>
   name

@@ -24,7 +24,7 @@ import type {
   PaperSheetLayout,
 } from '@classail/contracts';
 import { useNavigate, useParams } from '@classail/web-core/router';
-import { TeacherShell } from '../../shells';
+import { PageShell } from '../../shells';
 import {
   Badge,
   Button,
@@ -296,9 +296,10 @@ export default function PaperExamEditor() {
   const hasDuplicates = results?.rows.some((r) => r.duplicate);
 
   return (
-    <TeacherShell
-      active="classes"
-      title={exam?.title ?? t('editor.titleFallback')}
+    <PageShell
+      parent="groups"
+      title={t('editor.titleFallback')}
+      name={exam?.title}
       sub={
         exam
           ? t('editor.sub', {
@@ -1520,6 +1521,6 @@ export default function PaperExamEditor() {
           <p>{t('remove.text')}</p>
         </Dialog>
       )}
-    </TeacherShell>
+    </PageShell>
   );
 }

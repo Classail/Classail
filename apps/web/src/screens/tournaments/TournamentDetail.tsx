@@ -308,7 +308,8 @@ export default function TournamentDetail() {
 
   return (
     <TournamentFrame
-      title={x.name}
+      title={t('list.title')}
+      name={x.name}
       sub={<ScopeLine scope={x.scope} className={x.className} />}
       actions={
         hasActions(x, role) ? (

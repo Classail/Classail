@@ -45,7 +45,6 @@ export const cLearner = defineMessages(
     },
     join: {
       title: 'Vào nhóm',
-      heading: 'Vào nhóm bằng mã',
       notJoined: 'Chưa vào được nhóm. Thử lại.',
       hint: 'Chủ nhóm lấy mã này ở trang của nhóm.',
       presetNamed:
@@ -66,18 +65,6 @@ export const cLearner = defineMessages(
       joined: 'Đã vào nhóm {name}',
       joinedInfo: 'Chủ nhóm: {teacher}, {count} thành viên. ',
       joinedNext: 'Bài giao mới sẽ hiện ở Trang chủ.',
-    },
-    history: {
-      title: 'Lịch sử',
-      rank: ' · hạng {rank}/{total}',
-      liveSub: 'Live · {where}',
-      openLive: 'Live mở',
-      correct: ' · {correct}/{total} đúng',
-      assignSub: 'Giao bài · {where}',
-      errorTitle: 'Không tải được lịch sử',
-      errorText: 'Kiểm tra kết nối mạng rồi bấm Thử lại.',
-      emptyTitle: 'Chưa có bài nào',
-      emptyText: 'Bài đã nộp và live đã tham gia sẽ hiện ở đây.',
     },
     grades: {
       title: 'Điểm của tôi',
@@ -175,7 +162,6 @@ export const cLearner = defineMessages(
     },
     join: {
       title: 'Join a group',
-      heading: 'Join a group with a code',
       notJoined: "Couldn't join the group. Try again.",
       hint: 'The owner finds this code on the group page.',
       presetNamed:
@@ -198,19 +184,6 @@ export const cLearner = defineMessages(
       joinedInfo:
         'Owner: {teacher}, {count, plural, one {# member} other {# members}}. ',
       joinedNext: 'New assignments will appear on Home.',
-    },
-    history: {
-      title: 'History',
-      rank: ' · rank {rank}/{total}',
-      liveSub: 'Live · {where}',
-      openLive: 'Open live',
-      correct: ' · {correct}/{total} correct',
-      assignSub: 'Assignment · {where}',
-      errorTitle: "Couldn't load history",
-      errorText: 'Check your connection, then select Try again.',
-      emptyTitle: 'Nothing here yet',
-      emptyText:
-        'Submitted assignments and live sessions you joined will appear here.',
     },
     grades: {
       title: 'My grades',

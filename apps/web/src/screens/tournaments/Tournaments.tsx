@@ -25,7 +25,7 @@ import { api, errorMessage } from '@classail/web-core/api';
 import { useT } from '@classail/web-core/i18n';
 import { useApiQuery } from '@classail/web-core/query';
 import { Link, useNavigate, useSearchParams } from '@classail/web-core/router';
-import { useMe, useSession } from '@classail/web-core/session';
+import { isAdminAccount, useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { gTournaments } from '../../lib/i18n/messages/g-tournaments';
 import { useIsMobile } from '../../lib/useIsMobile';
@@ -47,16 +47,15 @@ const GROUPS = [
 /**
  * Danh sách giải của tổ chức và các lớp mình thuộc về (F61, BR-31, RB-111).
  * Lọc theo phạm vi bằng `?scope=org` hoặc `?scope=<id lớp>` (nút Giải đấu ở trang lớp mở sẵn bộ lọc lớp đó).
- * Điện thoại: dải chip lọc cuộn ngang, nút Nhập mã giải dính ở đáy; người học chưa có giải nào thì nút nằm trong khung rỗng.
+ * Điện thoại: dải chip lọc cuộn ngang; người chưa có giải nào và không tạo được giải thì nút Nhập mã giải nằm trong khung rỗng.
  */
 export default function Tournaments() {
   const t = useT(gTournaments);
   const nav = useNavigate();
   const me = useMe();
-  const mode = useSession((st) => st.mode);
+  const admin = isAdminAccount(me);
   const canCreate = useCanCreate();
-  // Cùng mốc với TournamentFrame: dưới mốc này nút hành động của người học nằm ở chân màn.
-  const mobile = useIsMobile();
+  const mobile = useIsMobile(768);
   const [params, setParams] = useSearchParams();
   const scope = params.get('scope') ?? 'all';
   const [joiningId, setJoiningId] = useState<string | null>(null);
@@ -65,19 +64,19 @@ export default function Tournaments() {
     api<TournamentSummary[]>('/tournaments'),
   );
   const classesQuery = useApiQuery(
-    ['tournaments-filter-classes', mode, me?.activeOrgId ?? ''],
+    ['tournaments-filter-classes', admin, me?.activeOrgId ?? ''],
     async (): Promise<{ id: string; label: string }[]> => {
-      if (mode === 'admin') return [];
-      if (mode === 'teacher') {
-        const page = await api<Paginated<ClassSummary>>('/classes', {
+      if (admin) return [];
+      const [managed, mine] = await Promise.all([
+        api<Paginated<ClassSummary>>('/classes', {
           query: { archived: false, pageSize: 100 },
-        });
-        return page.data.map((c) => ({ id: c.id, label: c.name }));
-      }
-      const mine = await api<MyClassView[]>('/me/classes');
-      return mine
-        .filter((c) => !c.archived)
-        .map((c) => ({ id: c.id, label: c.name }));
+        }),
+        api<MyClassView[]>('/me/classes'),
+      ]);
+      return [...managed.data, ...mine.filter((c) => !c.archived)].map((c) => ({
+        id: c.id,
+        label: c.name,
+      }));
     },
     { enabled: !!me },
   );
@@ -90,10 +89,9 @@ export default function Tournaments() {
         ? visible.filter((x) => x.scope === 'ORG')
         : visible.filter((x) => x.classId === scope);
 
-  const scopes =
-    mode === 'admin'
-      ? []
-      : [{ id: 'org', label: t('scope.org') }, ...(classesQuery.data ?? [])];
+  const scopes = admin
+    ? []
+    : [{ id: 'org', label: t('scope.org') }, ...(classesQuery.data ?? [])];
 
   const setScope = (id: string) =>
     setParams(id === 'all' ? {} : { scope: id }, { replace: true });
@@ -118,14 +116,15 @@ export default function Tournaments() {
 
   const learnerEmptyMobile =
     mobile &&
-    mode === 'learner' &&
+    !admin &&
+    !canCreate &&
     scope === 'all' &&
     q.state === 'ready' &&
     shown.length === 0;
 
   const actions = learnerEmptyMobile ? undefined : (
     <>
-      {mode !== 'admin' && (
+      {!admin && (
         <Button
           variant={canCreate ? 'secondary' : 'primary'}
           icon={KeyRound}
@@ -150,6 +149,7 @@ export default function Tournaments() {
       title={t('list.title')}
       sub={t('list.sub')}
       actions={actions}
+      parent="groups"
     >
       {scopes.length > 0 && (
         <div className={s.filters} role="group" aria-label={t('list.filter')}>
