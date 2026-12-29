@@ -129,7 +129,7 @@ export function ProfileSection({
               disabled={busy}
             />
           </div>
-        ) : (
+        ) : cls.hiddenAt ? null : (
           <div className="setting-row setting-offer">
             <p>
               <Ic i={Globe} size={20} />
@@ -177,6 +177,11 @@ export function ProfileSection({
         <PrivacyField
           value={privacy}
           onChange={(next) => onDraft({ ...draft, privacy: next })}
+          blocked={
+            cls.hiddenAt && cls.privacy === 'PRIVATE'
+              ? t('hidden.public')
+              : undefined
+          }
         />
         <Button type="submit" disabled={busy || !dirty}>
           {t('settings.save')}

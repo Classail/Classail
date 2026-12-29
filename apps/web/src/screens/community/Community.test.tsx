@@ -128,6 +128,8 @@ beforeEach(() => {
           ],
           meta: { page: 1, pageSize: 24, total: 1 },
         };
+      if (path === '/public-classes/g1/reports')
+        return { reportedAt: '2026-12-29T02:00:00.000Z' };
       if (path === '/public-classes/g1' && detail) return detail;
       throw new ApiError(404, 'CLASS_NOT_FOUND', 'Không có nhóm này');
     },
@@ -341,5 +343,48 @@ describe('Trang giới thiệu nhóm', () => {
   it('nhóm bị ẩn hay không tồn tại đều báo như nhau (RB-148)', async () => {
     render(<CommunityGroup />);
     expect(await screen.findByText('Không có nhóm này')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Tìm nhóm khác' }),
+    ).toBeInTheDocument();
+  });
+
+  it('báo cáo nhóm một lần: chọn lý do, gửi, rồi chỉ còn "Đã báo cáo" (NH-27, NH-28)', async () => {
+    detail = { ...group({ privacy: 'PRIVATE' }), staff: null };
+    const user = userEvent.setup();
+    render(<CommunityGroup />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Báo cáo nhóm' }),
+    );
+    const dialog = within(screen.getByRole('dialog', { name: 'Báo cáo nhóm' }));
+    await user.click(dialog.getByRole('button', { name: 'Gửi báo cáo' }));
+    expect(dialog.getByRole('alert')).toHaveTextContent('Chọn một lý do.');
+    await user.click(dialog.getByRole('radio', { name: 'Vi phạm bản quyền' }));
+    await user.type(
+      dialog.getByLabelText('Ghi chú (không bắt buộc)'),
+      ' Bài 20/12 ',
+    );
+    await user.click(dialog.getByRole('button', { name: 'Gửi báo cáo' }));
+    expect(await screen.findByText('Đã báo cáo nhóm này')).toBeInTheDocument();
+    expect(apiMock).toHaveBeenCalledWith('/public-classes/g1/reports', {
+      method: 'POST',
+      body: { reason: 'COPYRIGHT', note: 'Bài 20/12' },
+    });
+    expect(screen.queryByRole('button', { name: 'Báo cáo nhóm' })).toBeNull();
+  });
+
+  it('khách và Chủ nhóm không có nút báo cáo (RB-148)', async () => {
+    detail = {
+      ...group({ viewer: { ...viewer, role: 'OWNER' } }),
+      staff: [],
+    };
+    const { unmount } = render(<CommunityGroup />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Báo cáo nhóm' })).toBeNull();
+    unmount();
+    me = null;
+    detail = { ...group(), staff: [] };
+    render(<CommunityGroup />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Báo cáo nhóm' })).toBeNull();
   });
 });

@@ -15,7 +15,7 @@ import { AccountAvatar } from '../../components/AccountAvatar';
 import { LoadMore } from '../../components/LoadMore';
 import { refreshPlan } from '../../lib/plan';
 import { useIsMobile } from '../../lib/useIsMobile';
-import { usePagedQuery } from '../../lib/usePagedQuery';
+import { usePagedQuery } from '@classail/web-core/paged-query';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { classQueryKey } from '../teacher/classApi';
 import { dayClock } from '../teacher/format';
@@ -94,7 +94,7 @@ export function JoinRequests({
     t('requests.col.sent'),
     '',
   ];
-  const all = total > 1 && (
+  const all = total > 1 && !cls.hiddenAt && (
     <Button
       size={phone ? 'md' : 'sm'}
       variant="secondary"
@@ -110,7 +110,7 @@ export function JoinRequests({
       <Button
         size={phone ? 'md' : 'sm'}
         variant="secondary"
-        disabled={busy}
+        disabled={busy || !!cls.hiddenAt}
         aria-label={t('requests.approveOne', { name: r.name })}
         onClick={() => settle(r, true)}
       >
@@ -137,6 +137,7 @@ export function JoinRequests({
         </h2>
         {!phone && all}
       </div>
+      {cls.hiddenAt && <p className="sm muted">{t('hidden.requests')}</p>}
       {list.state === 'loading' ? (
         <SkelTable heads={heads} rows={2} />
       ) : phone ? (

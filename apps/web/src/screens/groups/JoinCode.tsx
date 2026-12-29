@@ -1,9 +1,9 @@
 'use client';
 
-import { Link2, QrCode, RefreshCw } from 'lucide-react';
+import { Link2, Lock, QrCode, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import type { ClassDetail, RotateCodeResponse } from '@classail/contracts';
-import { Button, Dialog, QrCard, toast } from '@classail/ui';
+import { Button, Dialog, Ic, QrCard, toast } from '@classail/ui';
 import { api } from '@classail/web-core/api';
 import { common, tr, useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
@@ -44,6 +44,20 @@ export function JoinCode({
       setConfirming(false);
       toast(tk('detail.rotate.done', { code }));
     }, tk('detail.rotate.failed'));
+  // Nhóm bị ẩn: máy chủ từ chối mã (RB-148), nên không đưa mã để gửi đi.
+  if (cls.hiddenAt)
+    return (
+      <aside className="gside" aria-labelledby="group-code">
+        <h2 id="group-code" className="h3">
+          {tk('detail.code.label')}
+        </h2>
+        <p className="gtools md">
+          <Ic i={Lock} size={18} />
+          {t('hidden.code')}
+        </p>
+        <p className="sm muted">{t('hidden.codeText')}</p>
+      </aside>
+    );
   return (
     <aside className="gside" aria-labelledby="group-code">
       <h2 id="group-code" className="h3">

@@ -4,7 +4,7 @@ import { Button } from '@classail/ui';
 import { useT } from '@classail/web-core/i18n';
 import { bPublic } from '../lib/i18n/messages/b-public';
 import { useIsMobile } from '../lib/useIsMobile';
-import type { PagedQuery } from '../lib/usePagedQuery';
+import type { PagedQuery } from '@classail/web-core/paged-query';
 
 /** Nút Tải thêm của `usePagedQuery`; ẩn khi đã hiện hết. */
 export function LoadMore<T>({ list }: { list: PagedQuery<T> }) {

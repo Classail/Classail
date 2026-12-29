@@ -4,11 +4,12 @@ Trang quản trị của Classail, tách khỏi `apps/web` (SCRUM-277). Next.js 
 
 Chỉ dành cho đội vận hành Classail (Quản trị nền tảng, RB-98): tài khoản có cờ quản trị nền tảng trong `/me`.
 
-| Trang                        | Việc                            |
-| ---------------------------- | ------------------------------- |
-| `/platform`                  | hàng chờ duyệt và báo cáo (F52) |
-| `/platform/quizzes/[quizId]` | xem, quyết định một quiz        |
-| `/platform/audit`            | nhật ký thao tác (RB-69)        |
+| Trang                        | Việc                                               |
+| ---------------------------- | -------------------------------------------------- |
+| `/platform`                  | hàng chờ duyệt, báo cáo quiz và nhóm (F52, RB-148) |
+| `/platform/quizzes/[quizId]` | xem, quyết định một quiz                           |
+| `/platform/groups/[groupId]` | xem, ẩn, bỏ ẩn một nhóm bị báo cáo (RB-148)        |
+| `/platform/audit`            | nhật ký thao tác (RB-69)                           |
 
 Trang có đăng nhập riêng (`/login`). Tài khoản khác, kể cả Quản trị tổ chức, đăng nhập được nhưng thấy trang giải thích kèm nút đổi tài khoản, không bị chuyển hướng im lặng. Quản trị tổ chức (thành viên, lời mời, đăng ký tổ chức), nhận lời mời và kích hoạt tài khoản vẫn ở web. Web không có liên kết hay chuyển hướng nào sang trang này: đội vận hành mở thẳng địa chỉ trang quản trị.
 
@@ -35,11 +36,11 @@ src/
   app/
     login/            đăng nhập (email, mật khẩu, CAPTCHA); quên mật khẩu sang web
     (admin)/          layout bọc RequireAuth và RequirePlatformAdmin; page.tsx sang /platform
-      platform/       trang chính, audit/, quizzes/[quizId]/
+      platform/       trang chính, audit/, quizzes/[quizId]/, groups/[groupId]/
   components/         AdminShell (thanh bên Nền tảng), Guards, NoAccess, CenterFrame, Providers
   lib/access.ts       isPlatformAdmin
   messages/           chữ riêng của trang quản trị (vi, en)
-  screens/            Login, platform/ (hàng chờ, xem quiz, nhật ký)
+  screens/            Login, platform/ (hàng chờ, xem quiz, xem nhóm, nhật ký)
   routes.ts           đường dẫn trong trang (P) và liên kết sang web (WEB, NEXT_PUBLIC_WEB_URL)
   styles/globals.css  Tailwind và @classail/ui/styles/base.css
 ```

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Paginated } from '@classail/contracts';
-import { useApiQuery, type QueryState } from '@classail/web-core/query';
-import type { ApiError } from '@classail/web-core/api';
+import { useApiQuery, type QueryState } from './query';
+import type { ApiError } from './api';
 
 export interface PagedQuery<T> {
   state: QueryState;

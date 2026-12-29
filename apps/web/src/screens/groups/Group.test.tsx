@@ -1065,3 +1065,61 @@ describe('Công khai, Riêng tư (NH-14, NH-25, NH-26)', () => {
     );
   });
 });
+
+describe('Nhóm bị quản trị nền tảng ẩn (NH-29, RB-148)', () => {
+  beforeEach(() => {
+    if (server)
+      server = {
+        ...server,
+        hiddenAt: '2026-12-26T02:00:00.000Z',
+        hiddenReason: 'Thông báo 20/12 dẫn tới bản quét giáo trình.',
+        privacy: 'PRIVATE',
+        listed: false,
+        pendingRequestCount: 1,
+      };
+    requests = [
+      {
+        id: 'r1',
+        name: 'Lê Bảo',
+        email: 'bao.le@hcmus.edu.vn',
+        avatar: null,
+        message: null,
+        requestedAt: '2026-12-25T02:00:00.000Z',
+      },
+    ];
+  });
+
+  it('Chủ nhóm thấy lý do; không đưa mã, không thêm hay duyệt người', async () => {
+    search = new URLSearchParams('tab=members');
+    render(<Group />);
+    expect(
+      await screen.findByText(
+        'Quản trị Classail đã ẩn nhóm này ngày 26/12/2026',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Thông báo 20\/12 dẫn tới bản quét/),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Đang khoá')).toBeInTheDocument();
+    expect(screen.queryByText('T6WX3N')).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: 'Duyệt Lê Bảo' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Từ chối Lê Bảo' }),
+    ).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Nhập danh sách/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Giao bài' })).toBeEnabled();
+  });
+
+  it('không bật Công khai hay Hiện trong Cộng đồng được', async () => {
+    search = new URLSearchParams('tab=settings');
+    render(<Group />);
+    expect(
+      await screen.findByRole('radio', { name: /^Công khai/ }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Hiện trong Cộng đồng' }),
+    ).toBeNull();
+  });
+});

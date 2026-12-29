@@ -1,7 +1,8 @@
 'use client';
 
-import { Clock, KeyRound, Lock } from 'lucide-react';
-import type { PublicClassDetail } from '@classail/contracts';
+import { useState } from 'react';
+import { Check, Clock, Flag, KeyRound, Lock } from 'lucide-react';
+import type { ClassViewerState, PublicClassDetail } from '@classail/contracts';
 import {
   Button,
   EmptyState,
@@ -21,10 +22,12 @@ import { PageShell } from '../../shells';
 import { AccountAvatar } from '../../components/AccountAvatar';
 import { LoadMore } from '../../components/LoadMore';
 import { usePageName } from '../../lib/pageTitle';
-import { usePagedQuery } from '../../lib/usePagedQuery';
+import { usePagedQuery } from '@classail/web-core/paged-query';
 import { eCommunity } from '../../lib/i18n/messages/e-community';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
+import { report } from '../../lib/i18n/messages/report';
 import { P } from '../../routes';
+import { ReportDialog } from '../common/ReportDialog';
 import { GroupHeading } from '../groups/GroupHeading';
 import { dayClock, dmy } from '../teacher/format';
 import { JoinAction } from './JoinAction';
@@ -36,8 +39,8 @@ import { fetchCommunityAssignments, fetchCommunityGroup } from './data';
  */
 export default function CommunityGroup() {
   const { classId = '' } = useParams();
+  const me = useMe();
   const t = useT(eCommunity);
-  const tg = useT(eGroups);
   const q = useApiQuery(
     ['community-group', classId],
     () => fetchCommunityGroup(classId),
@@ -56,14 +59,7 @@ export default function CommunityGroup() {
             illustration={<IllNoClasses size={160} />}
             title={t('group.gone')}
             text={t('group.goneText')}
-            action={
-              <span className="gtools">
-                <Button to={P.explore}>{t('group.back')}</Button>
-                <Button to={P.joinClass()} variant="secondary" icon={KeyRound}>
-                  {tg('join')}
-                </Button>
-              </span>
-            }
+            action={<Button to={P.explore}>{t('group.findOther')}</Button>}
           />
         ) : (
           <ErrorState title={t('group.loadFailed')} onRetry={q.retry} />
@@ -71,20 +67,15 @@ export default function CommunityGroup() {
       </PageShell>
     );
 
+  const setViewer = (viewer: ClassViewerState) =>
+    q.setData((cur) => ({ ...(cur ?? group), viewer }));
   return (
     <PageShell
       title={group.name}
       crumb={{ label: t('title'), to: P.explore }}
       heading={<GroupHeading group={group} description={group.description} />}
       actions={
-        <JoinAction
-          group={group}
-          page
-          onChange={(viewer) =>
-            q.setData((cur) => ({ ...(cur ?? group), viewer }))
-          }
-          onFail={q.retry}
-        />
+        <JoinAction group={group} page onChange={setViewer} onFail={q.retry} />
       }
     >
       {group.viewer.pendingSince && (
@@ -123,9 +114,59 @@ export default function CommunityGroup() {
               <p className="sm muted">{t('group.whenJoinText')}</p>
             </section>
           )}
+          {me && group.viewer.role !== 'OWNER' && (
+            <ReportGroup
+              group={group}
+              onDone={(reportedAt) =>
+                setViewer({ ...group.viewer, reportedAt })
+              }
+            />
+          )}
         </aside>
       </div>
     </PageShell>
+  );
+}
+
+/** Báo cáo nhóm (NH-27, NH-28, RB-148): đã đăng nhập, không phải Chủ nhóm, mỗi nhóm một lần. */
+function ReportGroup({
+  group,
+  onDone,
+}: {
+  group: PublicClassDetail;
+  onDone: (reportedAt: string) => void;
+}) {
+  const t = useT(report);
+  const [open, setOpen] = useState(false);
+  if (group.viewer.reportedAt)
+    return (
+      <p className="report-group sm muted" role="status">
+        <Ic i={Check} size={16} />
+        {t('group.reported')}
+      </p>
+    );
+  return (
+    <div className="report-group">
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={Flag}
+        onClick={() => setOpen(true)}
+      >
+        {t('group.button')}
+      </Button>
+      {open && (
+        <ReportDialog
+          target="group"
+          id={group.id}
+          onClose={() => setOpen(false)}
+          onDone={(reportedAt) => {
+            setOpen(false);
+            onDone(reportedAt);
+          }}
+        />
+      )}
+    </div>
   );
 }
 

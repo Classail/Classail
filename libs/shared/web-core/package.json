@@ -27,6 +27,10 @@
       "types": "./src/microsoft-photo.ts",
       "default": "./src/microsoft-photo.ts"
     },
+    "./paged-query": {
+      "types": "./src/paged-query.ts",
+      "default": "./src/paged-query.ts"
+    },
     "./query": {
       "types": "./src/query.ts",
       "default": "./src/query.ts"
