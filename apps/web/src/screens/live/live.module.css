@@ -1339,6 +1339,10 @@ button.ans:focus-visible {
     background: transparent;
     color: #010f18;
   }
+  /* Sau khi chấm, nút phóng to xuống góc dưới phải: ô có chữ dưới ảnh thì chừa đáy để nút không che chữ. */
+  .ansGrid .ans.ansImg:has(.verdict):has(.ansCaption) {
+    padding-bottom: 62px;
+  }
   .ansImg:has(.verdict) > .ansZoom {
     top: auto;
     right: 8px;
@@ -1421,6 +1425,13 @@ button.ans:focus-visible {
 /* Tự chơi sau khi chấm: nhãn "✓ Đúng" nằm trên ảnh, không đè lên ảnh. Đứng sau các luật đổi lề ô ở trên. */
 @media (min-width: 768px) {
   .ansGrid .ans.ansImg:has(.verdict) {
+    padding-top: 62px;
+  }
+}
+
+/* Đáp án dài trên máy tính: chữ gần kín bề ngang ô nên xuống dưới nhãn "✓ Đúng" / "✗ Bạn chọn". */
+@media (min-width: 1024px) {
+  .ansGrid[data-ans-len='long'] .ans:not(.ansImg):has(.verdict) {
     padding-top: 62px;
   }
 }
@@ -1651,6 +1662,17 @@ button.ans:focus-visible {
   }
   .hostCol > .qTopImage > .qPicture {
     height: 140px;
+  }
+  /* Ảnh không tải được: khung báo cần bề ngang để đọc mô tả nên xuống dưới chữ, như bản điện thoại của người chơi. */
+  .hostCol > .qTopImage:has(> [data-image-failed]) {
+    display: flex;
+    min-height: 0;
+  }
+  .hostCol > .qTopImage > .qPicture[data-image-failed] {
+    contain: none;
+    flex: none;
+    width: 100%;
+    height: auto;
   }
   .hostCol > .qTop > .qTopText {
     max-height: none;

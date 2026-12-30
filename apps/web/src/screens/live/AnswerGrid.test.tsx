@@ -179,6 +179,36 @@ describe('câu dài có ảnh', () => {
     expect(container.querySelectorAll('[data-fit-scroll]')).toHaveLength(0);
   });
 
+  it('màn chiếu: số người chọn hiện ra làm ô hẹp lại thì đo lại chữ dưới ảnh', () => {
+    // jsdom không có bố cục: chữ cao 100px trong khung 100px, thêm một dòng 26px khi ô chừa lề cho số người chọn.
+    const height = jest
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(100);
+    const content = jest
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.closest('[data-counts]') ? 126 : 100;
+      });
+    try {
+      const grid = (counts?: number[]) => (
+        <AnswerGrid
+          label="Các lựa chọn"
+          fitMin={20}
+          counts={counts}
+          options={[{ key: 'A', text: 'Cây sau khi xoay trái', image }]}
+        />
+      );
+      const { container, rerender } = render(grid());
+      const caption = container.querySelector('[data-fit-scroll]');
+      expect(caption).not.toHaveAttribute('data-fit-overflow');
+      rerender(grid([3]));
+      expect(caption).toHaveAttribute('data-fit-overflow');
+    } finally {
+      height.mockRestore();
+      content.mockRestore();
+    }
+  });
+
   it('hàng số câu và đồng hồ chỉ hiện một lần, đứng ngoài vùng cuộn', () => {
     render(
       <LiveAnswerEditor

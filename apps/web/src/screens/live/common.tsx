@@ -1188,6 +1188,8 @@ export function AnswerGrid({
     big,
     narrow,
     tall,
+    // Số người chọn hiện ra thì ô có ảnh chừa thêm lề: chữ dưới ảnh có thể xuống thêm dòng.
+    !!counts,
   ]);
   return (
     <div
