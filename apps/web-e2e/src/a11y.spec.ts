@@ -32,6 +32,7 @@ const PAGES: { path: string; who: Who | null }[] = [
   { path: '/register', who: null },
   { path: '/join', who: null },
   { path: '/explore', who: null },
+  { path: '/explore/quizzes', who: null },
   { path: '/quizzes', who: 'ha' },
   { path: '/', who: 'ha' },
   { path: '/', who: 'trang' },

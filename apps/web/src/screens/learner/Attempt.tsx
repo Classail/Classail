@@ -44,9 +44,16 @@ import {
 import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { common, useT } from '@classail/web-core/i18n';
+import { dueClock, dueWhen } from '../../lib/dueDate';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment, hm } from './data';
+import { PictureChoices } from './PictureChoices';
+import {
+  QuestionImageSurroundings,
+  QuestionPicture,
+} from '@/components/QuestionImage';
+import { eQuestionImage } from '../../lib/i18n/messages/e-question-image';
 import { usePageName } from '@/lib/pageTitle';
 
 type Save = 'saved' | 'saving' | 'failed';
@@ -55,6 +62,9 @@ type Drain = 'ok' | 'failed' | 'stopped';
 
 /** Chu kỳ kiểm tra bản mới trên máy chủ khi tab đang mở (S-08: tab hay thiết bị khác vừa ghi). */
 const POLL_MS = 20_000;
+
+/** Lượt dừng ở hạn nộp chỉ đếm ngược khi còn dưới 60 phút (RB-154). */
+const DUE_COUNTDOWN_SECONDS = 60 * 60;
 
 const formatRemaining = (seconds: number) => {
   const minutes = Math.floor(seconds / 60);
@@ -174,6 +184,16 @@ function AnswerEditor({
         ? answer.choices
         : [];
     const multi = question.type === 'MULTIPLE_CHOICE';
+    const pick = (index: number) => {
+      if (locked) return;
+      if (multi) {
+        const next = choices.includes(index)
+          ? choices.filter((choice) => choice !== index)
+          : [...choices, index].sort((a, b) => a - b);
+        onChange({ choices: next });
+      } else onChange(index);
+    };
+    const pictures = question.optionImages?.some(Boolean);
     return (
       <div
         style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
@@ -186,31 +206,33 @@ function AnswerEditor({
             {t('editor.multiHint')}
           </p>
         )}
-        {question.options.map((option, index) => (
-          <Choice
-            key={index}
-            // Khảo sát có tới 6 lựa chọn, bảng màu chỉ có A–D: lựa chọn thứ năm, thứ sáu dùng lại màu A, B và mang
-            // chữ E, F. Thiếu `letter` thì ô chữ cái ném lỗi, cả màn làm bài sập.
-            letter={LETTERS[index % LETTERS.length]}
-            label={
-              index < LETTERS.length
-                ? undefined
-                : String.fromCharCode(65 + index)
-            }
-            state={stateOf(index)}
-            onClick={() => {
-              if (locked) return;
-              if (question.type === 'MULTIPLE_CHOICE') {
-                const next = choices.includes(index)
-                  ? choices.filter((choice) => choice !== index)
-                  : [...choices, index].sort((a, b) => a - b);
-                onChange({ choices: next });
-              } else onChange(index);
-            }}
-          >
-            {option}
-          </Choice>
-        ))}
+        {pictures ? (
+          <PictureChoices
+            options={question.options}
+            images={question.optionImages ?? []}
+            questionNumber={question.index + 1}
+            stateOf={stateOf}
+            onPick={pick}
+          />
+        ) : (
+          question.options.map((option, index) => (
+            <Choice
+              key={index}
+              // Khảo sát có tới 6 lựa chọn, bảng màu chỉ có A–D: lựa chọn thứ năm, thứ sáu dùng lại màu A, B và mang
+              // chữ E, F. Thiếu `letter` thì ô chữ cái ném lỗi, cả màn làm bài sập.
+              letter={LETTERS[index % LETTERS.length]}
+              label={
+                index < LETTERS.length
+                  ? undefined
+                  : String.fromCharCode(65 + index)
+              }
+              state={stateOf(index)}
+              onClick={() => pick(index)}
+            >
+              {option}
+            </Choice>
+          ))
+        )}
       </div>
     );
   }
@@ -401,15 +423,19 @@ export function Attempt() {
   const me = useMe();
   const t = useT(cAttempt);
   const tl = useT(cLearner);
+  const ti = useT(eQuestionImage);
   const tc = useT(common);
   // Chân trang một hàng chỉ dưới 768px; máy tính bảng giữ hai hàng như máy tính.
   const mobile = useIsMobile(768);
+  /** Bài có giới hạn thời gian: luôn đếm ngược (RB-109), kể cả khi hạn nộp là mốc tới trước. */
+  const [timed, setTimed] = useState(false);
   // Đường dẫn chỉ có id bài: lấy id lượt từ GET /me/assignments rồi đọc lượt (GET /attempts/{id}).
   const q = useApiQuery(
     ['attempt', aid, me?.id],
     async () => {
       const row = await findMyAssignment(aid);
       if (!row?.attemptId) return null;
+      setTimed(!!row.timeLimitMinutes);
       return api<AttemptView>(`/attempts/${row.attemptId}`);
     },
     { enabled: !!me && !!aid },
@@ -442,6 +468,8 @@ export function Attempt() {
   const queue = useRef(new Map<number, StoredAnswer>());
   const running = useRef<Promise<Drain> | null>(null);
   const conflictOpen = useRef(false);
+  /** Đã hỏi máy chủ lúc đồng hồ về 0. */
+  const expiredCheck = useRef(false);
 
   // Lần đầu có lượt: nhớ version và đáp án máy chủ đang giữ.
   useEffect(() => {
@@ -473,6 +501,20 @@ export function Attempt() {
       setSave('saved');
       apply(fresh);
       return;
+    }
+    // Người giao đổi hạn nộp giữa chừng (RB-153): đồng hồ theo mốc mới, đáp án và version giữ nguyên.
+    if (fresh.deadlineAt !== att?.deadlineAt || fresh.dueAt !== att?.dueAt) {
+      expiredCheck.current = false;
+      setAtt((d) =>
+        d
+          ? {
+              ...d,
+              dueAt: fresh.dueAt,
+              deadlineAt: fresh.deadlineAt,
+              serverTime: fresh.serverTime,
+            }
+          : (d ?? null),
+      );
     }
     if (fresh.version === version.current) return;
     const qs = fresh.answers
@@ -716,7 +758,6 @@ export function Attempt() {
   }, [watching]);
 
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
-  const expiredCheck = useRef(false);
   useEffect(() => {
     if (!watching || !att?.deadlineAt) {
       setRemainingSeconds(null);
@@ -868,6 +909,11 @@ export function Attempt() {
       setSubmitting(false);
     }
   };
+  /** URL ảnh hết hạn: chỉ nhận ảnh mới của câu hỏi, không đụng tới câu trả lời hay version đang giữ. */
+  const renewImages = async () => {
+    const fresh = await fetchFresh();
+    setAtt((d) => (d ? { ...d, questions: fresh.questions } : (d ?? null)));
+  };
   const reload = () => {
     if (conflict) apply(conflict.fresh);
     queue.current.clear();
@@ -875,6 +921,28 @@ export function Attempt() {
     setSave('saved');
     setConflict(null);
   };
+
+  const byDue = !!att.dueAt && att.closeReason === 'DUE_DATE';
+  const answered = countAnswered(att.answers);
+  // Lượt dừng ở hạn nộp chứ không ở giới hạn thời gian (RB-154): nói rõ mốc đó, còn xa thì chưa cần đếm ngược.
+  const dueTs =
+    att.dueAt &&
+    att.deadlineAt &&
+    Date.parse(att.dueAt) === Date.parse(att.deadlineAt)
+      ? Date.parse(att.dueAt)
+      : null;
+  const countdown =
+    dueTs === null ||
+    timed ||
+    (remainingSeconds !== null && remainingSeconds < DUE_COUNTDOWN_SECONDS);
+  const chipStyle = {
+    flex: 'none',
+    minHeight: 36,
+    padding: '6px 14px',
+    fontSize: 16,
+    lineHeight: '24px',
+    fontWeight: 600,
+  } as const;
 
   const failed = save === 'failed';
   const footer = failed ? (
@@ -965,6 +1033,64 @@ export function Attempt() {
     return sel ? 'selected' : 'default';
   };
 
+  /** Đồng hồ và chữ mờ hiện cả trên màn phóng to ảnh, vì màn đó che hết trang.
+   * `brief`: chỉ số phút còn lại, cho thanh trên của màn phóng to ở điện thoại. */
+  const timeLeft = (brief = false) =>
+    remainingSeconds !== null &&
+    !locked &&
+    (countdown ? (
+      <p
+        role="timer"
+        aria-live={
+          ATTEMPT_DEADLINE_REMINDERS_SECONDS.includes(
+            remainingSeconds as 300 | 60,
+          )
+            ? 'assertive'
+            : 'off'
+        }
+        className={`badge num ${remainingSeconds <= 300 ? 'tone-danger' : 'tone-info'}`}
+        style={chipStyle}
+      >
+        <Clock aria-hidden="true" />
+        {dueTs !== null && !brief
+          ? t('attempt.dueLeft', {
+              time: formatRemaining(remainingSeconds),
+              clock: dueClock(dueTs),
+            })
+          : t(
+              remainingSeconds <= 300 && !brief
+                ? 'attempt.timeWarning'
+                : 'attempt.timeLeft',
+              { time: formatRemaining(remainingSeconds) },
+            )}
+      </p>
+    ) : (
+      !brief && (
+        <p className="badge num tone-neutral" style={chipStyle}>
+          <Clock aria-hidden="true" />
+          {t('attempt.due', { when: dueWhen(dueTs) })}
+        </p>
+      )
+    ));
+  const watermark = att.antiCheat?.watermark && (
+    <span
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        inset: '35% 10%',
+        color: 'var(--ink)',
+        opacity: 0.08,
+        fontSize: 28,
+        fontWeight: 700,
+        textAlign: 'center',
+        pointerEvents: 'none',
+        transform: 'rotate(-18deg)',
+      }}
+    >
+      {me?.name ?? ''} · {me?.email ?? ''}
+    </span>
+  );
+
   return (
     <LearnerShell
       title={t('attempt.questionTitle', { n: cur + 1, total: n })}
@@ -982,35 +1108,7 @@ export function Attempt() {
       }
       footer={footer}
     >
-      {remainingSeconds !== null && !locked && (
-        <p
-          role="timer"
-          aria-live={
-            ATTEMPT_DEADLINE_REMINDERS_SECONDS.includes(
-              remainingSeconds as 300 | 60,
-            )
-              ? 'assertive'
-              : 'off'
-          }
-          className={`badge num ${remainingSeconds <= 300 ? 'tone-danger' : 'tone-info'}`}
-          style={{
-            flex: 'none',
-            minHeight: 36,
-            padding: '6px 14px',
-            fontSize: 16,
-            lineHeight: '24px',
-            fontWeight: 600,
-          }}
-        >
-          <Clock aria-hidden="true" />
-          {t(
-            remainingSeconds <= 300
-              ? 'attempt.timeWarning'
-              : 'attempt.timeLeft',
-            { time: formatRemaining(remainingSeconds) },
-          )}
-        </p>
-      )}
+      {timeLeft()}
       {att.antiCheat && (
         <div
           className="card"
@@ -1050,34 +1148,36 @@ export function Attempt() {
           <p role="status" className="sr-only">
             {announce}
           </p>
-          <h1 className="h3">{qn.text}</h1>
-          <AnswerEditor
-            key={cur}
-            question={qn}
-            answer={selected}
-            locked={locked || !!conflict}
-            onChange={(answer) => commit(cur, answer)}
-            stateOf={stateOf}
-          />
-        </div>
-        {att.antiCheat?.watermark && (
-          <span
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: '35% 10%',
-              color: 'var(--ink)',
-              opacity: 0.08,
-              fontSize: 28,
-              fontWeight: 700,
-              textAlign: 'center',
-              pointerEvents: 'none',
-              transform: 'rotate(-18deg)',
+          <QuestionImageSurroundings
+            value={{
+              reload: renewImages,
+              concealed: blurred,
+              session: locked ? 'locked' : conflict ? 'conflict' : 'open',
+              overlay: watermark,
+              timer: timeLeft(mobile),
             }}
           >
-            {me?.name ?? ''} · {me?.email ?? ''}
-          </span>
-        )}
+            <h1 className="h3">{qn.text}</h1>
+            {qn.image && (
+              <QuestionPicture
+                key={`image-${cur}`}
+                image={qn.image}
+                title={ti('questionTitle', { n: cur + 1 })}
+                label={ti('zoomQuestion')}
+                style={{ height: mobile ? 190 : 260, borderRadius: 14 }}
+              />
+            )}
+            <AnswerEditor
+              key={cur}
+              question={qn}
+              answer={selected}
+              locked={locked || !!conflict}
+              onChange={(answer) => commit(cur, answer)}
+              stateOf={stateOf}
+            />
+          </QuestionImageSurroundings>
+        </div>
+        {watermark}
       </div>
       {confirm && (
         <Dialog
@@ -1152,7 +1252,7 @@ export function Attempt() {
       )}
       {locked && (
         <Dialog
-          title={t('closed.title')}
+          title={t(byDue ? 'due.title' : 'closed.title')}
           actions={
             <Button full to={P.attemptResult(aid, tournamentId)}>
               {t('closed.viewResult')}
@@ -1162,10 +1262,14 @@ export function Attempt() {
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <IllClosed size={120} />
           </div>
-          {t('closed.text', {
-            answered: countAnswered(att.answers),
-            total: n,
-          })}
+          {byDue
+            ? t(answered < n ? 'due.textBlank' : 'due.text', {
+                clock: dueClock(Date.parse(att.dueAt ?? '')),
+                answered,
+                total: n,
+                blank: n - answered,
+              })
+            : t('closed.text', { answered, total: n })}
         </Dialog>
       )}
     </LearnerShell>

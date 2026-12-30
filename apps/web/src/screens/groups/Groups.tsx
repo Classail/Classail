@@ -26,6 +26,7 @@ import { ePlan } from '../../lib/i18n/messages/e-plan';
 import { P } from '../../routes';
 import { Gate } from '../teacher/Gate';
 import { GroupRow, GroupStatus, RoleChip } from './GroupRow';
+import { PrivacyLabel } from './PrivacyLabel';
 import { loadGroups, type GroupItem } from './data';
 
 /** NH-07 Nhóm: nhóm mình quản lý (kèm hạn mức gói, RB-125) và nhóm mình tham gia, trong một trang (RB-149). */
@@ -169,8 +170,9 @@ function GroupList({ items }: { items: GroupItem[] }) {
             <GroupFlag id={g.id} size={52} />
             <span className="row-text">
               <span className="h3">{g.name}</span>
-              <span className="sm muted">
-                {t('members', { count: g.members })}
+              <span className="gmeta">
+                {g.privacy && <PrivacyLabel privacy={g.privacy} />}
+                <span>{t('members', { count: g.members })}</span>
               </span>
             </span>
           </span>

@@ -29,6 +29,7 @@ export function largestFittingSize(
 
 const TEXT = '[data-fit]';
 const BOX = '[data-fit-box]';
+const SCROLL = '[data-fit-scroll]';
 
 /** Hộp giới hạn chiều cao của một khối chữ: tổ tiên gần nhất có `data-fit-box`, không có thì chính nó. */
 const boxOf = (text: HTMLElement) => text.closest<HTMLElement>(BOX) ?? text;
@@ -47,7 +48,8 @@ const overflows = (box: HTMLElement) => box.scrollHeight > box.clientHeight + 1;
  * tỷ lệ cao dòng của CSS. Tới `min` mà vẫn tràn thì hộp đó được gắn `data-fit-overflow` để CSS của nơi dùng cho cuộn
  * và làm mờ đáy hộp; biến `--fit-fade` là số px chữ còn khuất bên dưới (tối đa 26), cập nhật khi cuộn, để tràn vài
  * px chỉ mờ vài px và cuộn tới cuối thì hết mờ. Đo lại khi `deps` đổi (khi đó hộp cuộn về đầu), khi khung đổi kích
- * thước và khi phông chữ tải xong. `min` là `null` thì không làm gì và gỡ mọi thứ lượt trước đã đặt.
+ * thước và khi phông chữ tải xong. Phần tử `data-fit-scroll` (chữ dưới ảnh của lựa chọn, vốn đã ở cỡ nhỏ nhất) không
+ * co chữ, chỉ nhận dấu tràn và dải mờ khi cao quá khung. `min` là `null` thì không làm gì và gỡ mọi thứ lượt trước đã đặt.
  */
 export function useFitText(
   ref: RefObject<HTMLElement | null>,
@@ -75,9 +77,12 @@ export function useFitText(
       }
       marked.clear();
     };
-    const fit = () => {
-      clear();
-      const texts = Array.from(root.querySelectorAll<HTMLElement>(TEXT));
+    /** Đặt cho mọi khối chữ cỡ lớn nhất mà không hộp nào tràn. */
+    const shrink = (
+      texts: HTMLElement[],
+      boxes: HTMLElement[],
+      smallest: number,
+    ) => {
       const first = texts[0];
       if (!first) return;
       const style = getComputedStyle(first);
@@ -85,10 +90,6 @@ export function useFitText(
       if (!Number.isFinite(declared) || declared <= 0) return;
       const leading = parseFloat(style.lineHeight) / declared;
       const ratio = Number.isFinite(leading) && leading > 0 ? leading : 1.3;
-      const boxes = Array.from(new Set(texts.map(boxOf)));
-      // Đo khi hộp không thể hiện thanh cuộn: thanh cuộn chiếm chỗ (Chrome, Edge trên Windows) làm hộp hẹp đi ở cỡ
-      // thử lớn rồi kẹt lại ở cỡ vừa, khiến chữ xuống thêm dòng và bị khuất.
-      for (const box of boxes) box.style.overflowY = 'hidden';
       const apply = (size: number) => {
         for (const text of texts) {
           text.style.fontSize = `${size}px`;
@@ -100,7 +101,11 @@ export function useFitText(
         apply(size);
         return !boxes.some(overflows);
       };
-      const size = largestFittingSize(Math.min(min, declared), declared, fits);
+      const size = largestFittingSize(
+        Math.min(smallest, declared),
+        declared,
+        fits,
+      );
       if (size === declared) {
         for (const text of texts) {
           text.style.fontSize = '';
@@ -108,7 +113,18 @@ export function useFitText(
         }
         sized.clear();
       } else apply(size);
-      for (const box of boxes) {
+    };
+    const fit = () => {
+      clear();
+      const texts = Array.from(root.querySelectorAll<HTMLElement>(TEXT));
+      const boxes = Array.from(new Set(texts.map(boxOf)));
+      const scrollers = Array.from(root.querySelectorAll<HTMLElement>(SCROLL));
+      // Đo khi hộp không thể hiện thanh cuộn: thanh cuộn chiếm chỗ (Chrome, Edge trên Windows) làm hộp hẹp đi ở cỡ
+      // thử lớn rồi kẹt lại ở cỡ vừa, khiến chữ xuống thêm dòng và bị khuất.
+      for (const box of [...boxes, ...scrollers])
+        box.style.overflowY = 'hidden';
+      shrink(texts, boxes, min);
+      for (const box of [...boxes, ...scrollers]) {
         const over = overflows(box);
         box.style.overflowY = '';
         if (!over) continue;
@@ -133,6 +149,8 @@ export function useFitText(
     // Nội dung hoặc bố cục vừa đổi: hộp đang cuộn dở của câu trước về đầu.
     for (const text of root.querySelectorAll<HTMLElement>(TEXT))
       boxOf(text).scrollTop = 0;
+    for (const box of root.querySelectorAll<HTMLElement>(SCROLL))
+      box.scrollTop = 0;
     fit();
     const observer =
       typeof ResizeObserver === 'undefined'

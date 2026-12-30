@@ -561,6 +561,45 @@
   outline: none;
 }
 
+/* Câu có ảnh (HA-08): chữ bên trái, ảnh khoảng một phần ba màn bên phải. */
+.qTopImage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+  gap: 28px;
+  align-items: center;
+  min-height: 220px;
+}
+
+.qTopText {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qTop .qTopText .qText {
+  font-size: 38px;
+  line-height: 50px;
+}
+
+/* `contain: size`: ảnh lấp chiều cao của khối chữ và chỗ còn trống chứ không đẩy khối cao theo cỡ gốc của ảnh. */
+.qTopImage .qPicture {
+  contain: size;
+  align-self: center;
+  height: 100%;
+  max-height: 460px;
+  border-radius: 16px;
+}
+
+.qPictureBelow {
+  flex: none;
+  max-width: 720px;
+  height: 260px;
+  margin: 0 auto;
+}
+
 /* Câu hỏi dài trên máy người chơi (LiveAnswerEditor đặt `data-len`): chữ nhỏ hơn để đáp án không bị đẩy khỏi màn. */
 .qTop[data-len='long'] .qText,
 .qFree[data-len='long'] .qText {
@@ -634,7 +673,9 @@
  * dài bằng phần chữ còn khuất bên dưới (`--fit-fade`, tối đa 26px): tràn vài px chỉ mờ vài px, cuộn tới cuối thì hết.
  */
 .ansGrid[data-grid-fit] .ansText[data-fit-overflow],
-.hostCol > .qTop[data-fit-overflow] {
+.ansGrid[data-grid-fit] .ansCaption[data-fit-overflow],
+.hostCol > .qTop[data-fit-overflow],
+.hostCol > .qTop > .qTopText[data-fit-overflow] {
   overflow-y: auto;
   scrollbar-width: thin;
   -webkit-mask-image: linear-gradient(
@@ -811,6 +852,107 @@ button.ans:focus-visible {
 
 .ansDim {
   opacity: 0.35;
+}
+
+/*
+ * Lựa chọn bằng ảnh (HA-06, HA-07): lưới cao hơn, ảnh nằm trên nền giấy trong ô màu. Máy người chơi: chữ dưới ảnh dài
+ * thì lưới cao thêm, ảnh giữ ít nhất 96px. Màn chiếu: lưới cao cố định, chữ dưới ảnh cuộn trong nửa dưới của ô.
+ */
+.ansPictures {
+  flex: none;
+  min-height: 54vh;
+  min-height: 54dvh;
+}
+
+.ansGrid.ansPictures[data-grid-fit] {
+  height: 54vh;
+  height: 54dvh;
+}
+
+.ans.ansImg {
+  padding: 14px 74px 20px;
+}
+
+.ans.ansImgCount {
+  padding: 14px 96px 20px 74px;
+}
+
+/* Nút chọn phủ kín ô; phần nhìn thấy nằm trên nhưng không nhận chuột, trừ nút phóng to và tải lại ảnh. */
+.ansHit {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ansHit:disabled {
+  cursor: default;
+}
+
+.ansHit:focus {
+  outline: none;
+}
+
+.ansImg:has(.ansHit:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.ansImg > :not(.ansHit) {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.ansImg > .ansZoom {
+  position: absolute;
+  right: 14px;
+  bottom: 20px;
+  background: #010f18;
+  color: #f6f0e7;
+  pointer-events: auto;
+}
+
+.ansPicture {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.ansPaper {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 96px;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #f6f0e7;
+}
+
+.ansGrid[data-grid-fit] .ansPaper {
+  min-height: 0;
+}
+
+.ansCaption {
+  flex: none;
+  font-size: 20px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+.ansGrid[data-grid-fit] .ansCaption {
+  max-height: 50%;
+  overflow-y: hidden;
 }
 
 /* Đúng/Sai: lưới 1×2, chữ 40 (điện thoại 24). */
@@ -1036,6 +1178,51 @@ button.ans:focus-visible {
   text-wrap: wrap;
 }
 
+.compact .qTopImage {
+  grid-template-columns: minmax(0, 1fr) 140px;
+  min-height: 0;
+  gap: 12px;
+  align-items: center;
+}
+
+.compact .qTopImage .qTopText {
+  align-items: stretch;
+  gap: 6px;
+}
+
+.compact .qTop .qTopText .qText {
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.compact .qTopImage .qPicture {
+  height: 140px;
+  padding: 8px;
+  border-radius: 12px;
+}
+
+/* Khung báo lỗi cần bề ngang để đọc mô tả ảnh: xuống dưới chữ. */
+.compact .qTopImage:has(> [data-image-failed]) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.compact .qTopImage > [data-image-failed] {
+  contain: none;
+  flex: none;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 12px 14px;
+  justify-content: flex-start;
+}
+
+.compact .qPictureBelow {
+  height: 190px;
+}
+
 .compact .qTop[data-len='long'] .qText,
 .compact .qFree[data-len='long'] .qText {
   font-size: 20px;
@@ -1044,6 +1231,12 @@ button.ans:focus-visible {
 
 .compact .qTop[data-len='xlong'] .qText,
 .compact .qFree[data-len='xlong'] .qText {
+  font-size: 18px;
+  line-height: 26px;
+}
+
+/* Câu dài có ảnh: cột chữ hẹp nên dùng luôn cỡ nhỏ nhất. */
+.compact .qTopImage[data-len] .qText {
   font-size: 18px;
   line-height: 26px;
 }
@@ -1122,6 +1315,38 @@ button.ans:focus-visible {
     font-size: 24px;
     line-height: 30px;
   }
+  .ans.ansImg,
+  .ans.ansImgCount {
+    padding: 42px 8px 12px;
+  }
+  .ansImg .ansTick {
+    right: auto;
+    left: 40px;
+  }
+  .ansImg .ansPaper {
+    padding: 4px;
+    border-radius: 10px;
+  }
+  .ansImg .ansCaption {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .ansImg > .ansZoom {
+    top: 0;
+    right: 0;
+    bottom: auto;
+    height: 42px;
+    background: transparent;
+    color: #010f18;
+  }
+  .ansImg:has(.verdict) > .ansZoom {
+    top: auto;
+    right: 8px;
+    bottom: 12px;
+    height: 44px;
+    background: #010f18;
+    color: #f6f0e7;
+  }
   .verdict {
     top: 8px;
     right: 8px;
@@ -1143,6 +1368,9 @@ button.ans:focus-visible {
     font-size: 24px;
     line-height: 31px;
   }
+  .ansGrid[data-ans-len='long'] .ans.ansImg {
+    padding: 14px 74px 20px;
+  }
 }
 
 /*
@@ -1155,6 +1383,9 @@ button.ans:focus-visible {
     padding: 40px 16px 12px;
     font-size: 20px;
     line-height: 26px;
+  }
+  .compact .ansGrid .ans.ansImg {
+    padding: 40px 74px 12px 16px;
   }
   .compact .ansGrid .ansKey,
   .compact .ansGrid .ansTick {
@@ -1184,6 +1415,13 @@ button.ans:focus-visible {
     height: 28px;
     padding: 0 10px;
     font-size: 13px;
+  }
+}
+
+/* Tự chơi sau khi chấm: nhãn "✓ Đúng" nằm trên ảnh, không đè lên ảnh. Đứng sau các luật đổi lề ô ở trên. */
+@media (min-width: 768px) {
+  .ansGrid .ans.ansImg:has(.verdict) {
+    padding-top: 62px;
   }
 }
 
@@ -1223,6 +1461,17 @@ button.ans:focus-visible {
   margin-block: auto;
 }
 
+/* Câu có ảnh trên màn chiếu: hàng lưới cao đúng bằng khung; khối chữ là hộp để co chữ, ảnh lấp chiều cao còn lại. */
+.hostCol > .qTopImage {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.hostCol > .qTop > .qTopText {
+  justify-content: flex-start;
+  max-height: 100%;
+  overflow-y: hidden;
+}
+
 .hostCol .qText {
   max-width: 1080px;
   font-size: 44px;
@@ -1244,8 +1493,16 @@ button.ans:focus-visible {
 }
 
 .hostFree .qText {
+  align-self: center;
   font-size: 36px;
   line-height: 46px;
+}
+
+/* Màn chiếu: cả lớp nhìn từ xa nên ảnh to hơn trên máy người chơi. */
+.hostFree .qPictureBelow {
+  width: 100%;
+  max-width: 1040px;
+  height: min(52vh, 560px);
 }
 
 .peopleCol {
@@ -1386,6 +1643,22 @@ button.ans:focus-visible {
   .hostCol > .qTop {
     flex: 1 0 auto;
     overflow: visible;
+  }
+  .hostCol > .qTopImage {
+    grid-template-rows: auto;
+    gap: 12px;
+    min-height: 140px;
+  }
+  .hostCol > .qTopImage > .qPicture {
+    height: 140px;
+  }
+  .hostCol > .qTop > .qTopText {
+    max-height: none;
+    overflow: visible;
+  }
+  .hostCol > .qTop > .qTopText > .qText {
+    font-size: 20px;
+    line-height: 28px;
   }
   .hostCol .qText,
   .hostStage.withPeople .qText {

@@ -1,24 +1,38 @@
 'use client';
 
-import type { AnyQuestionInput } from '@classail/contracts';
+import type { ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import { Button, TextField } from '@classail/ui';
 import { common, useT } from '@classail/web-core/i18n';
 import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
+import { eQuestionImage } from '../../lib/i18n/messages/e-question-image';
+import { ImageError, type EditableQuestion } from './QuestionImageField';
+import styles from './questionEditor.module.css';
 
 type ListKind = 'answer' | 'item' | 'option';
+
+/** Màu bốn ô chữ cái, nhạt hơn màu ô ở màn live để không át nội dung đang soạn. */
+const KEY_COLORS = ['#7fe0f5', '#ffb8a6', '#ffd27a', '#a8e87a'];
 
 /** Form riêng từng dạng. Cảnh báo xuất bản nằm ở validate.ts, quyết định chính thức thuộc API. */
 export function QuestionTypeEditor({
   value: q,
   onChange,
   readOnly,
+  optionImage = () => null,
+  optionError = () => '',
 }: {
-  value: AnyQuestionInput;
-  onChange: (q: AnyQuestionInput) => void;
+  value: EditableQuestion;
+  onChange: (q: EditableQuestion) => void;
   readOnly: boolean;
+  /** Ô ảnh của lựa chọn thứ i (câu chọn một, chọn nhiều đáp án). */
+  optionImage?: (index: number) => ReactNode;
+  optionError?: (index: number) => string;
 }) {
   const t = useT(dQuestionEditor);
   const tc = useT(common);
+  const ti = useT(eQuestionImage);
+  const multiple = q.type === 'MULTIPLE_CHOICE';
   const list = (
     values: string[],
     change: (v: string[]) => void,
@@ -104,28 +118,42 @@ export function QuestionTypeEditor({
     case 'SINGLE_CHOICE':
     case 'MULTIPLE_CHOICE':
       return (
-        <fieldset disabled={readOnly}>
-          <legend className="label">
-            {q.type === 'MULTIPLE_CHOICE'
-              ? t('pickCorrectMany')
-              : t('pickCorrectOne')}
-          </legend>
-          {q.options.map((value, i) => (
-            <div
-              key={i}
-              style={{
-                display: 'flex',
-                alignItems: 'end',
-                gap: 12,
-                marginTop: 12,
-              }}
-            >
-              <div style={{ flex: 1 }}>
-                <TextField
-                  label={t('optionLetter', { letter: 'ABCD'[i] })}
+        <fieldset className={styles.options}>
+          <legend className="sr-only">{t('optionsTitle')}</legend>
+          <div className={styles.optionsHead}>
+            <span className="label" aria-hidden="true">
+              {t('optionsTitle')}
+            </span>
+            <span className="sm muted">
+              {multiple ? t('pickCorrectMany') : t('pickCorrectOne')}
+            </span>
+          </div>
+          {q.options.map((value, i) => {
+            const letter = 'ABCD'[i];
+            const image = q.optionImages?.[i] ?? null;
+            const error = optionError(i);
+            const correct = multiple
+              ? q.correctIndexes.includes(i)
+              : q.correctIndex === i;
+            return (
+              <div key={i} className={styles.option}>
+                <span
+                  className={styles.key}
+                  aria-hidden="true"
+                  style={{ background: KEY_COLORS[i] }}
+                >
+                  {letter}
+                </span>
+                <input
+                  className={`input ${styles.optionInput}`}
+                  aria-label={t('optionLetter', { letter })}
+                  aria-invalid={error ? true : undefined}
                   value={value}
                   readOnly={readOnly}
                   maxLength={200}
+                  placeholder={
+                    image ? ti('editor.optionPlaceholder') : undefined
+                  }
                   onChange={(e) =>
                     onChange({
                       ...q,
@@ -135,37 +163,44 @@ export function QuestionTypeEditor({
                     })
                   }
                 />
+                <span className={styles.imageCell}>{optionImage(i)}</span>
+                <label
+                  className={`${styles.correct} ${multiple ? styles.square : ''} ${
+                    correct ? styles.correctOn : ''
+                  }`}
+                >
+                  <input
+                    type={multiple ? 'checkbox' : 'radio'}
+                    name="correct-answer"
+                    aria-label={t('correctFor', { letter })}
+                    disabled={readOnly}
+                    checked={correct}
+                    onChange={() =>
+                      onChange(
+                        multiple
+                          ? {
+                              ...q,
+                              correctIndexes: correct
+                                ? q.correctIndexes.filter((k) => k !== i)
+                                : [...q.correctIndexes, i].sort(),
+                            }
+                          : { ...q, correctIndex: i },
+                      )
+                    }
+                  />
+                  <span className={styles.mark} aria-hidden="true">
+                    {correct && <Check size={13} strokeWidth={3} />}
+                  </span>
+                  {t('correctShort')}
+                </label>
+                {error && (
+                  <div className={styles.optionError}>
+                    <ImageError>{error}</ImageError>
+                  </div>
+                )}
               </div>
-              <label
-                className="sm"
-                style={{ padding: '10px 0', display: 'flex', gap: 8 }}
-              >
-                <input
-                  type={q.type === 'MULTIPLE_CHOICE' ? 'checkbox' : 'radio'}
-                  name="correct-answer"
-                  aria-label={t('correctFor', { letter: 'ABCD'[i] })}
-                  checked={
-                    q.type === 'MULTIPLE_CHOICE'
-                      ? q.correctIndexes.includes(i)
-                      : q.correctIndex === i
-                  }
-                  onChange={() =>
-                    onChange(
-                      q.type === 'MULTIPLE_CHOICE'
-                        ? {
-                            ...q,
-                            correctIndexes: q.correctIndexes.includes(i)
-                              ? q.correctIndexes.filter((k) => k !== i)
-                              : [...q.correctIndexes, i].sort(),
-                          }
-                        : { ...q, correctIndex: i },
-                    )
-                  }
-                />
-                {t('correctAnswer')}
-              </label>
-            </div>
-          ))}
+            );
+          })}
         </fieldset>
       );
     case 'TRUE_FALSE':

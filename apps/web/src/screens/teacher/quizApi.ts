@@ -1,9 +1,17 @@
+import {
+  OPTION_IMAGE_QUESTION_TYPES,
+  questionTypeOf,
+} from '@classail/contracts';
 import type {
   DuplicateQuizRequest,
   Paginated,
   AnyQuestionInput,
+  QuestionDraft,
+  QuestionImageOwnerView,
+  QuestionImageRef,
   QuestionImportPreview,
   QuestionImportFormat,
+  QuestionMediaInput,
   QuizDetail,
   QuizSummary,
   QuizValidation,
@@ -67,6 +75,15 @@ export const quizApi = {
     body.append('file', file);
     return api<QuizDetail>(`/quizzes/${id}/cover`, { method: 'PUT', body });
   },
+  /** Tải một ảnh cho câu hỏi (trường `file`, RB-155); chưa gắn vào câu nào, không đổi version của quiz. */
+  uploadImage: (id: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return api<QuestionImageOwnerView>(`/quizzes/${id}/images`, {
+      method: 'POST',
+      body,
+    });
+  },
   removeCover: (id: string) =>
     api<QuizDetail>(`/quizzes/${id}/cover`, { method: 'DELETE' }),
 };
@@ -84,12 +101,28 @@ export const isQuizForbidden = (e: unknown): boolean =>
 
 /**
  * Phần nội dung gửi lên khi lưu nháp (bỏ id câu hỏi phía máy khách). Giải thích đáp án (RB-103) dùng chung mọi dạng:
- * giữ khi có nội dung, bỏ khi rỗng để API lưu `null`.
+ * giữ khi có nội dung, bỏ khi rỗng để API lưu `null`. Ảnh (RB-155) chỉ gửi id và mô tả; câu không có ảnh thì không có
+ * trường ảnh.
  */
-export const toQuestionInput = (q: AnyQuestionInput): AnyQuestionInput => {
-  const base = toTypedInput(q);
-  return q.explanation?.trim() ? { ...base, explanation: q.explanation } : base;
+export const toQuestionInput = (
+  q: AnyQuestionInput & QuestionMediaInput,
+): QuestionDraft => {
+  const base: QuestionDraft = toTypedInput(q);
+  if (q.explanation?.trim()) base.explanation = q.explanation;
+  if (q.image) base.image = imageRef(q.image);
+  if (
+    OPTION_IMAGE_QUESTION_TYPES.includes(questionTypeOf(q)) &&
+    q.optionImages?.some(Boolean)
+  )
+    base.optionImages = q.optionImages.map((image) =>
+      image ? imageRef(image) : null,
+    );
+  return base;
 };
+const imageRef = ({ imageId, alt }: QuestionImageRef): QuestionImageRef => ({
+  imageId,
+  alt,
+});
 
 /** Trường riêng của dạng đang soạn; loại id/key và trường của dạng trước. */
 const toTypedInput = (q: AnyQuestionInput): AnyQuestionInput => {

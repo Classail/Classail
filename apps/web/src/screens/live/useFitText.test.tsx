@@ -78,7 +78,7 @@ describe('useFitText', () => {
       configurable: true,
       get(this: HTMLElement) {
         // Hộp bọc ngoài: cao bằng khối chữ bên trong.
-        const text = this.matches('[data-fit]')
+        const text = this.matches('[data-fit],[data-fit-scroll]')
           ? this
           : this.querySelector<HTMLElement>('[data-fit]');
         return text ? fontOf(text) * Number(text.dataset.lines ?? 0) : 0;
@@ -344,6 +344,38 @@ describe('useFitText', () => {
         delete (document as { fonts?: unknown }).fonts;
       }
     });
+  });
+
+  it('data-fit-scroll: không co chữ, chỉ nhận dấu tràn khi cao quá khung, kể cả khi không có khối co chữ nào', () => {
+    function Captions({ lines }: { lines: number[] }) {
+      const ref = useRef<HTMLDivElement>(null);
+      useFitText(ref, 20, [lines.join()]);
+      return (
+        <div ref={ref}>
+          {lines.map((count, index) => (
+            <p
+              key={index}
+              className="caption"
+              data-fit-scroll=""
+              data-box="60"
+              data-lines={count}
+              data-declared="20"
+            />
+          ))}
+        </div>
+      );
+    }
+    const { container, rerender } = render(<Captions lines={[2, 5]} />);
+    const [short, long] = Array.from(
+      container.querySelectorAll<HTMLElement>('.caption'),
+    );
+    expect(short.dataset.fitOverflow).toBeUndefined();
+    expect(long.dataset.fitOverflow).toBe('');
+    expect(long.style.fontSize).toBe('');
+    expect(long.style.overflowY).toBe('');
+    long.scrollTop = 30;
+    rerender(<Captions lines={[2, 6]} />);
+    expect(long.scrollTop).toBe(0);
   });
 
   it('hộp bọc ngoài: dấu tràn và cuộn về đầu đặt lên hộp, không lên chữ', () => {

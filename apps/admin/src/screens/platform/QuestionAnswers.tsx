@@ -1,7 +1,11 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import type { AnyQuestionInput } from '@classail/contracts';
+import type {
+  AnyQuestionInput,
+  QuestionImage,
+  QuestionMediaView,
+} from '@classail/contracts';
 import { Ic } from '@classail/ui';
 import { useT } from '@classail/web-core/i18n';
 import { platform } from '../../messages/platform';
@@ -15,7 +19,7 @@ export function QuestionReview({
   question: q,
   n,
 }: {
-  question: AnyQuestionInput;
+  question: AnyQuestionInput & QuestionMediaView;
   n: number;
 }) {
   const t = useT(platform);
@@ -38,6 +42,7 @@ export function QuestionReview({
       <p className="md" style={{ overflowWrap: 'anywhere' }}>
         {q.text}
       </p>
+      {q.image && <ReviewImage image={q.image} width={320} height={190} />}
       {answer(q)}
       {q.explanation && (
         <p className="sm muted" style={{ overflowWrap: 'anywhere' }}>
@@ -151,6 +156,13 @@ export function QuestionReview({
                 <span className="muted" aria-hidden>
                   {String.fromCharCode(65 + i)}.
                 </span>
+                {q.optionImages?.[i] && (
+                  <ReviewImage
+                    image={q.optionImages[i]}
+                    width={120}
+                    height={80}
+                  />
+                )}
                 <span style={{ minWidth: 0 }}>{text}</span>
                 {ok && (
                   <span
@@ -191,4 +203,42 @@ export function QuestionReview({
       </div>
     );
   }
+}
+
+/** Ảnh trong câu, để người duyệt thấy đúng thứ bị báo cáo; bấm mở ảnh gốc ở tab mới. */
+function ReviewImage({
+  image,
+  width,
+  height,
+}: {
+  image: QuestionImage;
+  width: number;
+  height: number;
+}) {
+  const t = useT(platform);
+  return (
+    <a
+      href={image.url}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={[t('quiz.openImage'), image.alt].filter(Boolean).join('. ')}
+      style={{ display: 'inline-block', maxWidth: '100%' }}
+    >
+      <img
+        src={image.url}
+        alt={image.alt}
+        style={{
+          display: 'block',
+          width,
+          maxWidth: '100%',
+          height,
+          objectFit: 'contain',
+          padding: 6,
+          borderRadius: 10,
+          background: '#f6f0e7',
+          border: '1px solid var(--border)',
+        }}
+      />
+    </a>
+  );
 }

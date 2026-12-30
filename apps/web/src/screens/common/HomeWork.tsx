@@ -7,26 +7,35 @@ import { useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { P } from '../../routes';
+import { dueListText, useNow } from '../../lib/dueDate';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { GroupRow } from '../groups/GroupRow';
-import { isTodo, loadGroups } from '../groups/data';
+import { isTodo, loadGroups, type GroupItem } from '../groups/data';
 import { phaseOf } from '../learner/data';
 import { ago } from '../teacher/format';
 import { quizApi } from '../teacher/quizApi';
 
 /** Mỗi khối ở Trang chủ chỉ là vài dòng gần nhất, xem hết ở trang riêng. */
 const TODO_ROWS = 4;
+const REQUEST_ROWS = 2;
 const OPEN_ROWS = 3;
 const WORK_ROWS = 4;
 const GROUP_ROWS = 6;
 
+const hasWork = (g: GroupItem) => g.open > 0 || g.pending > 0;
+
 /**
- * Trang chủ của người đã đăng nhập (NH-01, RB-149): bài mình cần làm, việc mình đang quản lý (bài đang mở, quiz soạn
- * dở) và nhóm của mình. Người vừa dạy vừa học thấy cả ba trong một trang.
+ * Trang chủ của người đã đăng nhập (NH-01, RB-149): bài mình cần làm, việc mình đang quản lý (người xin vào nhóm, bài
+ * đang mở, quiz soạn dở) và nhóm của mình. Người vừa dạy vừa học thấy cả ba trong một trang.
  */
 export function HomeWork() {
   const me = useMe();
   const t = useT(eGroups);
+  const td = useT(eDue);
+  const now = useNow();
+  const dueHint = (dueAt: string | null | undefined) =>
+    dueAt ? [td('inline', { text: dueListText(Date.parse(dueAt), now) })] : [];
   const q = useApiQuery(
     ['home-work', me?.id],
     async () => {
@@ -48,15 +57,26 @@ export function HomeWork() {
     );
 
   const todo = q.data.myAssignments.filter(isTodo).slice(0, TODO_ROWS);
-  const open = q.data.openAssignments.slice(0, OPEN_ROWS);
+  // Người chờ duyệt lâu nhất lên trước.
+  const requests = q.data.managed
+    .filter((g) => g.pending > 0)
+    .sort(
+      (a, b) =>
+        Date.parse(a.pendingSince ?? '') - Date.parse(b.pendingSince ?? ''),
+    )
+    .slice(0, REQUEST_ROWS);
+  const open = q.data.openAssignments.slice(
+    0,
+    Math.min(OPEN_ROWS, WORK_ROWS - requests.length),
+  );
   const drafts = q.data.quizzes
     .filter((quiz) => quiz.status !== 'PUBLISHED')
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-    .slice(0, WORK_ROWS - open.length);
+    .slice(0, WORK_ROWS - requests.length - open.length);
   // Nhóm có việc lên trước, xen cả nhóm quản lý lẫn nhóm tham gia.
   const groups = [...q.data.managed, ...q.data.joined]
     .filter((g) => !g.archived)
-    .sort((a, b) => Number(b.open > 0) - Number(a.open > 0))
+    .sort((a, b) => Number(hasWork(b)) - Number(hasWork(a)))
     .slice(0, GROUP_ROWS);
 
   return (
@@ -85,6 +105,7 @@ export function HomeWork() {
                             total: r.questionCount,
                           })
                         : t('home.notStarted', { total: r.questionCount }),
+                      ...dueHint(r.dueAt),
                     ].join(', ')}
                     to={P.attempt(r.id)}
                     action={t(doing ? 'home.resume' : 'home.start')}
@@ -99,7 +120,7 @@ export function HomeWork() {
           title={t('home.work')}
           more={{ to: P.activities, label: t('home.allWork') }}
         >
-          {open.length + drafts.length === 0 ? (
+          {requests.length + open.length + drafts.length === 0 ? (
             <div className="section-empty">
               <p className="muted">{t('home.workEmpty')}</p>
               <Button to={P.quizzes} variant="secondary" icon={Plus}>
@@ -108,6 +129,24 @@ export function HomeWork() {
             </div>
           ) : (
             <ul className="rows">
+              {requests.map((g) => (
+                <WorkRow
+                  key={g.id}
+                  title={t('home.requests', { count: g.pending })}
+                  hint={
+                    g.pendingSince
+                      ? t('home.requestsSince', {
+                          name: g.name,
+                          when: ago(
+                            Date.parse(g.pendingSince),
+                          ).toLocaleLowerCase(),
+                        })
+                      : g.name
+                  }
+                  to={P.group(g.id, 'members')}
+                  action={t('requests.approve')}
+                />
+              ))}
               {open.map((a) => (
                 <WorkRow
                   key={a.id}
@@ -118,6 +157,7 @@ export function HomeWork() {
                       done: a.submittedCount,
                       total: a.recipientCount,
                     }),
+                    ...dueHint(a.dueAt),
                   ].join(', ')}
                   to={P.assignment(a.id)}
                   action={t('home.track')}

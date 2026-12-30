@@ -4,6 +4,7 @@ import {
   POINTS_PER_CORRECT,
   type AttemptResult,
   type AttemptView,
+  type QuestionImage,
   type MyAssignmentView,
 } from '@classail/contracts';
 import {
@@ -38,7 +39,13 @@ import {
   hm,
   isAssignmentNotFound,
 } from './data';
-import { resultAnswerText } from './resultAnswer';
+import { useIsMobile } from '../../lib/useIsMobile';
+import { chosenOptions, resultAnswerText } from './resultAnswer';
+import {
+  QuestionImageSurroundings,
+  QuestionThumb,
+} from '@/components/QuestionImage';
+import { eQuestionImage } from '../../lib/i18n/messages/e-question-image';
 import { usePageName } from '@/lib/pageTitle';
 
 type Loaded =
@@ -87,6 +94,8 @@ export function Result() {
   const me = useMe();
   const t = useT(cAttempt);
   const tl = useT(cLearner);
+  const ti = useT(eQuestionImage);
+  const phone = useIsMobile(768);
   const q = useApiQuery(
     ['attempt-result', aid, me?.id],
     () => loadResult(aid),
@@ -289,9 +298,11 @@ export function Result() {
           </span>
           <StatusBadge
             kind={
-              res.status === 'AUTO_CLOSED'
-                ? 'attempt-auto-closed'
-                : 'attempt-submitted'
+              res.status !== 'AUTO_CLOSED'
+                ? 'attempt-submitted'
+                : res.closeReason === 'DUE_DATE'
+                  ? 'attempt-due-closed'
+                  : 'attempt-auto-closed'
             }
           />
         </div>
@@ -323,7 +334,14 @@ export function Result() {
           </span>
         </div>
         {res.status === 'AUTO_CLOSED' && (
-          <Notice tone="warning" title={t('result.autoClosedTitle')}>
+          <Notice
+            tone="warning"
+            title={t(
+              res.closeReason === 'DUE_DATE'
+                ? 'result.dueClosedTitle'
+                : 'result.autoClosedTitle',
+            )}
+          >
             {t('result.autoClosedText')}
           </Notice>
         )}
@@ -337,106 +355,194 @@ export function Result() {
         >
           <span className="label">{t('result.review')}</span>
         </div>
-        <ul>
-          {res.items.map((qn, i) => {
-            const v = qn.choice;
-            const blank =
-              qn.grade === 'BLANK' || (qn.grade === undefined && v === null);
-            const ok =
-              qn.grade === 'CORRECT' ||
-              (qn.grade === undefined && v !== null && v === qn.correctIndex);
-            const ungraded = qn.grade === 'UNGRADED';
-            const status = ungraded
-              ? t('result.ungraded')
-              : blank
-                ? t('result.blank')
-                : ok
-                  ? t('result.correct')
-                  : t('result.wrong');
-            const answerText = resultAnswerText(qn, {
-              true: t('editor.true'),
-              false: t('editor.false'),
-            });
-            return (
-              <li
-                key={qn.index}
-                style={{
-                  display: 'flex',
-                  gap: 12,
-                  alignItems: 'flex-start',
-                  padding: '12px 16px',
-                  borderBottom:
-                    i < res.items.length - 1
-                      ? '1px solid var(--border)'
-                      : undefined,
-                }}
-              >
-                <span
+        <QuestionImageSurroundings value={{ reload: q.reload }}>
+          <ul>
+            {res.items.map((qn, i) => {
+              const v = qn.choice;
+              const n = qn.index + 1;
+              const pictures = qn.optionImages?.some(Boolean);
+              const blank =
+                qn.grade === 'BLANK' || (qn.grade === undefined && v === null);
+              const ok =
+                qn.grade === 'CORRECT' ||
+                (qn.grade === undefined && v !== null && v === qn.correctIndex);
+              const ungraded = qn.grade === 'UNGRADED';
+              const status = ungraded
+                ? t('result.ungraded')
+                : blank
+                  ? t('result.blank')
+                  : ok
+                    ? t('result.correct')
+                    : t('result.wrong');
+              const answerText = resultAnswerText(qn, {
+                true: t('editor.true'),
+                false: t('editor.false'),
+              });
+              const picture = qn.image && (
+                <QuestionThumb
+                  image={qn.image}
+                  title={ti('questionTitle', { n })}
+                  label={ti('zoomQuestion')}
+                  width={phone ? 148 : 96}
+                  height={phone ? 86 : 64}
+                />
+              );
+              return (
+                <li
+                  key={qn.index}
                   style={{
-                    width: 28,
-                    height: 28,
-                    flex: 'none',
-                    borderRadius: 999,
-                    background: ungraded
-                      ? 'var(--surface)'
-                      : blank
-                        ? 'var(--muted)'
-                        : ok
-                          ? 'var(--success-bg)'
-                          : 'var(--danger-bg)',
-                    color: ungraded
-                      ? 'var(--muted-foreground)'
-                      : blank
-                        ? 'var(--muted-foreground)'
-                        : ok
-                          ? 'var(--success)'
-                          : 'var(--danger)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ic
-                    i={ungraded ? Minus : blank ? Minus : ok ? Check : X}
-                    size={16}
-                  />
-                </span>
-                <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
                     display: 'flex',
-                    flexDirection: 'column',
+                    gap: 12,
+                    alignItems: 'flex-start',
+                    padding: '12px 16px',
+                    borderBottom:
+                      i < res.items.length - 1
+                        ? '1px solid var(--border)'
+                        : undefined,
                   }}
                 >
-                  <span className="sm md">
-                    {t('result.questionLine', {
-                      n: qn.index + 1,
-                      text: qn.text,
-                    })}
+                  <span
+                    style={{
+                      width: 28,
+                      height: 28,
+                      flex: 'none',
+                      borderRadius: 999,
+                      background: ungraded
+                        ? 'var(--surface)'
+                        : blank
+                          ? 'var(--muted)'
+                          : ok
+                            ? 'var(--success-bg)'
+                            : 'var(--danger-bg)',
+                      color: ungraded
+                        ? 'var(--muted-foreground)'
+                        : blank
+                          ? 'var(--muted-foreground)'
+                          : ok
+                            ? 'var(--success)'
+                            : 'var(--danger)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ic
+                      i={ungraded ? Minus : blank ? Minus : ok ? Check : X}
+                      size={16}
+                    />
                   </span>
-                  <span className="cap muted">
-                    {t('result.yourAnswer', { answer: answerText })}
+                  {!phone && picture}
+                  <span
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <span className="sm md">
+                      {t('result.questionLine', { n, text: qn.text })}
+                    </span>
+                    {phone && picture && (
+                      <span style={{ margin: '8px 0' }}>{picture}</span>
+                    )}
+                    {pictures ? (
+                      <span
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: '8px 24px',
+                          marginTop: 6,
+                        }}
+                      >
+                        <AnswerPictures
+                          label={t('result.yourAnswer', { answer: answerText })}
+                          chosen={chosenOptions(qn.answer, qn.choice)}
+                          images={qn.optionImages ?? []}
+                          n={n}
+                        />
+                        {!ok && !ungraded && qn.correctAnswer && (
+                          <AnswerPictures
+                            label={t('result.correctAnswer', {
+                              answer: chosenOptions(qn.correctAnswer)
+                                .map((k) => String.fromCharCode(65 + k))
+                                .join(', '),
+                            })}
+                            chosen={chosenOptions(qn.correctAnswer)}
+                            images={qn.optionImages ?? []}
+                            n={n}
+                          />
+                        )}
+                      </span>
+                    ) : (
+                      <span className="cap muted">
+                        {t('result.yourAnswer', { answer: answerText })}
+                      </span>
+                    )}
+                    {!pictures && !ok && !ungraded && qn.correctAnswer && (
+                      <span className="cap" style={{ color: 'var(--success)' }}>
+                        {t('result.correctPublished')}
+                      </span>
+                    )}
+                    {qn.explanation && (
+                      <span className="cap" style={{ color: 'var(--primary)' }}>
+                        {t('result.explanation', { text: qn.explanation })}
+                      </span>
+                    )}
                   </span>
-                  {!ok && !ungraded && qn.correctAnswer && (
-                    <span className="cap" style={{ color: 'var(--success)' }}>
-                      {t('result.correctPublished')}
-                    </span>
-                  )}
-                  {qn.explanation && (
-                    <span className="cap" style={{ color: 'var(--primary)' }}>
-                      {t('result.explanation', { text: qn.explanation })}
-                    </span>
-                  )}
-                </span>
-                <span className="label" style={{ whiteSpace: 'nowrap' }}>
-                  {status}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+                  <span className="label" style={{ whiteSpace: 'nowrap' }}>
+                    {status}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </QuestionImageSurroundings>
       </div>
     </>,
+  );
+}
+
+/** "Bạn trả lời A" kèm ảnh nhỏ của lựa chọn đó (HA-14); câu nhiều đáp án có nhiều ảnh. */
+function AnswerPictures({
+  label,
+  chosen,
+  images,
+  n,
+}: {
+  label: string;
+  chosen: number[];
+  images: readonly (QuestionImage | null)[];
+  n: number;
+}) {
+  const t = useT(eQuestionImage);
+  return (
+    <span
+      className="sm muted"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 10,
+      }}
+    >
+      {label}
+      {chosen.map((index) => {
+        const image = images[index];
+        const letter = String.fromCharCode(65 + index);
+        return (
+          image && (
+            <QuestionThumb
+              key={index}
+              image={image}
+              title={t('optionTitle', { letter, n })}
+              label={t('zoomOption', { letter })}
+              width={72}
+              height={50}
+            />
+          )
+        );
+      })}
+    </span>
   );
 }

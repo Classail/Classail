@@ -1,14 +1,29 @@
 import { defineMessages } from '@classail/web-core/i18n';
 
-/** Báo cáo quiz công khai vi phạm (BR-15, RB-67): nút ở màn tự chơi và hộp thoại chọn lý do. */
+/** Báo cáo quiz công khai (BR-15, RB-67) và nhóm (RB-148) vi phạm: nút, hộp thoại chọn lý do. */
 export const report = defineMessages(
   {
     button: 'Báo cáo vi phạm',
     signIn: 'Đăng nhập để báo cáo vi phạm',
     reported: 'Đã báo cáo',
-    title: 'Báo cáo quiz vi phạm',
-    intro:
-      'Báo cáo gửi tới quản trị nền tảng để xem xét. Chủ quiz không biết ai báo cáo. Mỗi tài khoản báo cáo một quiz một lần.',
+    quiz: {
+      title: 'Báo cáo quiz vi phạm',
+      intro:
+        'Báo cáo gửi tới quản trị nền tảng để xem xét. Chủ quiz không biết ai báo cáo. Mỗi tài khoản báo cáo một quiz một lần.',
+      noteHint: 'Ví dụ: câu nào, sai ở đâu.',
+      already: 'Bạn đã báo cáo quiz này rồi.',
+      own: 'Bạn không báo cáo được quiz của chính mình.',
+    },
+    group: {
+      button: 'Báo cáo nhóm',
+      reported: 'Đã báo cáo nhóm này',
+      title: 'Báo cáo nhóm',
+      intro:
+        'Báo cáo gửi tới quản trị Classail. Chủ nhóm không biết ai báo cáo. Bạn báo cáo mỗi nhóm một lần.',
+      noteHint: 'Ví dụ: bài đăng nào, sai ở đâu.',
+      already: 'Bạn đã báo cáo nhóm này rồi.',
+      own: 'Bạn không báo cáo được nhóm của chính mình.',
+    },
     reasonLabel: 'Lý do',
     reason: {
       SPAM: 'Spam hoặc quảng cáo',
@@ -19,21 +34,33 @@ export const report = defineMessages(
     },
     reasonRequired: 'Chọn một lý do.',
     noteLabel: 'Ghi chú (không bắt buộc)',
-    noteHint: 'Tối đa {max} ký tự. Ví dụ: câu nào, sai ở đâu.',
     cancel: 'Huỷ',
     submit: 'Gửi báo cáo',
     sent: 'Đã gửi báo cáo. Cảm ơn bạn.',
-    already: 'Bạn đã báo cáo quiz này rồi.',
-    own: 'Bạn không báo cáo được quiz của chính mình.',
     failed: 'Chưa gửi được báo cáo. Thử lại.',
   },
   {
     button: 'Report',
     signIn: 'Sign in to report',
     reported: 'Reported',
-    title: 'Report this quiz',
-    intro:
-      "Reports go to platform admins for review. The owner won't know who reported it. Each account can report a quiz once.",
+    quiz: {
+      title: 'Report this quiz',
+      intro:
+        "Reports go to platform admins for review. The owner won't know who reported it. Each account can report a quiz once.",
+      noteHint: 'For example: which question and what is wrong.',
+      already: "You've already reported this quiz.",
+      own: "You can't report your own quiz.",
+    },
+    group: {
+      button: 'Report group',
+      reported: 'You reported this group',
+      title: 'Report this group',
+      intro:
+        "Reports go to the Classail admins. The owner won't know who reported it. You can report each group once.",
+      noteHint: 'For example: which post and what is wrong.',
+      already: "You've already reported this group.",
+      own: "You can't report your own group.",
+    },
     reasonLabel: 'Reason',
     reason: {
       SPAM: 'Spam or advertising',
@@ -44,13 +71,9 @@ export const report = defineMessages(
     },
     reasonRequired: 'Choose a reason.',
     noteLabel: 'Note (optional)',
-    noteHint:
-      'Up to {max} characters. For example: which question and what is wrong.',
     cancel: 'Cancel',
     submit: 'Send report',
     sent: 'Report sent. Thank you.',
-    already: "You've already reported this quiz.",
-    own: "You can't report your own quiz.",
     failed: "Couldn't send the report. Try again.",
   },
 );

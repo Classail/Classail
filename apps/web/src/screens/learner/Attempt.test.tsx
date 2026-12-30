@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { AttemptView } from '@classail/contracts';
 import { ApiError, type ApiOptions } from '@classail/web-core/api';
 import { tr } from '@classail/web-core/i18n';
@@ -9,6 +9,7 @@ import { Attempt } from './Attempt';
 
 const apiFn = jest.fn();
 let mobile = false;
+let mockTimeLimit: number | null = null;
 
 // jsdom không có matchMedia: test tự chọn khung điện thoại hay máy tính.
 jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => mobile }));
@@ -32,7 +33,11 @@ jest.mock('@classail/web-core/api', () => ({
 }));
 
 jest.mock('./data', () => ({
-  findMyAssignment: async () => ({ id: 'asg-csc10004', attemptId: 'att-1' }),
+  findMyAssignment: async () => ({
+    id: 'asg-csc10004',
+    attemptId: 'att-1',
+    timeLimitMinutes: mockTimeLimit,
+  }),
   hm: () => '08:00',
 }));
 
@@ -78,6 +83,7 @@ const attempt: AttemptView = {
 beforeEach(() => {
   apiFn.mockReset();
   mobile = false;
+  mockTimeLimit = null;
 });
 
 describe('Attempt: chân trang điều hướng câu', () => {
@@ -233,5 +239,169 @@ describe('Attempt: câu có hơn bốn lựa chọn', () => {
 
     expect(puts).toEqual([{ choice: 5, response: null, version: 3 }]);
     expect(buttons[5]).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('Attempt: câu có ảnh (BR-52)', () => {
+  const picture = (n: number, sig = 1) => ({
+    url: `https://kho.test/${n}.webp?sig=${sig}`,
+    urlExpiresAt: '2020-01-01T00:00:00.000Z',
+    width: 220,
+    height: 140,
+    alt: `Cây ${n}`,
+  });
+  const withPictures = (sig = 1): AttemptView => ({
+    ...attempt,
+    questions: [
+      {
+        index: 0,
+        text: 'Hình nào là cây nhị phân tìm kiếm?',
+        options: ['', '', '', ''],
+        optionImages: [1, 2, 3, 4].map((n) => picture(n, sig)),
+      },
+    ] as AttemptView['questions'],
+  });
+
+  it('chạm thẻ là chọn đáp án, nút phóng to không chọn', async () => {
+    apiFn.mockImplementation(async (path: string) =>
+      path === '/attempts/att-1' ? withPictures() : new Promise(() => null),
+    );
+    render(<Attempt />);
+    const b = await screen.findByRole('button', { name: 'B. Cây 2' });
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to hình B' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Hình B, câu 1' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng ảnh' }));
+    expect(b).toHaveAttribute('aria-pressed', 'false');
+    await act(async () => void fireEvent.click(b));
+    expect(b).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('URL ảnh hết hạn: lấy ảnh mới, giữ đáp án vừa chọn', async () => {
+    let sig = 1;
+    apiFn.mockImplementation(async (path: string) =>
+      path === '/attempts/att-1' ? withPictures(sig) : new Promise(() => null),
+    );
+    render(<Attempt />);
+    const b = await screen.findByRole('button', { name: 'B. Cây 2' });
+    fireEvent.click(b);
+    sig = 2;
+    const img = document.querySelectorAll('img')[0];
+    await act(async () => void fireEvent.error(img));
+    expect(document.querySelectorAll('img')[0].src).toContain('sig=2');
+    expect(b).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('bài bị đóng ở máy chủ khi đang phóng to: ảnh tự đóng để thấy thông báo', async () => {
+    let refuse: (e: unknown) => void = () => undefined;
+    let closed = false;
+    apiFn.mockImplementation(async (path: string, opts?: ApiOptions) => {
+      if (opts?.method === 'PUT')
+        return new Promise((_, reject) => {
+          refuse = reject;
+        });
+      return path === '/attempts/att-1'
+        ? {
+            ...withPictures(),
+            ...(closed && { assignmentStatus: 'CLOSED' as const }),
+          }
+        : undefined;
+    });
+    render(<Attempt />);
+    fireEvent.click(await screen.findByRole('button', { name: 'B. Cây 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to hình B' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    closed = true;
+    await act(async () =>
+      refuse(new ApiError(409, 'ASSIGNMENT_CLOSED', 'Bài đã đóng')),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Hình B, câu 1' })).toBeNull();
+  });
+
+  it.each([
+    ['máy tính: nói rõ tới hạn nộp', false, /^Còn (4:00|3:59), tới hạn nộp/],
+    ['điện thoại: chỉ ghi thời gian còn lại', true, /^Còn (4:00|3:59)$/],
+  ])('đồng hồ trong màn phóng to, %s (RB-154)', async (_, phone, text) => {
+    mobile = phone;
+    const dueAt = new Date(Date.now() + 4 * 60_000).toISOString();
+    apiFn.mockImplementation(async (path: string) =>
+      path === '/attempts/att-1'
+        ? { ...withPictures(), dueAt, deadlineAt: dueAt }
+        : new Promise(() => null),
+    );
+    render(<Attempt />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Phóng to hình B' }),
+    );
+    const zoom = screen.getByRole('dialog', { name: 'Hình B, câu 1' });
+    expect(within(zoom).getByRole('timer')).toHaveTextContent(text);
+  });
+});
+
+describe('Attempt: hạn nộp (RB-154)', () => {
+  const inMinutes = (n: number) =>
+    new Date(Date.now() + n * 60_000).toISOString();
+  const serve = (over: Partial<AttemptView>) =>
+    apiFn.mockImplementation(async () => ({ ...attempt, ...over }));
+
+  it('hạn còn xa: ghi giờ của hạn, chưa đếm ngược', async () => {
+    const dueAt = inMinutes(200);
+    serve({ dueAt, deadlineAt: dueAt });
+    render(<Attempt />);
+    expect(await screen.findByText(/^Hạn nộp \d\d:\d\d /)).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+  });
+
+  it('dưới 60 phút thì đếm ngược tới hạn nộp', async () => {
+    const dueAt = inMinutes(4);
+    serve({ dueAt, deadlineAt: dueAt });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).toHaveTextContent(
+      /^Còn (4:00|3:59), tới hạn nộp/,
+    );
+  });
+
+  it('bài có giới hạn thời gian luôn đếm ngược, dù hạn nộp là mốc tới trước (RB-109)', async () => {
+    mockTimeLimit = 300;
+    const dueAt = inMinutes(200);
+    serve({ dueAt, deadlineAt: dueAt });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).toHaveTextContent('tới hạn nộp');
+  });
+
+  it('giới hạn thời gian tới trước thì đồng hồ không nhắc hạn nộp', async () => {
+    mockTimeLimit = 20;
+    serve({ dueAt: inMinutes(200), deadlineAt: inMinutes(20) });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).not.toHaveTextContent('hạn nộp');
+  });
+
+  it('tới hạn: hộp thoại nói rõ số câu được chốt', async () => {
+    serve({
+      status: 'AUTO_CLOSED',
+      assignmentStatus: 'CLOSED',
+      closeReason: 'DUE_DATE',
+      dueAt: inMinutes(-1),
+    });
+    render(<Attempt />);
+    expect(
+      await screen.findByRole('dialog', { name: tr(cAttempt, 'due.title') }),
+    ).toHaveTextContent('0/1 câu đã lưu; 1 câu còn lại');
+  });
+
+  it('người giao lùi hạn giữa chừng: đồng hồ theo hạn mới dù bài chưa đổi version', async () => {
+    const near = inMinutes(4);
+    serve({ dueAt: near, deadlineAt: near });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).toHaveTextContent('tới hạn nộp');
+
+    const far = inMinutes(200);
+    serve({ dueAt: far, deadlineAt: far });
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(await screen.findByText(/^Hạn nộp \d\d:\d\d /)).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
   });
 });

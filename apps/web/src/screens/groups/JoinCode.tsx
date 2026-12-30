@@ -1,9 +1,9 @@
 'use client';
 
-import { Link2, QrCode, RefreshCw } from 'lucide-react';
+import { Link2, Lock, QrCode, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import type { ClassDetail, RotateCodeResponse } from '@classail/contracts';
-import { Button, Dialog, QrCard, toast } from '@classail/ui';
+import { Button, Dialog, Ic, QrCard, toast } from '@classail/ui';
 import { api } from '@classail/web-core/api';
 import { common, tr, useT } from '@classail/web-core/i18n';
 import { eClass } from '../../lib/i18n/messages/e-class';
@@ -23,11 +23,14 @@ export function JoinCode({
   onChange,
   onFail,
   onShowQr,
+  canRotate = true,
 }: {
   cls: ClassDetail;
   onChange: (next: Partial<ClassDetail>) => void;
   onFail: () => void;
   onShowQr: () => void;
+  /** Bảng tin chỉ đưa mã; đổi mã ở tab Thành viên. */
+  canRotate?: boolean;
 }) {
   const t = useT(eGroups);
   const tk = useT(eClass);
@@ -44,8 +47,22 @@ export function JoinCode({
       setConfirming(false);
       toast(tk('detail.rotate.done', { code }));
     }, tk('detail.rotate.failed'));
+  // Nhóm bị ẩn: máy chủ từ chối mã (RB-148), nên không đưa mã để gửi đi.
+  if (cls.hiddenAt)
+    return (
+      <section aria-labelledby="group-code">
+        <h2 id="group-code" className="h3">
+          {tk('detail.code.label')}
+        </h2>
+        <p className="gtools md">
+          <Ic i={Lock} size={18} />
+          {t('hidden.code')}
+        </p>
+        <p className="sm muted">{t('hidden.codeText')}</p>
+      </section>
+    );
   return (
-    <aside className="gside" aria-labelledby="group-code">
+    <section aria-labelledby="group-code">
       <h2 id="group-code" className="h3">
         {tk('detail.code.label')}
       </h2>
@@ -63,14 +80,16 @@ export function JoinCode({
         <Button size="sm" variant="secondary" icon={QrCode} onClick={onShowQr}>
           {tk('detail.code.showQr')}
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={RefreshCw}
-          onClick={() => setConfirming(true)}
-        >
-          {tk('detail.code.rotate')}
-        </Button>
+        {canRotate && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={RefreshCw}
+            onClick={() => setConfirming(true)}
+          >
+            {tk('detail.code.rotate')}
+          </Button>
+        )}
       </div>
       {confirming && (
         <Dialog
@@ -90,7 +109,7 @@ export function JoinCode({
           {tk('detail.rotate.text')}
         </Dialog>
       )}
-    </aside>
+    </section>
   );
 }
 

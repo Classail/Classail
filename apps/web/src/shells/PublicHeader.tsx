@@ -53,13 +53,14 @@ const TABS: TabItem[] = [
 ];
 
 /**
- * Tab của trang đang mở. Tự chơi và mở phòng từ quiz công khai thuộc Cộng đồng; bài được giao, kết quả và điểm của mình
+ * Tab của trang đang mở. Quiz công khai, tự chơi và mở phòng từ đó thuộc Quiz (khách không có tab này); bài được giao, kết quả và điểm của mình
  * (`/learn`) mở từ Trang chủ nên thuộc Trang chủ, riêng vào nhóm bằng mã thuộc Nhóm. Theo dõi bài giao thuộc Hoạt động;
  * môn học, bài kiểm tra giấy, phòng thi, giải đấu mở từ Nhóm. Trang khác (Trợ giúp, đăng nhập…) không chọn tab nào.
  */
 function activeTab(path: string): TabId | null {
   if (path === P.enter) return 'home';
   if (path === P.joinClass()) return 'groups';
+  if (path === P.publicQuizzes()) return 'quiz';
   if (path.startsWith('/teacher/assignments/')) return 'activities';
   if (path.startsWith(P.games)) return 'quiz';
   const top = /^\/([a-z]+)/.exec(path);
@@ -67,9 +68,10 @@ function activeTab(path: string): TabId | null {
     case 'learn':
       return 'home';
     case 'explore':
+      return 'community';
     case 'practice':
     case 'play':
-      return 'community';
+      return 'quiz';
     case 'groups':
     case 'teacher':
     case 'tournaments':

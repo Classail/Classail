@@ -19,15 +19,24 @@ export const PLAN_OFFER = {
   pro: { classes: 30, learners: 500, lms: 3 },
 } as const;
 
-/** Lớp cũ của một tổ chức có `orgName`: tính năng theo gói của tổ chức đó, không theo gói cá nhân (RB-135). */
-type ClassOfPlan = Pick<ClassSummary, 'orgName'>;
+/**
+ * Lớp cũ của một tổ chức có `orgName`: tính năng theo gói của tổ chức đó, không theo gói cá nhân (RB-135). Nhóm có
+ * `features` thì xét theo gói của Chủ nhóm, nên Admin không bị xét theo gói của mình (RB-134).
+ */
+type ClassOfPlan = Pick<
+  ClassSummary,
+  'orgName' | 'features' | 'readOnlyFeatures'
+>;
 
 /** `plan` null là tài khoản không có gói cá nhân (quản trị tổ chức): không khoá gì, để API quyết. */
 export const planAllows = (
   plan: MyPlan | null | undefined,
   feature: PlanFeature,
   cls?: ClassOfPlan,
-): boolean => !!cls?.orgName || !plan || plan.features.includes(feature);
+): boolean =>
+  cls?.features
+    ? cls.features.includes(feature)
+    : !!cls?.orgName || !plan || plan.features.includes(feature);
 
 /** Tính năng chỉ còn xem được sau khi Pro hết hạn (bảng điểm, RB-126). */
 export const planReadOnly = (
@@ -35,7 +44,10 @@ export const planReadOnly = (
   feature: PlanFeature,
   cls?: ClassOfPlan,
 ): boolean =>
-  !planAllows(plan, feature, cls) && !!plan?.readOnlyFeatures.includes(feature);
+  !planAllows(plan, feature, cls) &&
+  !!(cls?.features ? cls.readOnlyFeatures : plan?.readOnlyFeatures)?.includes(
+    feature,
+  );
 
 /** Gói của người đang đăng nhập, kèm hai câu hỏi hay dùng nhất ở màn hình. */
 export function usePlan() {

@@ -697,3 +697,41 @@ describe('địa chỉ trang theo tên quiz (RB-152)', () => {
     expect(window.history.length).toBe(steps);
   });
 });
+
+it('tải lại ảnh khi đang chơi: chỉ nhận URL mới, giữ bộ câu hỏi dù tác giả vừa xuất bản bản khác (RB-157)', async () => {
+  const picture = (sig: number) => ({
+    url: `https://kho.test/cay.webp?sig=${sig}`,
+    urlExpiresAt: '2099-01-01T00:00:00.000Z',
+    width: 400,
+    height: 220,
+    alt: 'Cây gốc 30',
+  });
+  const question = (index: number, text: string, sig: number) => ({
+    index,
+    type: 'TRUE_FALSE' as const,
+    text,
+    image: picture(sig),
+  });
+  let current = baseQuiz([
+    question(0, 'Cây này là cây AVL.', 1),
+    question(1, 'Cây này cao 3 tầng.', 1),
+  ]);
+  mockQuiz(current);
+  mockedApi.mockImplementation(async (path: string) =>
+    path === '/public-quizzes/quiz-1' ? current : answer({ correct: true }),
+  );
+  render(<PracticePage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Đúng/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Câu tiếp' }));
+  await screen.findByText('Cây này cao 3 tầng.');
+
+  current = baseQuiz([question(0, 'Câu mới của tác giả.', 2)]);
+  fireEvent.error(document.querySelector('img') as HTMLImageElement);
+  fireEvent.click(screen.getByRole('button', { name: 'Tải lại ảnh' }));
+  await waitFor(() =>
+    expect(document.querySelector('img')?.src).toContain('sig=2'),
+  );
+  expect(screen.getByText('Cây này cao 3 tầng.')).toBeInTheDocument();
+  expect(screen.getByText('Câu 2 / 2')).toBeInTheDocument();
+});

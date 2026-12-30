@@ -8,6 +8,7 @@ export const P = {
   // Quản trị nền tảng (RB-98)
   platform: '/platform', // hàng chờ duyệt, báo cáo (F52)
   platformQuiz: (id: string) => `/platform/quizzes/${id}`, // xem, quyết định một quiz
+  platformGroup: (id: string) => `/platform/groups/${id}`, // xem, quyết định một nhóm bị báo cáo (RB-148)
   platformAudit: '/platform/audit', // nhật ký thao tác (RB-69)
   // Quản trị hệ thống (E16, F67–F72)
   system: '/system', // tổng quan (F67)

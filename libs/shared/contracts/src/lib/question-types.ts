@@ -3,7 +3,7 @@
 // Câu trắc nghiệm một đáp án cũ giữ nguyên kiểu QuestionInput, QuestionSnapshot, QuestionForPlayer (không có `type`
 // hoặc `type: 'SINGLE_CHOICE'`), nên dữ liệu và bản chụp đã có vẫn đọc được. Các dạng mới dùng kiểu Any… ở dưới;
 // endpoint chuyển sang kiểu Any… theo bảng "Việc của từng feature" trong docs/backend/question-types.md.
-import type { QuestionForPlayer, QuestionSnapshot } from './http';
+import type { Id, IsoDate, QuestionForPlayer, QuestionSnapshot } from './http';
 import type { QuestionInput } from './quizzes';
 
 export const QUESTION_TYPES = [
@@ -57,6 +57,68 @@ export const QUESTION_EXPLANATION_MAX_LENGTH = 1000;
  */
 export interface QuestionExplanation {
   explanation?: string | null;
+}
+
+// ---------- Ảnh trong câu hỏi (BRD v1.0 RB-155 đến RB-157; khung API ở docs/backend/due-date-and-question-images.md) ----------
+
+/**
+ * Dung lượng tối đa của tệp gửi lên `POST /quizzes/{id}/images`. Người soạn chọn được ảnh tới 15 MB, cả HEIC: web đổi
+ * sang JPEG và thu nhỏ trước khi gửi, như ảnh bìa (RB-101).
+ */
+export const QUESTION_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Loại tệp API nhận; máy chủ đọc lại bằng thư viện ảnh nên đổi đuôi tệp không qua được. */
+export const QUESTION_IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+
+export const QUESTION_IMAGE_ALT_MAX_LENGTH = 200;
+
+/** Dạng có ảnh ở từng lựa chọn. Dạng khác chỉ có ảnh của câu. */
+export const OPTION_IMAGE_QUESTION_TYPES: readonly QuestionType[] = [
+  'SINGLE_CHOICE',
+  'MULTIPLE_CHOICE',
+];
+
+/** Ảnh để hiện cho người làm, người xem báo cáo. URL không nói lên nội dung ảnh hay lựa chọn đúng (RB-157). */
+export interface QuestionImage {
+  /** URL ký có hạn; hết hạn thì gọi lại endpoint đã trả câu này. */
+  url: string;
+  urlExpiresAt: IsoDate;
+  /** Kích thước ảnh đã lưu, để giữ chỗ trước khi ảnh tải xong. */
+  width: number;
+  height: number;
+  /** Mô tả ảnh; chuỗi rỗng khi người soạn chưa nhập. */
+  alt: string;
+}
+
+/** Ảnh gắn vào câu khi lưu quiz: id nhận từ `POST /quizzes/{id}/images`. */
+export interface QuestionImageRef {
+  imageId: Id;
+  /** Tối đa QUESTION_IMAGE_ALT_MAX_LENGTH ký tự sau khi trim; được để rỗng. */
+  alt: string;
+}
+
+/** Ảnh trong editor: đủ để hiện và để gửi lại khi lưu. */
+export interface QuestionImageOwnerView extends QuestionImage {
+  imageId: Id;
+}
+
+/**
+ * Ảnh của câu khi soạn. `optionImages` chỉ có ở OPTION_IMAGE_QUESTION_TYPES, mỗi phần tử ứng với lựa chọn cùng vị trí,
+ * null là lựa chọn không có ảnh. Lựa chọn có ảnh được để trống chữ (RB-155).
+ */
+export interface QuestionMediaInput {
+  image?: QuestionImageRef | null;
+  optionImages?: (QuestionImageRef | null)[] | null;
+}
+
+/** Ảnh đi cùng câu gửi cho người làm. Trường tuỳ chọn: thiếu hoặc null là không có ảnh. */
+export interface QuestionMediaView {
+  image?: QuestionImage | null;
+  optionImages?: (QuestionImage | null)[] | null;
 }
 
 /** Nhãn hai lựa chọn của TRUE_FALSE; lựa chọn 0 là Đúng, 1 là Sai. */
@@ -156,6 +218,9 @@ export type AnyQuestionInput = (
 ) &
   QuestionExplanation;
 
+/** Câu khi lưu quiz: nội dung kèm ảnh (RB-155). Nhập câu hỏi qua tệp không có ảnh nên vẫn dùng AnyQuestionInput. */
+export type QuestionDraft = AnyQuestionInput & QuestionMediaInput;
+
 // ---------- Bản chụp khi mở hoạt động (có đáp án, chỉ ở máy chủ, RB-04) ----------
 
 export type SingleChoiceSnapshot = QuestionSnapshot & {
@@ -212,6 +277,7 @@ export interface OpenEndedSnapshot {
 
 /**
  * Bản chụp mọi dạng; `explanation` chụp cùng câu khi mở hoạt động (RB-04, RB-103), bản chụp cũ không có trường này.
+ * Ảnh chụp theo id: đổi hay gỡ ảnh ở quiz gốc không đổi hoạt động đã mở (RB-157).
  * FILL_IN: chủ hoạt động thêm được đáp án chấp nhận vào bản chụp sau khi giao (RB-104), quiz gốc không đổi.
  */
 export type AnyQuestionSnapshot = (
@@ -224,7 +290,8 @@ export type AnyQuestionSnapshot = (
   | PollSnapshot
   | OpenEndedSnapshot
 ) &
-  QuestionExplanation;
+  QuestionExplanation &
+  QuestionMediaInput;
 
 // ---------- Câu gửi cho người làm: không có đáp án, không có tín hiệu suy ra đáp án (RB-16) ----------
 
@@ -284,7 +351,7 @@ export interface OpenEndedForPlayer {
   maxLength: number;
 }
 
-export type AnyQuestionForPlayer =
+export type AnyQuestionForPlayer = (
   | SingleChoiceForPlayer
   | MultipleChoiceForPlayer
   | TrueFalseForPlayer
@@ -292,7 +359,9 @@ export type AnyQuestionForPlayer =
   | OrderingForPlayer
   | MatchingForPlayer
   | PollForPlayer
-  | OpenEndedForPlayer;
+  | OpenEndedForPlayer
+) &
+  QuestionMediaView;
 
 // ---------- Câu trả lời ----------
 

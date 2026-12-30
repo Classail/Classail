@@ -1,5 +1,12 @@
-import { render } from '@testing-library/react';
-import { AnswerGrid, questionLength } from './common';
+import { createRef } from 'react';
+import { render, screen } from '@testing-library/react';
+import type { AnyQuestionForPlayer, QuestionImage } from '@classail/contracts';
+import {
+  AnswerGrid,
+  LiveAnswerEditor,
+  QuestionTop,
+  questionLength,
+} from './common';
 
 const options = (texts: string[]) =>
   texts.map((text, index) => ({ key: String.fromCharCode(65 + index), text }));
@@ -111,5 +118,82 @@ describe('questionLength', () => {
     expect(questionLength('x'.repeat(161))).toBe('long');
     expect(questionLength('x'.repeat(320))).toBe('long');
     expect(questionLength('x'.repeat(321))).toBe('xlong');
+  });
+});
+
+describe('câu dài có ảnh', () => {
+  const image = {
+    url: 'http://img.test/cay.png?sig=1',
+    urlExpiresAt: '2999-01-01T00:00:00.000Z',
+    width: 400,
+    height: 220,
+    alt: 'Cây AVL',
+  } as QuestionImage;
+  const question = {
+    index: 0,
+    type: 'SINGLE_CHOICE',
+    text: 'x'.repeat(200),
+    options: ['Nút 30', 'Nút 20', 'Nút 10', 'Vẫn cân bằng'],
+    image,
+  } as AnyQuestionForPlayer;
+
+  it('máy người chơi: khối câu hỏi giữ bậc chữ theo độ dài khi có ảnh', () => {
+    const { container } = render(
+      <QuestionTop question={question}>
+        <h2>Câu hỏi</h2>
+      </QuestionTop>,
+    );
+    expect(container.firstElementChild).toHaveAttribute('data-len', 'long');
+    expect(container.querySelector('[data-fit-box]')).toBeNull();
+  });
+
+  it('màn chiếu: hộp để co chữ là khối chữ, không phải cả khối kèm ảnh', () => {
+    const { container } = render(
+      <QuestionTop question={question} fitRef={createRef()}>
+        <h2>Câu hỏi</h2>
+      </QuestionTop>,
+    );
+    const box = container.querySelector('[data-fit-box]');
+    expect(box).not.toBe(container.firstElementChild);
+    expect(box).toContainElement(screen.getByRole('heading'));
+    expect(box?.querySelector('button')).toBeNull();
+    expect(container.firstElementChild).not.toHaveAttribute('data-len');
+  });
+
+  it('màn chiếu: chữ dưới ảnh của lựa chọn không co, chỉ cuộn khi tràn', () => {
+    const { container, rerender } = render(
+      <AnswerGrid
+        label="Các lựa chọn"
+        fitMin={20}
+        options={[{ key: 'A', text: 'x'.repeat(200), image }]}
+      />,
+    );
+    expect(container.querySelectorAll('[data-fit-scroll]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-fit]')).toHaveLength(0);
+    rerender(
+      <AnswerGrid
+        label="Các lựa chọn"
+        options={[{ key: 'A', text: 'x'.repeat(200), image }]}
+      />,
+    );
+    expect(container.querySelectorAll('[data-fit-scroll]')).toHaveLength(0);
+  });
+
+  it('hàng số câu và đồng hồ chỉ hiện một lần, đứng ngoài vùng cuộn', () => {
+    render(
+      <LiveAnswerEditor
+        question={question}
+        initial={[]}
+        locked={false}
+        busy={false}
+        compact
+        onSubmit={jest.fn()}
+        before={<span>Câu 1 / 10</span>}
+        heading={<h2>Câu hỏi</h2>}
+      />,
+    );
+    expect(screen.getByRole('main')).not.toContainElement(
+      screen.getByText('Câu 1 / 10'),
+    );
   });
 });

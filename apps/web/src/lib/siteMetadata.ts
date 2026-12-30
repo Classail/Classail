@@ -14,6 +14,7 @@ export const pageMetadata = (
 export const PUBLIC_PAGES = [
   '/',
   '/explore',
+  '/explore/quizzes',
   '/join',
   '/help',
   '/login',

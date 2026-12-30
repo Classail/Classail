@@ -278,7 +278,7 @@ export function PlayPublicQuizPage() {
             {shown.kind === 'admin' ? (
               <Button to={P.practice(quizId)}>{t('play.solo')}</Button>
             ) : (
-              <Button to={P.explore}>{t('practice.browse')}</Button>
+              <Button to={P.publicQuizzes()}>{t('practice.browse')}</Button>
             )}
           </div>
         </Card>

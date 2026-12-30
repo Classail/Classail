@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  AnyQuestionForPlayer,
   LiveForm,
   LiveHostView,
   LiveSignal,
@@ -31,7 +32,16 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { P } from '../../routes';
-import { AnswerGrid, TimeBar, isChoiceQuestion, useLiveSync } from './common';
+import {
+  AnswerGrid,
+  QuestionBelow,
+  QuestionTop,
+  TimeBar,
+  answerOptions,
+  isChoiceQuestion,
+  useLiveSync,
+} from './common';
+import { QuestionImageSurroundings } from '@/components/QuestionImage';
 import {
   isBoardHidden,
   liveApi,
@@ -675,31 +685,35 @@ export default function RealHostLive() {
       </div>
     );
   const distribution = (current: LiveQuestionResults) =>
-    current.distribution.map((item) => (
-      <div key={item.label} style={{ padding: 8 }}>
-        <p>
-          {item.label}: {item.count}
-        </p>
-        <meter
-          aria-label={item.label}
-          min={0}
-          max={Math.max(1, current.total)}
-          value={item.count}
-          style={{ width: '100%' }}
-        />
-      </div>
-    ));
+    current.distribution.map((item, index) => {
+      // Lựa chọn chỉ có ảnh thì nhãn rỗng: gọi theo chữ cái.
+      const label = item.label || String.fromCharCode(65 + index);
+      return (
+        <div key={`${index}-${label}`} style={{ padding: 8 }}>
+          <p>
+            {label}: {item.count}
+          </p>
+          <meter
+            aria-label={label}
+            min={0}
+            max={Math.max(1, current.total)}
+            value={item.count}
+            style={{ width: '100%' }}
+          />
+        </div>
+      );
+    });
   // Câu chọn đáp án (một, nhiều, Đúng/Sai, khảo sát): lưới 2×2 cao 40% màn, số người chọn trong từng ô và dấu tích ở
   // ô đúng khi câu đã khoá (API chỉ trả thống kê, đáp án đúng sau mốc khoá câu, RB-16). Dạng khác: danh sách mục và
   // thống kê như cũ, cuộn trong cột.
   // `key` theo câu: sang câu mới thì cột dựng lại, vùng cuộn (cột trên máy cầm tay, khung câu hỏi và ô đáp án trên
-  // màn chiếu khi tràn) về đầu.
+  // màn chiếu khi tràn) về đầu, ảnh đang phóng to của câu trước đóng lại.
   const questionView = question && (
     <div key={question.index} className={styles.hostCol}>
       {isChoiceQuestion(question) ? (
         <>
           <HostQuestionTitle
-            text={question.text}
+            question={question}
             min={handheld ? null : HOST_MIN_TEXT}
             layout={`${peopleShown}-${narrow}`}
           />
@@ -719,13 +733,9 @@ export default function RealHostLive() {
                       tone: 1,
                     },
                   ]
-                : ('options' in question ? question.options : []).map(
-                    (option, index) => ({
-                      key: String.fromCharCode(65 + index),
-                      text: option,
-                    }),
-                  )
+                : answerOptions(question)
             }
+            questionNumber={question.index + 1}
             counts={resultsNow?.counts}
             countLabel={(count, key) => t('stats.choiceCount', { count, key })}
             correct={question.correctIndex}
@@ -738,6 +748,7 @@ export default function RealHostLive() {
       ) : (
         <div className={styles.hostFree}>
           <h2 className={styles.qText}>{question.text}</h2>
+          <QuestionBelow question={question} />
           <div
             style={{
               display: 'grid',
@@ -1096,7 +1107,23 @@ export default function RealHostLive() {
         <div
           className={`${styles.hostStage} ${peopleShown ? styles.withPeople : ''} ${teacherMode ? '' : styles.autoStage}`}
         >
-          {teacherMode ? questionView : autoView}
+          {teacherMode ? (
+            <QuestionImageSurroundings
+              value={{
+                reload: refresh,
+                timer: (
+                  <HostClock
+                    endsAt={session.questionEndsAt}
+                    clockOffset={clockOffset}
+                  />
+                ),
+              }}
+            >
+              {questionView}
+            </QuestionImageSurroundings>
+          ) : (
+            autoView
+          )}
           {peopleShown && peopleColumn}
         </div>
       ) : (
@@ -1384,23 +1411,23 @@ const HOST_MIN_TEXT = 20;
  * giữ cỡ chữ của CSS và để cột câu hỏi cuộn.
  */
 function HostQuestionTitle({
-  text,
+  question,
   min,
   layout,
 }: {
-  text: string;
+  question: AnyQuestionForPlayer;
   min: number | null;
   /** Đổi khi bố cục quanh câu hỏi đổi (mở cột người tham gia, đổi khung điện thoại): đo lại. */
   layout: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useFitText(ref, min, [text, layout]);
+  useFitText(ref, min, [question.text, !!question.image, layout]);
   return (
-    <div ref={ref} className={styles.qTop} data-fit-box="">
+    <QuestionTop question={question} fitRef={ref}>
       <h2 className={styles.qText} data-fit="">
-        {text}
+        {question.text}
       </h2>
-    </div>
+    </QuestionTop>
   );
 }
 

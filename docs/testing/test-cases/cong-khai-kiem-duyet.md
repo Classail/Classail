@@ -478,7 +478,7 @@ Mô-đun này gồm: chủ quiz bật Công khai khi xuất bản hoặc ở tra
 - Tiền điều kiện: dữ liệu seed.
 - Bước:
   1. Khách gọi `GET /public-quizzes` và `GET /public-quizzes/{idCayAVL}`.
-  2. Khách mở `http://localhost:3000/` và `/explore`.
+  2. Khách mở `http://localhost:3000/` và `/explore/quizzes`.
 - Kết quả mong đợi:
   - Bước 1: mỗi mục có `authorName` (ví dụ "Nguyễn Thu Hà"), `questionCount`, `plays`; JSON không chứa "@hcmus.edu.vn" hay `ownerId`.
   - Bước 2: thẻ hiện tên tác giả, "{n} câu", "{n} lượt chơi"; không hiện email.
@@ -523,11 +523,11 @@ Mô-đun này gồm: chủ quiz bật Công khai khi xuất bản hoặc ở tra
 - Tiền điều kiện: có ít nhất 7 quiz công khai; một quiz có 2 lượt đánh giá, một quiz có 3 lượt.
 - Bước:
   1. Khách mở `http://localhost:3000/`.
-  2. Bấm "Xem tất cả {total} quiz" hoặc tab Cộng đồng để sang `/explore`.
+  2. Bấm "Xem tất cả {total} quiz" để sang `/explore/quizzes`.
   3. Gõ "do thi" vào ô "Tìm quiz"; gõ "xyzkhongco".
   4. Khi có hơn 24 quiz, bấm "Tải thêm".
 - Kết quả mong đợi:
-  - Bước 1: mục "Từ Cộng đồng" hiện tối đa 4 thẻ (điện thoại 3), sắp nhiều lượt chơi trước; quiz 2 lượt hiện "Chưa đủ đánh giá", quiz 3 lượt hiện trung bình và số lượt.
+  - Bước 1: mục "Quiz công khai" hiện tối đa 4 thẻ (điện thoại 3), sắp nhiều lượt chơi trước; quiz 2 lượt hiện "Chưa đủ đánh giá", quiz 3 lượt hiện trung bình và số lượt.
   - Bước 3: "Tìm thấy {n} quiz." rồi "Không thấy quiz phù hợp" kèm gợi ý thử từ khoá khác.
   - Bước 4: nút "Tải thêm (đã hiện 24/{total})" nạp thêm, không trùng thẻ.
 
@@ -676,7 +676,7 @@ Mô-đun này gồm: chủ quiz bật Công khai khi xuất bản hoặc ở tra
 - Tiền điều kiện: "Bảng băm và xử lý va chạm" của Hà chưa có đánh giá; `minh.tran@hcmus.edu.vn`, `trang.lt@hcmus.edu.vn`, `outside@hcmus.edu.vn` đã gọi `POST /plays` kèm token.
 - Bước:
   1. Trần Minh `PUT /public-quizzes/{quizId}/rating` `{ "stars": 5 }`; Lê Thu Trang `{ "stars": 4 }`.
-  2. Khách gọi `GET /public-quizzes` và mở thẻ quiz ở `/explore`.
+  2. Khách gọi `GET /public-quizzes` và mở thẻ quiz ở `/explore/quizzes`.
   3. Nguyễn Minh Anh `PUT` `{ "stars": 4 }`.
   4. Trần Minh `PUT` lại `{ "stars": 3 }`.
   5. Lê Thu Trang `DELETE /public-quizzes/{quizId}/rating`; gọi `DELETE` lần nữa.
