@@ -234,6 +234,14 @@ export default function PaperScanCamera({
     callbacks.current.onCapture(image);
   }, []);
 
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+
   /** Lấy ảnh từ khung vừa xem. `blurred` biết sẵn khi tự chụp. */
   const take = useCallback(
     async (
@@ -261,7 +269,8 @@ export default function PaperScanCamera({
           : gray && isBlurred(blurMm(gray, quad), pxPerMm(quad))
             ? 'blur'
             : null;
-        if (!reason) return save(image, cells);
+        // Màn đã đóng thì không còn ai để hỏi: gửi luôn, API không đọc được sẽ báo.
+        if (!reason || closed.current) return save(image, cells);
         setDoubt({
           image,
           reason,

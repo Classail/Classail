@@ -70,7 +70,7 @@ const wait = (ms: number) =>
     await jest.advanceTimersByTimeAsync(ms);
   });
 const open = async () => {
-  render(
+  const view = render(
     <PaperScanCamera
       layout="Q20"
       waiting={0}
@@ -80,6 +80,7 @@ const open = async () => {
     />,
   );
   await wait(200);
+  return view;
 };
 const click = (name: string) =>
   act(async () => screen.getByRole('button', { name }).click());
@@ -149,5 +150,17 @@ describe('PaperScanCamera: quét phiếu bằng camera (RB-71)', () => {
     await click(t('camera.close'));
     expect(onCapture).toHaveBeenCalledWith(image);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('bấm Xong khi ảnh mờ còn đang xử lý thì vẫn gửi ảnh đó', async () => {
+    let done: (value: typeof image) => void = () => undefined;
+    canvasToImage.mockReturnValue(new Promise((resolve) => (done = resolve)));
+    blurred = true;
+    seen = quad;
+    const view = await open();
+    await click(t('camera.close'));
+    view.unmount();
+    await act(async () => done(image));
+    expect(onCapture).toHaveBeenCalledWith(image);
   });
 });
