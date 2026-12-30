@@ -1,6 +1,6 @@
 # Test case: Soạn và xuất bản quiz
 
-Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng slide (T-02, `/quizzes/{id}`), màn Kiểm tra và xuất bản (T-03, `/quizzes/{id}/publish`), bản sửa và xuất bản lại, xoá, nhân bản quiz của mình, nhập câu hỏi từ tệp và trang mẫu định dạng (`/quizzes/import-format`), xuất câu hỏi ra CSV, Excel, ảnh bìa, giải thích đáp án ở phía người soạn. Tài khoản mẫu (seed, `libs/shared/web-core/src/dev-accounts.ts`): Nguyễn Thu Hà `ha.nt@hcmus.edu.vn` (giảng viên HCMUS, chủ quiz chính), Phạm Quang Huy `huy.pq@hcmus.edu.vn` (giảng viên khác cùng tổ chức), Trịnh Bảo Châu `canhan@hcmus.edu.vn` (tài khoản thường ngoài tổ chức), Lê Quang Vinh `vinh.lq@hcmus.edu.vn` (quản trị tổ chức), Trần Minh `minh.tran@hcmus.edu.vn` (người học trong lớp của Hà). Dữ liệu cần có: quiz của Hà trong seed gồm một quiz đã xuất bản công khai (`QUIZZES.avlPublic`), một quiz đã xuất bản riêng tư (`QUIZZES.cppPrivate`), một quiz nháp (`QUIZZES.graphDraft`); lớp của Hà mã `K7M2QX` có Trần Minh; tệp nhập mẫu tải từ `GET /quizzes/import/templates/{format}`; ảnh PNG 1,5 MB, ảnh 3 MB, một tệp PDF đổi đuôi thành `.jpg`, một ảnh JPEG có EXIF GPS. Mọi nội dung câu dùng môn HCMUS, ví dụ CSC10004 Cấu trúc dữ liệu.
+Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng slide (T-02, `/quizzes/{id}`), màn Kiểm tra và xuất bản (T-03, `/quizzes/{id}/publish`), bản sửa và xuất bản lại, xoá, nhân bản quiz của mình, nhập câu hỏi từ tệp và trang mẫu định dạng (`/quizzes/import-format`), xuất câu hỏi ra CSV, Excel, ảnh bìa, ảnh trong câu hỏi, giải thích đáp án ở phía người soạn. Tài khoản mẫu (seed, `libs/shared/web-core/src/dev-accounts.ts`): Nguyễn Thu Hà `ha.nt@hcmus.edu.vn` (giảng viên HCMUS, chủ quiz chính), Phạm Quang Huy `huy.pq@hcmus.edu.vn` (giảng viên khác cùng tổ chức), Trịnh Bảo Châu `canhan@hcmus.edu.vn` (tài khoản thường ngoài tổ chức), Lê Quang Vinh `vinh.lq@hcmus.edu.vn` (quản trị tổ chức), Trần Minh `minh.tran@hcmus.edu.vn` (người học trong lớp của Hà). Dữ liệu cần có: quiz của Hà trong seed gồm một quiz đã xuất bản công khai (`QUIZZES.avlPublic`), một quiz đã xuất bản riêng tư (`QUIZZES.cppPrivate`), một quiz nháp (`QUIZZES.graphDraft`); lớp của Hà mã `K7M2QX` có Trần Minh; tệp nhập mẫu tải từ `GET /quizzes/import/templates/{format}`; ảnh PNG 1,5 MB, ảnh 3 MB, một tệp PDF đổi đuôi thành `.jpg`, một ảnh JPEG có EXIF GPS. Mọi nội dung câu dùng môn HCMUS, ví dụ CSC10004 Cấu trúc dữ liệu.
 
 ## Tóm tắt
 
@@ -52,6 +52,10 @@ Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng 
 | TC-QZ-044 | Nhật ký xuất bản và xoá quiz                                    | RB-69, NFR-07                                 | P2      | Unit     | Đã có    |
 | TC-QZ-045 | Thời gian lưu nháp quiz 100 câu                                 | NFR-01                                        | P2      | Kiểm tay | Kiểm tay |
 | TC-QZ-046 | Trình soạn và màn xuất bản dùng được bằng bàn phím              | NFR-05                                        | P3      | Kiểm tay | Kiểm tay |
+| TC-QZ-047 | Soạn câu có ảnh trên kho thật, xuất bản với lựa chọn chỉ có ảnh | AC-90, BR-52, RB-155                          | P1      | Kiểm tay | Kiểm tay |
+| TC-QZ-048 | Đổi ảnh, dọn ảnh không đổi bài đã giao                          | AC-90, RB-04, RB-157                          | P2      | API e2e  | Đã có    |
+| TC-QZ-049 | Nhân bản quiz có ảnh; xoá bản gốc, bản sao còn ảnh              | RB-45, RB-157                                 | P2      | API e2e  | Đã có    |
+| TC-QZ-050 | Kho ảnh câu hỏi riêng tư, URL không lộ thông tin, có hạn        | RB-16, RB-157, NFR-02                         | P2      | Kiểm tay | Kiểm tay |
 
 ## TC-QZ-001: Thư viện chỉ có quiz của mình
 
@@ -725,6 +729,64 @@ Phạm vi: thư viện quiz của tôi (T-01, `/quizzes`), trình soạn dạng 
   2. Nghe nhãn các nút biểu tượng.
   3. Mở màn Kiểm tra và xuất bản khi còn lỗi.
 - Kết quả mong đợi: mọi thao tác ở bước 1 làm được, thứ tự Tab hợp lý, có viền focus. Nút biểu tượng đọc đúng nhãn như "Chuyển slide lên trước", "Chuyển slide ra sau", "Nhân bản", "Xoá câu", "Lựa chọn A là đáp án đúng". Lỗi xuất bản được đọc bằng chữ, không chỉ thể hiện bằng màu.
+
+## TC-QZ-047: Soạn câu có ảnh trên kho thật, xuất bản với lựa chọn chỉ có ảnh
+
+- Đối chiếu: AC-90, BR-52, RB-155
+- Ưu tiên: P1
+- Loại: Chức năng
+- Mức: Kiểm tay
+- Tự động: Kiểm tay (e2e và CI không có kho ảnh)
+- Tiền điều kiện: kho `question-images` đã có (staging); Hà có quiz nháp X một câu Một đáp án "Cây nào là cây AVL?"; ảnh JPEG chụp dọc bằng điện thoại có vị trí, ảnh PNG 1 MB, ảnh GIF đổi đuôi thành `cay.png`.
+- Bước:
+  1. Thêm ảnh JPEG cho câu, thêm ảnh PNG cho cả bốn lựa chọn, để trống chữ ở lựa chọn C. Lưu, tải lại trang.
+  2. Tải ảnh của câu về, xem kích thước và metadata.
+  3. Bỏ ảnh của lựa chọn C, mở màn Kiểm tra và xuất bản; thêm lại ảnh rồi xuất bản.
+  4. Gọi `POST /api/v1/quizzes/{id}/images` với `cay.png` và với ảnh lớn hơn 2 MB.
+  5. Mở phòng live, giao bài và tự chơi quiz đó, xem báo cáo.
+- Kết quả mong đợi: bước 1 đủ năm ảnh, đúng vị trí, ảnh dọc hiện đúng chiều. Bước 2 ảnh WebP, cạnh dài tối đa 1600 px, không còn EXIF. Bước 3 thiếu cả chữ và ảnh thì báo lỗi lựa chọn, có ảnh thì xuất bản được. Bước 4 đều trả 422 `QUESTION_IMAGE_INVALID`. Bước 5 mọi màn hiện đúng ảnh, lựa chọn C gọi theo chữ cái.
+
+## TC-QZ-048: Đổi ảnh, dọn ảnh không đổi bài đã giao
+
+- Đối chiếu: AC-90, RB-04, RB-157
+- Ưu tiên: P2
+- Loại: Dữ liệu
+- Mức: API e2e
+- Tự động: Đã có: `apps/api-e2e/src/quizzes/question-images-lifecycle.spec.ts` (dọn ảnh; gỡ ảnh bằng bản sửa > gỡ ảnh giữa lúc giao bài rồi dọn: bài vừa giao vẫn có ảnh, kể cả khi ảnh đã cũ)
+- Tiền điều kiện: quiz X của Hà đã xuất bản, câu 1 có ảnh A.
+- Bước:
+  1. Giao X cho lớp, tạo bản sửa thay ảnh A bằng ảnh B, xuất bản bản sửa.
+  2. Đặt `last_used_at` của ảnh A lùi 25 giờ (database thử), khởi động lại API để chạy dọn ảnh.
+  3. Xem bài đã giao và quiz X.
+- Kết quả mong đợi: bài đã giao vẫn hiện ảnh A, quiz X hiện ảnh B; dòng và tệp của A còn.
+
+## TC-QZ-049: Nhân bản quiz có ảnh; xoá bản gốc, bản sao còn ảnh
+
+- Đối chiếu: RB-45, RB-157
+- Ưu tiên: P2
+- Loại: Dữ liệu
+- Mức: API e2e
+- Tự động: Đã có: `apps/api-e2e/src/quizzes/question-images-lifecycle.spec.ts` (nhân bản > quiz công khai của người khác: imageId mới, cùng tệp, lưu lại được; xoá bản gốc rồi dọn, bản sao vẫn đủ ảnh)
+- Tiền điều kiện: quiz công khai X của Hà có ảnh ở câu và lựa chọn, chưa có hoạt động.
+- Bước:
+  1. Huy nhân bản X thành Y, sửa chữ một câu rồi lưu.
+  2. Hà xoá X. Đặt `last_used_at` của ảnh cũ lùi 25 giờ, khởi động lại API.
+  3. Huy mở lại Y.
+- Kết quả mong đợi: bước 1 lưu được, không có 422 `QUESTION_IMAGE_NOT_FOUND`. Bước 3 Y vẫn đủ ảnh; dòng ảnh của X đã bị xoá, tệp trong kho còn vì Y dùng chung.
+
+## TC-QZ-050: Kho ảnh câu hỏi riêng tư, URL không lộ thông tin, có hạn
+
+- Đối chiếu: RB-16, RB-157, NFR-02
+- Ưu tiên: P2
+- Loại: Bảo mật
+- Mức: Kiểm tay
+- Tự động: Kiểm tay
+- Tiền điều kiện: Minh đang làm bài có ảnh ở cả bốn lựa chọn (staging).
+- Bước:
+  1. Xem phản hồi `GET /api/v1/attempts/{id}` trong tab Network.
+  2. Mở URL ảnh sau khi bỏ phần từ dấu `?`.
+  3. Mở URL đầy đủ, đợi quá 4 giờ rồi mở lại.
+- Kết quả mong đợi: bước 1 không có `imageId`, tên tệp gốc, id quiz hay trường đáp án đúng; `urlExpiresAt` sau hiện tại 2 đến 4 giờ. Bước 2 bị từ chối. Bước 3 lần đầu xem được, sau 4 giờ báo hết hạn; tải lại bài thì ảnh hiện lại.
 
 ## Ngoài phạm vi
 

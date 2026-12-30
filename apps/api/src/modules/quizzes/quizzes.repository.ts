@@ -91,7 +91,11 @@ export interface QuizzesRepository {
    */
   countOpenActivities(quizId: string): Promise<number>;
 
-  /** Tạo quiz nháp riêng tư; truyền revisionOfId khi tạo bản sửa. */
+  /**
+   * Tạo quiz nháp riêng tư; truyền revisionOfId khi tạo bản sửa. Không có revisionOfId thì ảnh trong `content` là của quiz
+   * khác (nhân bản): trong cùng giao dịch tạo bản ghi ảnh mới dùng chung tệp và đổi imageId theo; ảnh không còn dòng thì
+   * bỏ khỏi câu.
+   */
   createDraft(
     ownerId: string,
     content: QuizContent,

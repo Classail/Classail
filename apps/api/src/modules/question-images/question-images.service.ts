@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import {
   QUESTION_IMAGE_MAX_BYTES,
   QUESTION_IMAGE_MIME_TYPES,
@@ -31,6 +37,13 @@ export const SIGN_FAILURE_MEMO_MS = 5_000;
 /** Số mục tối đa của mỗi đệm (khoảng 1 MB URL). */
 export const CACHE_MAX_ENTRIES = 2_000;
 
+/** Dọn ảnh lúc khởi động và lặp lại theo khoảng này, như ảnh phiếu bài giấy. */
+export const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** Số dòng mỗi lượt, cũng là số tệp xoá cùng lúc trên R2. */
+export const CLEANUP_BATCH_SIZE = 50;
+/** Chặn lặp mãi; còn dư thì lần dọn sau làm tiếp. */
+export const CLEANUP_MAX_BATCHES = 200;
+
 /** Tệp nhận từ multipart, trường `file`. */
 export interface UploadedQuestionImage {
   buffer: Buffer;
@@ -39,11 +52,11 @@ export interface UploadedQuestionImage {
 }
 
 /**
- * Ảnh trong câu hỏi (RB-155 đến RB-157): lưu ảnh mới và đổi imageId thành URL ký. Đệm nằm trong tiến trình, dùng chung
+ * Ảnh trong câu hỏi (RB-155 đến RB-157): lưu ảnh mới, đổi imageId thành URL ký và dọn ảnh thừa. Đệm nằm trong tiến trình, dùng chung
  * cho cả API nên cả phòng live chỉ đọc database và ký một lần cho mỗi ảnh.
  */
 @Injectable()
-export class QuestionImagesService {
+export class QuestionImagesService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('QuestionImages');
   /** Theo imageId. */
   private readonly files = new BoundedCache<QuestionImageFile>();
@@ -53,6 +66,7 @@ export class QuestionImagesService {
   private readonly failedUntil = new BoundedCache<number>();
   private readonly reading: Pending<QuestionImageFile> = new Map();
   private readonly signing: Pending<SignedQuestionImage> = new Map();
+  private cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     @Inject(QUESTION_IMAGES_REPOSITORY)
@@ -60,6 +74,44 @@ export class QuestionImagesService {
     private readonly store: QuestionImageStore,
     private readonly clock: ClockService,
   ) {}
+
+  /** Không chờ lượt dọn đầu tiên: kho ảnh hay database chậm không làm API chậm khởi động. */
+  onModuleInit(): void {
+    const cleanUp = () =>
+      void this.removeUnused().catch((error) =>
+        this.logger.warn(`Không dọn được ảnh câu hỏi: ${String(error)}`),
+      );
+    cleanUp();
+    this.cleanupTimer = setInterval(cleanUp, CLEANUP_INTERVAL_MS);
+    this.cleanupTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.cleanupTimer) clearInterval(this.cleanupTimer);
+    this.cleanupTimer = null;
+  }
+
+  /**
+   * Xoá ảnh không còn ai dùng (RB-157), trả số dòng đã xoá.
+   * Quy tắc:
+   * - Chỉ xoá dòng đã quá 24 giờ không dùng, không có trong câu của quiz gốc, bản sửa hay bản chụp của hoạt động
+   *   (repo.deleteUnused). Đây là nơi duy nhất xoá tệp của ảnh đã lưu.
+   * - Xoá tệp sau khi giao dịch xong, chỉ đường dẫn không còn dòng nào (quiz nhân bản dùng chung tệp).
+   * - Kho lỗi: store.remove đã ghi log đường dẫn để vận hành xoá tay; dừng lại, phần còn dòng để lần dọn sau.
+   */
+  async removeUnused(): Promise<number> {
+    let total = 0;
+    for (let batch = 0; batch < CLEANUP_MAX_BATCHES; batch++) {
+      const { deleted, orphanPaths } =
+        await this.repo.deleteUnused(CLEANUP_BATCH_SIZE);
+      if (deleted === 0) break;
+      total += deleted;
+      if (!(await this.store.remove(orphanPaths))) break;
+    }
+    if (total > 0)
+      this.logger.log(`Đã dọn ${total} ảnh câu hỏi không còn dùng.`);
+    return total;
+  }
 
   /**
    * Lưu một ảnh cho quiz gốc `quizId`; nơi gọi đã kiểm tra quyền và trạng thái quiz. Trả ảnh với `alt` rỗng.

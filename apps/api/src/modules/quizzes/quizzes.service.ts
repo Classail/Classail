@@ -318,8 +318,8 @@ export class QuizzesService {
    * Ảnh bìa (RB-101): bản sao dùng lại ảnh bìa của bản gốc bằng một bản chép riêng trong bucket (xoá hay đổi ảnh ở
    * quiz này không ảnh hưởng quiz kia); chép lỗi thì bản sao không có ảnh bìa, nhân bản vẫn thành công. Không chép
    * đánh giá sao (RB-102).
-   * TODO(SCRUM-178): chép ảnh câu hỏi bằng bản ghi mới dùng chung tệp (RB-157). Tới lúc đó bản sao không có ảnh:
-   * toQuestionInput không trả ảnh, nên bản sao không trỏ tới ảnh của quiz khác.
+   * Ảnh câu hỏi (RB-157): bản sao có bản ghi ảnh riêng dùng chung tệp với bản gốc, imageId trong câu là bản ghi mới, nên
+   * lưu lại được và không phụ thuộc bản gốc. Ảnh nguồn không còn thì câu đó không có ảnh, nhân bản vẫn thành công.
    */
   async duplicate(
     user: AuthUser,
@@ -335,7 +335,7 @@ export class QuizzesService {
       title: dto.title?.trim() || `${quiz.title} (bản sao)`,
       description: quiz.description,
       questions: quiz.questions.map((question) =>
-        toQuestionData(toQuestionInput(question)),
+        toQuestionData(toQuestionDraft(question)),
       ),
     });
     if (!quiz.coverImagePath) return this.detail(copy);

@@ -21,7 +21,7 @@ Ràng buộc:
 
 1. **Hai kho tệp, một cổng.** `R2StorageService.bucket(prefix)` trả về cùng kiểu `StorageBucket` với `SupabaseAdminService.bucket(name)` (upload, ký URL, chép, xoá, tải). Kho ảnh (`QuizCoverImageStore`) và service nghiệp vụ không biết tệp nằm ở đâu; mỗi loại tệp chọn kho ở một chỗ.
 2. **Chọn kho bằng biến môi trường `R2_*`.** Đặt đủ bốn biến `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` thì ảnh bìa quiz lưu ở R2; bỏ trống cả bốn thì dùng bucket riêng tư `quiz-covers` của Supabase Storage (máy dev, CI, e2e). Đặt thiếu thì API từ chối khởi động (`env.validation.ts`), `R2_ACCOUNT_ID` phải là 32 ký tự hex để bắt lỗi dán nhầm sớm.
-3. **R2 cho tệp được tải nhiều lần, Supabase Storage cho phần còn lại.** Hiện ảnh bìa quiz và ảnh đại diện (bổ sung 27/12/2026, bên dưới) ở R2. Ảnh phiếu `paper-sheets` và tệp nhỏ, ít đọc sau này ở Supabase Storage. Loại tệp mới muốn sang R2 thì bổ sung ADR này.
+3. **R2 cho tệp được tải nhiều lần, Supabase Storage cho phần còn lại.** Hiện ảnh bìa quiz, ảnh đại diện (bổ sung 27/12/2026, bên dưới) và ảnh câu hỏi (bổ sung 30/12/2026, bên dưới) ở R2. Ảnh phiếu `paper-sheets` và tệp nhỏ, ít đọc sau này ở Supabase Storage. Loại tệp mới muốn sang R2 thì bổ sung ADR này.
 4. **Một bucket R2 riêng tư cho mỗi môi trường** (`classail-staging`, `classail-prod`), mỗi loại tệp một tiền tố trùng tên bucket Supabase cũ (`quiz-covers/<quizId>/<uuid>.webp`). Database (`quizzes.cover_image_path`) giữ nguyên đường dẫn, nên chép tệp giữa hai kho không cần sửa dữ liệu.
 5. **Không bucket công khai; URL ký ổn định theo khung giờ.** Mốc ký làm tròn xuống đầu giờ, hạn ký hai giờ (`stableSigning`): trong một giờ, mọi lần web gọi danh sách đều nhận cùng một URL cho một ảnh, trình duyệt dùng lại ảnh đã tải; URL luôn còn hiệu lực ít nhất một giờ kể từ lúc trả về. Giờ lấy từ `ClockService` như mọi chỗ khác (NFR-09).
 6. **Client S3 có thời hạn**: nối tối đa 5 giây, cả yêu cầu tối đa 15 giây, để kho tệp treo không giữ request của người dùng; đóng kết nối khi API tắt.
@@ -34,6 +34,15 @@ Ràng buộc:
 - Khác ảnh bìa, đây là **dữ liệu cá nhân**. Khác ảnh phiếu, ảnh do chính người dùng chọn để người khác thấy, không có MSSV hay bài làm, đã bỏ vị trí và thông tin máy chụp; vì vậy chấp nhận lưu ở R2, bucket riêng tư, URL ký có hạn như quyết định 5. [data-policy.md](../operations/data-policy.md) ghi nơi lưu này.
 - Xoá tài khoản thì API xoá ảnh ngay sau khi ẩn danh; xoá không được thì ghi lỗi kèm đường dẫn để vận hành xoá tay.
 - Ảnh không nằm trong bản sao lưu của Supabase khi ở R2. Mất ảnh thì giao diện về chữ cái đầu của tên, người dùng tải lại.
+
+## Bổ sung 30/12/2026: ảnh trong câu hỏi (SCRUM-178)
+
+Ảnh câu hỏi và lựa chọn (BR-52, RB-155 đến RB-157) được cả phòng live tải cùng lúc và xem lại ở bài tự làm, tự chơi, báo cáo, đúng tiêu chí của quyết định 3.
+
+- Lưu cùng kho với ảnh bìa, tiền tố hoặc bucket `question-images` (`question-images/<uuid>.webp`): đủ biến `R2_*` thì ở R2, không thì bucket riêng tư `question-images` của Supabase Storage. Đường dẫn không chứa id quiz vì người làm thấy nó trong URL (RB-157). Mã nguồn: `apps/api/src/modules/question-images/question-images.image-store.ts`.
+- Hạn URL dài hơn quyết định 5: còn ít nhất 2 giờ, tối đa 4 giờ, để ảnh không hỏng giữa phiên live. API ký một lần cho mỗi ảnh rồi giữ trong đệm, cả phòng nhận cùng một URL.
+- Khác ảnh bìa, tệp **không bị xoá khi thay ảnh hay xoá quiz**: bài đã giao, phiên live và quiz nhân bản còn dùng chung. Chỉ việc dọn mỗi 6 giờ xoá tệp, khi không còn dòng `question_images` nào trỏ tới; xoá không được thì ghi log kèm đường dẫn để vận hành xoá tay.
+- Ảnh không nằm trong bản sao lưu của Supabase khi ở R2. Mất ảnh thì câu còn chữ và mô tả ảnh; hoạt động đã mở không thay ảnh được, nên bản sao lưu R2 quan trọng hơn ảnh bìa.
 
 ## Hệ quả
 

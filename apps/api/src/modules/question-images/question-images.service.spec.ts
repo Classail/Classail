@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { QUESTION_IMAGE_MAX_BYTES } from '@classail/contracts';
 import { AppError } from '../../common/errors/app-error';
 import type { ClockService } from '../../infrastructure/clock/clock.service';
@@ -5,6 +6,8 @@ import type { QuestionImageStore } from './question-images.image-store';
 import type { QuestionImageFile } from './question-images.repository';
 import {
   CACHE_MAX_ENTRIES,
+  CLEANUP_INTERVAL_MS,
+  CLEANUP_MAX_BATCHES,
   QuestionImagesService,
   SIGN_FAILURE_MEMO_MS,
   SIGN_TIMEOUT_MS,
@@ -30,6 +33,10 @@ function setup() {
       async (ids: string[]) =>
         new Map([...rows].filter(([id]) => ids.includes(id))),
     ),
+    deleteUnused: jest.fn(async () => ({
+      deleted: 0,
+      orphanPaths: [] as string[],
+    })),
   };
   let turn = 0;
   const sign = async (paths: string[]) => {
@@ -292,5 +299,82 @@ describe('QuestionImagesService.resolve: kho hay database lỗi (RB-156, TC-13, 
 
     repo.findFiles.mockRejectedValueOnce(new Error('mất kết nối'));
     expect((await service.resolve([A])).get(A)?.url).toBe('about:invalid');
+  });
+});
+
+describe('QuestionImagesService dọn ảnh (RB-157, TC-14, TC-21)', () => {
+  const batch = (deleted: number, ...orphanPaths: string[]) => ({
+    deleted,
+    orphanPaths,
+  });
+
+  it('lặp tới khi hết; mỗi lượt xoá tệp sau khi database đã xoá dòng', async () => {
+    const { service, repo, store } = setup();
+    const order: string[] = [];
+    const batches = [
+      batch(2, 'a.webp'),
+      batch(1),
+      batch(3, 'b.webp', 'c.webp'),
+    ];
+    repo.deleteUnused.mockImplementation(async () => {
+      order.push('dòng');
+      return batches.shift() ?? batch(0);
+    });
+    store.remove.mockImplementation(async (...args: unknown[]) => {
+      order.push(`tệp ${String(args[0])}`);
+      return true;
+    });
+    await expect(service.removeUnused()).resolves.toBe(6);
+    expect(order).toEqual([
+      'dòng',
+      'tệp a.webp',
+      'dòng',
+      'tệp ',
+      'dòng',
+      'tệp b.webp,c.webp',
+      'dòng',
+    ]);
+  });
+
+  it('kho không xoá được tệp: dừng, không xoá thêm dòng', async () => {
+    const { service, repo, store } = setup();
+    repo.deleteUnused.mockResolvedValue(batch(1, 'a.webp'));
+    store.remove.mockResolvedValue(false);
+    await expect(service.removeUnused()).resolves.toBe(1);
+    expect(repo.deleteUnused).toHaveBeenCalledTimes(1);
+  });
+
+  it('luôn còn dòng để xoá: dừng sau CLEANUP_MAX_BATCHES lượt', async () => {
+    const { service, repo } = setup();
+    repo.deleteUnused.mockResolvedValue(batch(1));
+    await service.removeUnused();
+    expect(repo.deleteUnused).toHaveBeenCalledTimes(CLEANUP_MAX_BATCHES);
+  });
+
+  it('chạy lúc khởi động mà không chờ, rồi mỗi 6 giờ; lỗi chỉ ghi log; tắt API thì thôi', async () => {
+    jest.useFakeTimers();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    try {
+      const { service, repo } = setup();
+      repo.deleteUnused.mockImplementationOnce(
+        () => new Promise(() => undefined),
+      );
+      expect(service.onModuleInit()).toBeUndefined();
+      expect(repo.deleteUnused).toHaveBeenCalledTimes(1);
+
+      repo.deleteUnused.mockRejectedValueOnce(new Error('mất kết nối'));
+      await jest.advanceTimersByTimeAsync(CLEANUP_INTERVAL_MS);
+      expect(repo.deleteUnused).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('mất kết nối'));
+
+      await jest.advanceTimersByTimeAsync(CLEANUP_INTERVAL_MS);
+      expect(repo.deleteUnused).toHaveBeenCalledTimes(3);
+      service.onModuleDestroy();
+      await jest.advanceTimersByTimeAsync(2 * CLEANUP_INTERVAL_MS);
+      expect(repo.deleteUnused).toHaveBeenCalledTimes(3);
+    } finally {
+      warn.mockRestore();
+      jest.useRealTimers();
+    }
   });
 });

@@ -10,8 +10,8 @@ export type QuestionImageFile = Pick<
 export const QUESTION_IMAGES_REPOSITORY = Symbol('QUESTION_IMAGES_REPOSITORY');
 
 /**
- * Truy cập bảng question_images. Hai hàm chạy trong giao dịch của mô-đun quizzes (touchQuizImages,
- * assertImagesOfQuiz) nằm ở question-images.prisma-repository.ts.
+ * Truy cập bảng question_images. Các hàm chạy trong giao dịch của mô-đun quizzes (touchQuizImages,
+ * assertImagesOfQuiz, lockImageFiles) nằm ở question-images.prisma-repository.ts.
  */
 export interface QuestionImagesRepository {
   /** `quizId` là quiz gốc; quiz vừa bị xoá thì QUIZ_NOT_FOUND. */
@@ -19,4 +19,12 @@ export interface QuestionImagesRepository {
 
   /** Tệp của các ảnh, theo id; id không còn dòng thì không có trong Map. */
   findFiles(ids: string[]): Promise<Map<string, QuestionImageFile>>;
+
+  /**
+   * Xoá tối đa `limit` dòng ảnh không còn ai dùng (RB-157), trong một giao dịch. Bản API khác đang dọn thì không làm gì.
+   * `orphanPaths` là các đường dẫn không còn dòng nào trỏ tới, mỗi đường dẫn một lần: xoá tệp sau khi hàm này trả về.
+   */
+  deleteUnused(
+    limit: number,
+  ): Promise<{ deleted: number; orphanPaths: string[] }>;
 }

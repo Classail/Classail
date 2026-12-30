@@ -192,3 +192,41 @@ Content-Type: image/jpeg
 ### Gỡ ảnh bìa (RB-101): trả QuizDetail với coverImageUrl null; chưa có ảnh vẫn 200
 DELETE {{baseUrl}}/quizzes/{{newQuizId}}/cover
 Authorization: Bearer {{token}}
+
+### Tải ảnh câu hỏi (RB-155): JPEG, PNG hoặc WebP tối đa 2 MB, chỉ quiz nháp; trả 201 imageId, URL ký, kích thước, alt rỗng
+# Đổi đường dẫn tới ảnh trên máy. Sai loại, quá cỡ, tệp hỏng: 422 QUESTION_IMAGE_INVALID. Quiz đã xuất bản: 409
+# VERSION_CONFLICT (tải trên bản sửa). Chưa tạo bucket `question-images`: 503 FILE_STORAGE_UNAVAILABLE. 200 lần mỗi giờ.
+# @name uploadQuestionImage
+POST {{baseUrl}}/quizzes/{{newQuizId}}/images
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=ClassailBoundary
+
+--ClassailBoundary
+Content-Disposition: form-data; name="file"; filename="cay-avl-csc10004.png"
+Content-Type: image/png
+
+< ./samples/cay-avl-csc10004.png
+--ClassailBoundary--
+
+### Lưu câu có ảnh ở câu hỏi và lựa chọn B; lựa chọn có ảnh được để trống chữ. Lấy lại version mới nhất trước khi gửi
+# optionImages đúng 4 phần tử, chỉ ở SINGLE_CHOICE, MULTIPLE_CHOICE. Ảnh của quiz khác: 422 QUESTION_IMAGE_NOT_FOUND.
+@questionImageId = {{uploadQuestionImage.response.body.$.imageId}}
+PUT {{baseUrl}}/quizzes/{{newQuizId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Cây AVL có ảnh (thử REST Client)",
+  "description": "Quiz thử, xoá sau khi xong.",
+  "questions": [
+    {
+      "type": "SINGLE_CHOICE",
+      "text": "Cây nào là cây AVL?",
+      "options": ["Cây A", "", "Cây C", "Cây D"],
+      "correctIndex": 1,
+      "image": { "imageId": "{{questionImageId}}", "alt": "Bốn cây nhị phân tìm kiếm" },
+      "optionImages": [null, { "imageId": "{{questionImageId}}", "alt": "Cây có ba tầng" }, null, null]
+    }
+  ],
+  "version": {{newQuizVersion}}
+}

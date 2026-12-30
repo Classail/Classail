@@ -558,6 +558,85 @@ describe('PaperExamsService', () => {
       ).rejects.toMatchObject({ code: 'PAPER_EXAM_NO_QUESTIONS' });
     });
 
+    describe('câu có ảnh (SCRUM-178, TC-17)', () => {
+      const ref = {
+        imageId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        alt: 'Cây AVL',
+      };
+      const choice = (text: string, media: unknown = null) => ({
+        ...mockQuiz().questions[0],
+        text,
+        media,
+      });
+      const withImages = [
+        choice('Câu có ảnh', { image: ref }),
+        {
+          ...choice('Lựa chọn có ảnh', {
+            optionImages: [null, null, ref, null],
+          }),
+          options: ['A', 'B', '', 'D'],
+        },
+      ];
+      const dto = {
+        classId: mockClass().id,
+        quizId: mockQuiz().id,
+        layout: 'Q20' as const,
+        versionCount: 1,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+      };
+
+      it('vào excluded như câu không in được, bản chụp không có ảnh', async () => {
+        const { exams, repo } = await setup();
+        repo.findClassById.mockResolvedValue(mockClass());
+        repo.findQuizForPaper.mockResolvedValue(
+          mockQuiz({
+            questions: [choice('Câu chữ'), ...withImages, choice('Câu cuối')],
+          }),
+        );
+        repo.createExam.mockResolvedValue(exam());
+
+        await exams.create(HA, dto);
+        const { questions, excluded, versions } =
+          repo.createExam.mock.calls[0][0];
+        expect(questions).toEqual([
+          { text: 'Câu chữ', options: ['A', 'B', 'C', 'D'], correctIndex: 0 },
+          { text: 'Câu cuối', options: ['A', 'B', 'C', 'D'], correctIndex: 0 },
+        ]);
+        expect(excluded).toEqual([
+          { quizIndex: 1, type: 'SINGLE_CHOICE', text: 'Câu có ảnh' },
+          { quizIndex: 2, type: 'SINGLE_CHOICE', text: 'Lựa chọn có ảnh' },
+        ]);
+        expect(versions[0].questionOrder).toEqual([0, 1]);
+      });
+
+      it('chỉ còn câu có ảnh thì PAPER_EXAM_NO_QUESTIONS nói đúng nguyên nhân', async () => {
+        const { exams, repo } = await setup();
+        repo.findClassById.mockResolvedValue(mockClass());
+        repo.findQuizForPaper.mockResolvedValue(
+          mockQuiz({ questions: withImages }),
+        );
+        await expect(exams.create(HA, dto)).rejects.toMatchObject({
+          code: 'PAPER_EXAM_NO_QUESTIONS',
+          message: expect.stringContaining('có ảnh'),
+        });
+
+        // Không câu nào bị loại vì ảnh thì thông báo không nhắc tới ảnh.
+        repo.findQuizForPaper.mockResolvedValue(
+          mockQuiz({
+            questions: [
+              { ...choice('Khảo sát', { image: ref }), type: 'POLL' },
+            ],
+          }),
+        );
+        await expect(exams.create(HA, dto)).rejects.toMatchObject({
+          code: 'PAPER_EXAM_NO_QUESTIONS',
+          message: expect.not.stringContaining('có ảnh'),
+        });
+        expect(repo.createExam).not.toHaveBeenCalled();
+      });
+    });
+
     it('quá sức chứa bố cục thì PAPER_EXAM_TOO_MANY_QUESTIONS', async () => {
       const { exams, repo } = await setup();
       repo.findClassById.mockResolvedValue(mockClass());

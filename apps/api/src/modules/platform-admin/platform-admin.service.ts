@@ -13,7 +13,9 @@ import { AppError } from '../../common/errors/app-error';
 import { EVENTS, type AuditActionEvent } from '../../common/events';
 import { paginate, toSkipTake } from '../../common/http/paginated';
 import type { PageQueryDto } from '../../common/http/pagination.dto';
+import { questionImageIds } from '../../common/questions';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import type {
   AuditLogQueryDto,
   PlatformDecisionDto,
@@ -101,6 +103,7 @@ export class PlatformAdminService {
     @Inject(PLATFORM_ADMIN_REPOSITORY)
     private readonly repo: PlatformAdminRepository,
     private readonly clock: ClockService,
+    private readonly images: QuestionImagesService,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -126,10 +129,17 @@ export class PlatformAdminService {
     return paginate(items.map(toReportQueueItem), total, query);
   }
 
-  /** GET /platform-admin/quizzes/{quizId} — nội dung, lịch sử kiểm duyệt, báo cáo (không có người báo cáo). */
+  /**
+   * GET /platform-admin/quizzes/{quizId} — nội dung, lịch sử kiểm duyệt, báo cáo (không có người báo cáo). Câu có ảnh trả
+   * như QuizDetail, có imageId và URL ký (RB-155); mọi thao tác bên dưới trả quiz qua hàm này.
+   */
   async getQuiz(user: AuthUser, quizId: string): Promise<PlatformQuizView> {
     this.assertPlatformAdmin(user);
-    return toPlatformQuizView(await this.findQuiz(quizId));
+    const quiz = await this.findQuiz(quizId);
+    return toPlatformQuizView(
+      quiz,
+      await this.images.resolve(questionImageIds(quiz.questions)),
+    );
   }
 
   /**

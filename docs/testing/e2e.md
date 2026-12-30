@@ -97,6 +97,7 @@ Bảng chỉ đối chiếu AC-01 đến AC-18 (Sprint 0). AC-19 trở đi (cậ
 | AC-71 | `sub` đã nối tài khoản khác bị từ chối, mã mở không đổi được thành phiên (`lti/self-declared-lms.spec.ts`); email giả không đăng nhập được (unit)                                                                 |                                                                                          |
 | AC-72 | `http://`, `localhost`, IP nội bộ bị từ chối khi lưu; dòng trỏ vào máy cục bộ có sẵn trong database không được gọi (`lti/self-declared-lms.spec.ts`); chuyển hướng không được theo (unit)                         |                                                                                          |
 | AC-73 | Chủ lớp cũ mất vai trò Giảng viên vẫn mở lớp, danh sách và bảng điểm (`classes/personal-class.spec.ts`)                                                                                                           | Lớp mới nằm trong không gian cá nhân (kiểm ở unit)                                       |
+| AC-90 | Lưu, bản sửa, nhân bản giữ ảnh (`quizzes/question-images.spec.ts`, `quizzes/question-images-lifecycle.spec.ts`); gỡ ảnh rồi dọn, bài đã giao giữ ảnh cũ, kể cả khi dọn chạy đồng thời với lưu, xuất bản, giao bài | Lưu tệp và URL ký trên kho thật (thủ công, TC-QZ-047); màn hình web                      |
 
 ## 5. Kiểm tra hợp đồng, database, bảo mật và realtime
 

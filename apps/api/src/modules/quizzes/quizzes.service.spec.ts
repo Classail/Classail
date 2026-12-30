@@ -1,4 +1,4 @@
-import { VersioningType } from '@nestjs/common';
+import { Logger, VersioningType } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -2013,6 +2013,129 @@ describe('QuizzesService', () => {
 });
 
 // Adapter Prisma giả: kiểm tra dịch lỗi, không chứng minh race hoặc FK trên Postgres thật.
+describe('QuizzesPrismaRepository.createDraft: nhân bản ảnh (RB-157, TC-08)', () => {
+  const draftOf = (...medias: object[]) => ({
+    title: 'Ôn tập CSC10004',
+    description: '',
+    questions: medias.map((media) => ({
+      type: 'SINGLE_CHOICE' as const,
+      text: 'Cây nào là AVL?',
+      options: ['A', 'B', 'C', 'D'],
+      correctIndex: 0,
+      details: null,
+      media,
+    })),
+  });
+  const file = (id: string) => ({
+    id,
+    path: `tep-${id.slice(0, 4)}.webp`,
+    width: 1600,
+    height: 900,
+  });
+  type CreateArgs = {
+    data: {
+      questions: {
+        create: {
+          media: {
+            image?: { imageId: string; alt: string };
+            optionImages?: ({ imageId: string; alt: string } | null)[];
+          };
+        }[];
+      };
+    };
+  };
+  function setupTx(rows: ReturnType<typeof file>[]) {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue(rows),
+      quiz: {
+        create: jest.fn<Promise<QuizWithQuestions>, [CreateArgs]>(async () =>
+          quiz({ id: 'ban-sao' }),
+        ),
+      },
+      questionImage: { createMany: jest.fn() },
+    };
+    const db = {
+      quiz: { create: jest.fn() },
+      $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
+    };
+    const repo = new QuizzesPrismaRepository({
+      db,
+    } as unknown as PrismaService);
+    return { repo, tx, db };
+  }
+
+  it('một ảnh dùng ở nhiều câu thành một bản ghi mới, dùng chung tệp; quiz và ảnh trong một giao dịch', async () => {
+    const { repo, tx, db } = setupTx([file(IMAGE_A), file(IMAGE_B)]);
+    await repo.createDraft(
+      HA.id,
+      draftOf(
+        { image: { imageId: IMAGE_A, alt: 'Đề' } },
+        {
+          image: { imageId: IMAGE_A, alt: 'Đề lần hai' },
+          optionImages: [null, { imageId: IMAGE_B, alt: '' }, null, null],
+        },
+      ),
+    );
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(db.quiz.create).not.toHaveBeenCalled();
+    const [one, two] =
+      tx.quiz.create.mock.calls[0][0].data.questions.create.map((q) => q.media);
+    const newA = one.image?.imageId;
+    const newB = two.optionImages?.[1]?.imageId;
+    expect(one).toEqual({ image: { imageId: newA, alt: 'Đề' } });
+    expect(two).toEqual({
+      image: { imageId: newA, alt: 'Đề lần hai' },
+      optionImages: [null, { imageId: newB, alt: '' }, null, null],
+    });
+    expect(new Set([newA, newB, IMAGE_A, IMAGE_B]).size).toBe(4);
+    expect(tx.questionImage.createMany).toHaveBeenCalledWith({
+      data: [
+        { ...file(IMAGE_A), id: newA, quizId: 'ban-sao' },
+        { ...file(IMAGE_B), id: newB, quizId: 'ban-sao' },
+      ],
+    });
+  });
+
+  it('ảnh nguồn không còn dòng: bỏ đúng ảnh đó, ghi log, vẫn tạo quiz', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { repo, tx } = setupTx([file(IMAGE_B)]);
+    await repo.createDraft(
+      HA.id,
+      draftOf(
+        { image: { imageId: IMAGE_A, alt: 'Đề' } },
+        {
+          image: { imageId: IMAGE_A, alt: '' },
+          optionImages: [{ imageId: IMAGE_B, alt: 'B' }, null, null, null],
+        },
+      ),
+    );
+    const [one, two] =
+      tx.quiz.create.mock.calls[0][0].data.questions.create.map((q) => q.media);
+    expect(one).toBe(Prisma.DbNull);
+    expect(two).toEqual({
+      optionImages: [
+        { imageId: expect.any(String), alt: 'B' },
+        null,
+        null,
+        null,
+      ],
+    });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(IMAGE_A));
+    warn.mockRestore();
+  });
+
+  it('không có ảnh hay là bản sửa: tạo như cũ, giữ nguyên imageId', async () => {
+    const { repo, db } = setupTx([]);
+    await repo.createDraft(HA.id, draftOf());
+    const content = draftOf({ image: { imageId: IMAGE_A, alt: 'Đề' } });
+    await repo.createDraft(HA.id, content, quiz().id);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(
+      db.quiz.create.mock.calls[1][0].data.questions.create[0].media,
+    ).toEqual(content.questions[0].media);
+  });
+});
+
 describe('QuizzesPrismaRepository.createDraft: lỗi khi tạo bản sửa', () => {
   const content = { title: 'Ôn tập CSC10004', description: '', questions: [] };
   const foreignKeyError = (constraint = 'quizzes_revision_of_id_fkey') =>
@@ -3690,6 +3813,9 @@ describe('HTTP multipart ảnh bìa và nhập câu hỏi (RB-61, RB-101, AC-40)
     const questionImages = {
       create: jest.fn().mockResolvedValue({ id: IMAGE_A }),
       findFiles: jest.fn().mockResolvedValue(new Map()),
+      deleteUnused: jest
+        .fn()
+        .mockResolvedValue({ deleted: 0, orphanPaths: [] }),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -4231,15 +4357,19 @@ describe('QuizzesService ảnh trong câu hỏi (RB-155 đến RB-157)', () => {
     expect(repo.saveDraft.mock.calls[0][2].questions[0].media).toEqual(media);
   });
 
-  it('tạo bản sửa giữ nguyên ảnh cùng imageId; nhân bản không mang ảnh của quiz khác (TC-07)', async () => {
+  it('tạo bản sửa và nhân bản đều đưa ảnh của câu xuống repository; chỉ bản sửa kèm quiz gốc (TC-07, TC-08)', async () => {
     const { service, repo } = await setup();
     repo.findById.mockResolvedValue(quiz({ questions: [row] }));
     repo.findRevisionOf.mockResolvedValue(null);
     repo.createDraft.mockResolvedValue(quiz({ status: 'DRAFT' }));
     await service.createRevision(HA, ROOT);
-    expect(repo.createDraft.mock.calls[0][1].questions[0].media).toEqual(media);
     await service.duplicate(HA, ROOT, {});
-    expect(repo.createDraft.mock.calls[1][1].questions[0].media).toBeNull();
+    const [revision, copy] = repo.createDraft.mock.calls;
+    expect(revision[1].questions[0].media).toEqual(media);
+    expect(revision[2]).toBe(ROOT);
+    // createDraft không có revisionOfId tự tạo bản ghi ảnh mới (test ở describe createDraft: nhân bản ảnh).
+    expect(copy[1].questions[0].media).toEqual(media);
+    expect(copy).toHaveLength(2);
   });
 
   describe('điều kiện xuất bản (TC-06)', () => {

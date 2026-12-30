@@ -6,6 +6,7 @@ import { EVENTS } from '../../common/events';
 import { createValidationPipe } from '../../common/http/validation-pipe';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import { AuditLogQueryDto, PlatformDecisionDto } from './platform-admin.dto';
 import { PlatformAdminPrismaRepository } from './platform-admin.prisma-repository';
 import {
@@ -94,6 +95,13 @@ const record = (
   ...patch,
 });
 
+const signedImage = (id: string) => ({
+  url: `https://kho.test/question-images/${id.slice(0, 4)}.webp?token=t`,
+  urlExpiresAt: '2026-11-23T13:00:00.000Z',
+  width: 1600,
+  height: 900,
+});
+
 async function setup() {
   const repo: jest.Mocked<PlatformAdminRepository> = {
     listPendingModerations: jest
@@ -110,15 +118,21 @@ async function setup() {
     listAuditLogs: jest.fn().mockResolvedValue({ items: [], total: 0 }),
   };
   const events = { emit: jest.fn() };
+  const images = {
+    resolve: jest.fn(
+      async (ids: string[]) => new Map(ids.map((id) => [id, signedImage(id)])),
+    ),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       PlatformAdminService,
       { provide: PLATFORM_ADMIN_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: EventEmitter2, useValue: events },
+      { provide: QuestionImagesService, useValue: images },
     ],
   }).compile();
-  return { service: moduleRef.get(PlatformAdminService), repo, events };
+  return { service: moduleRef.get(PlatformAdminService), repo, events, images };
 }
 
 describe('PlatformAdminService (F52, RB-98)', () => {
@@ -399,6 +413,57 @@ describe('PlatformAdminService (F52, RB-98)', () => {
     expect(events.emit).toHaveBeenCalledWith(
       EVENTS.auditAction,
       expect.objectContaining({ action: 'quiz.reports_dismiss' }),
+    );
+  });
+
+  it('mọi thao tác trả PlatformQuizView kèm ảnh có imageId và URL ký, ký một lượt mỗi lần; câu không ảnh giữ dạng cũ (SCRUM-178)', async () => {
+    const { service, repo, images } = await setup();
+    const [first, second] = [
+      '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    ];
+    const media = {
+      image: { imageId: first, alt: 'Đề bài' },
+      optionImages: [null, { imageId: second, alt: '' }, null, null],
+    };
+    const row = {
+      id: 'q-1',
+      quizId: QUIZ_ID,
+      position: 0,
+      type: 'SINGLE_CHOICE' as const,
+      text: 'Cây nào là cây AVL?',
+      options: ['Cây A', '', 'Cây C', 'Cây D'],
+      correctIndex: 1,
+      details: null,
+      explanation: null,
+      media,
+    };
+    repo.findQuiz.mockResolvedValue(
+      record({ questions: [row, { ...row, id: 'q-2', media: null }] }),
+    );
+    const views = [
+      await service.getQuiz(OPS, QUIZ_ID),
+      await service.approve(OPS, MOD_ID),
+      await service.reject(OPS, MOD_ID, { reason: 'x' }),
+      await service.hide(OPS, QUIZ_ID, { reason: 'x' }),
+      await service.unhide(OPS, QUIZ_ID),
+      await service.dismissReports(OPS, QUIZ_ID),
+    ];
+    for (const { questions } of views) {
+      expect(questions[0]).toMatchObject({
+        image: { ...media.image, ...signedImage(first) },
+        optionImages: [
+          null,
+          { imageId: second, alt: '', ...signedImage(second) },
+          null,
+          null,
+        ],
+      });
+      expect(questions[1]).not.toHaveProperty('image');
+      expect(questions[1]).not.toHaveProperty('optionImages');
+    }
+    expect(images.resolve.mock.calls).toEqual(
+      views.map(() => [[first, second]]),
     );
   });
 
