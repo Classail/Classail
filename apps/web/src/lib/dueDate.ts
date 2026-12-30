@@ -17,7 +17,7 @@ const DEFAULT_TIME = '23:59';
 export interface DueDraft {
   date: string;
   time: string;
-  /** Ô ngày đang gõ dở ("27/12/" thiếu năm): trình duyệt trả chuỗi rỗng, không được coi là không đặt hạn. */
+  /** Ngày hay giờ đang gõ dở ("27/12/" thiếu năm, "08:" thiếu phút): không được coi là để trống. */
   incomplete?: boolean;
 }
 export const NO_DUE: DueDraft = { date: '', time: '' };

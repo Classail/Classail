@@ -449,6 +449,8 @@ export function Attempt() {
   const queue = useRef(new Map<number, StoredAnswer>());
   const running = useRef<Promise<Drain> | null>(null);
   const conflictOpen = useRef(false);
+  /** Đã hỏi máy chủ lúc đồng hồ về 0. */
+  const expiredCheck = useRef(false);
 
   // Lần đầu có lượt: nhớ version và đáp án máy chủ đang giữ.
   useEffect(() => {
@@ -480,6 +482,20 @@ export function Attempt() {
       setSave('saved');
       apply(fresh);
       return;
+    }
+    // Người giao đổi hạn nộp giữa chừng (RB-153): đồng hồ theo mốc mới, đáp án và version giữ nguyên.
+    if (fresh.deadlineAt !== att?.deadlineAt || fresh.dueAt !== att?.dueAt) {
+      expiredCheck.current = false;
+      setAtt((d) =>
+        d
+          ? {
+              ...d,
+              dueAt: fresh.dueAt,
+              deadlineAt: fresh.deadlineAt,
+              serverTime: fresh.serverTime,
+            }
+          : (d ?? null),
+      );
     }
     if (fresh.version === version.current) return;
     const qs = fresh.answers
@@ -723,7 +739,6 @@ export function Attempt() {
   }, [watching]);
 
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
-  const expiredCheck = useRef(false);
   useEffect(() => {
     if (!watching || !att?.deadlineAt) {
       setRemainingSeconds(null);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Clock, TriangleAlert } from 'lucide-react';
 import {
   ASSIGNMENT_DUE_MIN_LEAD_MINUTES,
@@ -41,7 +41,10 @@ export function DueDateField({
   const id = useId();
   const now = useNow();
   const parsed = parseDue(value, current, now);
-  const failed = showError && 'error' in parsed ? parsed.error : null;
+  const problem = 'error' in parsed ? parsed.error : null;
+  const failed = showError && !!problem;
+  /** Bỏ hạn thì dựng lại hai ô: phần đang gõ dở không nằm trong `value` nên React không tự xoá được. */
+  const [round, setRound] = useState(0);
   const dueAt = 'dueAt' in parsed ? parsed.dueAt : null;
 
   const hint = () => {
@@ -62,33 +65,51 @@ export function DueDateField({
   } as const;
 
   return (
-    <fieldset className="due-field">
+    <fieldset
+      className="due-field"
+      // Rời ô mà ngày hay giờ còn gõ dở ("27/12/yyyy", "08:--"): trình duyệt trả chuỗi rỗng, không được coi là để trống.
+      onBlur={(e) => {
+        const incomplete = [...e.currentTarget.querySelectorAll('input')].some(
+          (el) => el.validity.badInput,
+        );
+        if (incomplete !== (value.incomplete ?? false))
+          onChange({ ...value, incomplete });
+      }}
+    >
       <legend className="label">{t('label')}</legend>
       <TextField
         {...input}
+        key={`date-${round}`}
         className="due-date"
         type="date"
         label={t('date')}
         value={value.date}
-        onChange={(e) =>
+        onChange={(e) => {
+          const { value: date, validity } = e.target;
+          // Xoá hẳn ngày (nút Xoá của lịch) là bỏ hạn; đang sửa dở ngày thì giữ giờ.
+          if (!date && !validity.badInput) return onChange(NO_DUE);
           onChange({
-            date: e.target.value,
-            time: value.time || (e.target.value ? '23:59' : ''),
-          })
-        }
-        onBlur={(e) => {
-          const incomplete = e.target.validity?.badInput ?? false;
-          if (incomplete !== (value.incomplete ?? false))
-            onChange({ ...value, incomplete });
+            date,
+            time: value.time || (date ? '23:59' : ''),
+            incomplete: !date,
+          });
         }}
       />
       <TextField
         {...input}
+        key={`time-${round}`}
         className="due-time"
         type="time"
         label={t('time')}
         value={value.time}
-        onChange={(e) => onChange({ ...value, time: e.target.value })}
+        onChange={(e) =>
+          onChange({
+            ...value,
+            time: e.target.value,
+            // Giờ vừa đủ thì hết gõ dở, trừ khi ngày còn thiếu.
+            incomplete: !!value.incomplete && (!value.date || !e.target.value),
+          })
+        }
       />
       <p
         id={`${id}-msg`}
@@ -97,8 +118,8 @@ export function DueDateField({
       >
         {failed && <Ic i={TriangleAlert} size={16} />}
         <span>
-          {failed
-            ? t(`error.${failed}`, { min: ASSIGNMENT_DUE_MIN_LEAD_MINUTES })
+          {problem
+            ? t(`error.${problem}`, { min: ASSIGNMENT_DUE_MIN_LEAD_MINUTES })
             : hint()}
         </span>
       </p>
@@ -107,7 +128,10 @@ export function DueDateField({
           type="button"
           variant="ghost"
           className="due-clear"
-          onClick={() => onChange(NO_DUE)}
+          onClick={() => {
+            setRound((n) => n + 1);
+            onChange(NO_DUE);
+          }}
         >
           {t('clear')}
         </Button>

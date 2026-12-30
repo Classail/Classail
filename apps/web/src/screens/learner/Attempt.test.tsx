@@ -292,4 +292,19 @@ describe('Attempt: hạn nộp (RB-154)', () => {
       await screen.findByRole('dialog', { name: tr(cAttempt, 'due.title') }),
     ).toHaveTextContent('0/1 câu đã lưu; 1 câu còn lại');
   });
+
+  it('người giao lùi hạn giữa chừng: đồng hồ theo hạn mới dù bài chưa đổi version', async () => {
+    const near = inMinutes(4);
+    serve({ dueAt: near, deadlineAt: near });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).toHaveTextContent('tới hạn nộp');
+
+    const far = inMinutes(200);
+    serve({ dueAt: far, deadlineAt: far });
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(await screen.findByText(/^Hạn nộp \d\d:\d\d /)).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+  });
 });

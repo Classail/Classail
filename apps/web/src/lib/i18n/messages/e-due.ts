@@ -20,7 +20,7 @@ export const eDue = defineMessages(
     },
     error: {
       tooSoon: 'Chọn thời điểm sau bây giờ ít nhất {min} phút.',
-      incomplete: 'Nhập đủ ngày của hạn nộp, hoặc bấm Bỏ hạn.',
+      incomplete: 'Nhập đủ ngày và giờ của hạn nộp, hoặc bấm Bỏ hạn.',
     },
     weekday: {
       sun: 'Chủ nhật',
@@ -62,7 +62,7 @@ export const eDue = defineMessages(
     },
     error: {
       tooSoon: 'Choose a time at least {min} minutes from now.',
-      incomplete: 'Enter the full due date, or remove it.',
+      incomplete: 'Enter the full date and time, or remove the due date.',
     },
     weekday: {
       sun: 'Sunday',
