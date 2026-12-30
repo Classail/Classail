@@ -1033,8 +1033,9 @@ export function Attempt() {
     return sel ? 'selected' : 'default';
   };
 
-  /** Đồng hồ và chữ mờ hiện cả trên màn phóng to ảnh, vì màn đó che hết trang. */
-  const timeLeft =
+  /** Đồng hồ và chữ mờ hiện cả trên màn phóng to ảnh, vì màn đó che hết trang.
+   * `brief`: chỉ số phút còn lại, cho thanh trên của màn phóng to ở điện thoại. */
+  const timeLeft = (brief = false) =>
     remainingSeconds !== null &&
     !locked &&
     (countdown ? (
@@ -1051,7 +1052,7 @@ export function Attempt() {
         style={chipStyle}
       >
         <Clock aria-hidden="true" />
-        {dueTs !== null
+        {dueTs !== null && !brief
           ? t('attempt.dueLeft', {
               time: formatRemaining(remainingSeconds),
               clock: dueClock(dueTs),
@@ -1064,10 +1065,12 @@ export function Attempt() {
             )}
       </p>
     ) : (
-      <p className="badge num tone-neutral" style={chipStyle}>
-        <Clock aria-hidden="true" />
-        {t('attempt.due', { when: dueWhen(dueTs) })}
-      </p>
+      !brief && (
+        <p className="badge num tone-neutral" style={chipStyle}>
+          <Clock aria-hidden="true" />
+          {t('attempt.due', { when: dueWhen(dueTs) })}
+        </p>
+      )
     ));
   const watermark = att.antiCheat?.watermark && (
     <span
@@ -1105,7 +1108,7 @@ export function Attempt() {
       }
       footer={footer}
     >
-      {timeLeft}
+      {timeLeft()}
       {att.antiCheat && (
         <div
           className="card"
@@ -1151,7 +1154,7 @@ export function Attempt() {
               concealed: blurred,
               session: locked ? 'locked' : conflict ? 'conflict' : 'open',
               overlay: watermark,
-              timer: timeLeft,
+              timer: timeLeft(mobile),
             }}
           >
             <h1 className="h3">{qn.text}</h1>

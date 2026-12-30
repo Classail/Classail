@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { AttemptView } from '@classail/contracts';
 import { ApiError, type ApiOptions } from '@classail/web-core/api';
 import { tr } from '@classail/web-core/i18n';
@@ -319,7 +319,15 @@ describe('Attempt: câu có ảnh (BR-52)', () => {
     expect(screen.queryByRole('dialog', { name: 'Hình B, câu 1' })).toBeNull();
   });
 
-  it('đồng hồ trong màn phóng to cũng nói tới hạn nộp (RB-154)', async () => {
+  it.each([
+    ['máy tính: nói rõ tới hạn nộp', false, /^Còn (4:00|3:59), tới hạn nộp/],
+    [
+      'điện thoại: chỉ ghi thời gian còn lại',
+      true,
+      /^(?!.*hạn nộp).*(4:00|3:59)/,
+    ],
+  ])('đồng hồ trong màn phóng to, %s (RB-154)', async (_, phone, text) => {
+    mobile = phone;
     const dueAt = new Date(Date.now() + 4 * 60_000).toISOString();
     apiFn.mockImplementation(async (path: string) =>
       path === '/attempts/att-1'
@@ -330,9 +338,8 @@ describe('Attempt: câu có ảnh (BR-52)', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Phóng to hình B' }),
     );
-    expect(
-      screen.getByRole('dialog', { name: 'Hình B, câu 1' }),
-    ).toHaveTextContent('tới hạn nộp');
+    const zoom = screen.getByRole('dialog', { name: 'Hình B, câu 1' });
+    expect(within(zoom).getByRole('timer')).toHaveTextContent(text);
   });
 });
 
