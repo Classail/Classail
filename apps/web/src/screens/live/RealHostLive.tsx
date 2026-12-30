@@ -31,7 +31,16 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { P } from '../../routes';
-import { AnswerGrid, TimeBar, isChoiceQuestion, useLiveSync } from './common';
+import {
+  AnswerGrid,
+  QuestionBelow,
+  QuestionTop,
+  TimeBar,
+  answerOptions,
+  isChoiceQuestion,
+  useLiveSync,
+} from './common';
+import { QuestionImageSurroundings } from '@/components/QuestionImage';
 import {
   isBoardHidden,
   liveApi,
@@ -667,30 +676,35 @@ export default function RealHostLive() {
       </div>
     );
   const distribution = (current: LiveQuestionResults) =>
-    current.distribution.map((item) => (
-      <div key={item.label} style={{ padding: 8 }}>
-        <p>
-          {item.label}: {item.count}
-        </p>
-        <meter
-          aria-label={item.label}
-          min={0}
-          max={Math.max(1, current.total)}
-          value={item.count}
-          style={{ width: '100%' }}
-        />
-      </div>
-    ));
+    current.distribution.map((item, index) => {
+      // Lựa chọn chỉ có ảnh thì nhãn rỗng: gọi theo chữ cái.
+      const label = item.label || String.fromCharCode(65 + index);
+      return (
+        <div key={`${index}-${label}`} style={{ padding: 8 }}>
+          <p>
+            {label}: {item.count}
+          </p>
+          <meter
+            aria-label={label}
+            min={0}
+            max={Math.max(1, current.total)}
+            value={item.count}
+            style={{ width: '100%' }}
+          />
+        </div>
+      );
+    });
   // Câu chọn đáp án (một, nhiều, Đúng/Sai, khảo sát): lưới 2×2 cao 40% màn, số người chọn trong từng ô và dấu tích ở
   // ô đúng khi câu đã khoá (API chỉ trả thống kê, đáp án đúng sau mốc khoá câu, RB-16). Dạng khác: danh sách mục và
   // thống kê như cũ, cuộn trong cột.
   const questionView = question && (
-    <div className={styles.hostCol}>
+    // Đổi câu thì dựng lại: ảnh đang phóng to của câu trước phải đóng.
+    <div key={question.index} className={styles.hostCol}>
       {isChoiceQuestion(question) ? (
         <>
-          <div className={styles.qTop}>
+          <QuestionTop question={question}>
             <h2 className={styles.qText}>{question.text}</h2>
-          </div>
+          </QuestionTop>
           <AnswerGrid
             label={t('stats.gridLabel')}
             options={
@@ -707,13 +721,9 @@ export default function RealHostLive() {
                       tone: 1,
                     },
                   ]
-                : ('options' in question ? question.options : []).map(
-                    (option, index) => ({
-                      key: String.fromCharCode(65 + index),
-                      text: option,
-                    }),
-                  )
+                : answerOptions(question)
             }
+            questionNumber={question.index + 1}
             counts={resultsNow?.counts}
             countLabel={(count, key) => t('stats.choiceCount', { count, key })}
             correct={question.correctIndex}
@@ -725,6 +735,7 @@ export default function RealHostLive() {
       ) : (
         <div className={styles.hostFree}>
           <h2 className={styles.qText}>{question.text}</h2>
+          <QuestionBelow question={question} />
           <div
             style={{
               display: 'grid',
@@ -1045,7 +1056,23 @@ export default function RealHostLive() {
         <div
           className={`${styles.hostStage} ${peopleShown ? styles.withPeople : ''}`}
         >
-          {teacherMode ? questionView : autoView}
+          {teacherMode ? (
+            <QuestionImageSurroundings
+              value={{
+                reload: refresh,
+                timer: (
+                  <HostClock
+                    endsAt={session.questionEndsAt}
+                    clockOffset={clockOffset}
+                  />
+                ),
+              }}
+            >
+              {questionView}
+            </QuestionImageSurroundings>
+          ) : (
+            autoView
+          )}
           {peopleShown && peopleColumn}
         </div>
       ) : (

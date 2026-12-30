@@ -49,6 +49,11 @@ import {
   violationReportCsv,
 } from './violations';
 import { usePageName } from '@/lib/pageTitle';
+import {
+  QuestionImageSurroundings,
+  QuestionThumb,
+} from '@/components/QuestionImage';
+import { eQuestionImage } from '../../lib/i18n/messages/e-question-image';
 
 const fmtPct = (v: number) =>
   `${(Math.round(v * 100) / 100).toLocaleString(localeTag())}%`;
@@ -115,6 +120,7 @@ export default function ActivityReport() {
   const { id: rawId = '' } = useParams();
   const [tab, setTab] = useState<'people' | 'questions'>('people');
   const t = useT(eReport);
+  const ti = useT(eQuestionImage);
   const tv = useT(dViolations);
   const tc = useT(common);
 
@@ -464,86 +470,145 @@ export default function ActivityReport() {
               >
                 {t('questionsNote', { count: denominator })}
               </div>
-              <ul>
-                {stats.map((s) => {
-                  const graded = isGradedStat(s);
-                  const low = graded && s.accuracy < 60;
-                  return (
-                    <li key={s.index} className="report-qrow">
-                      <span className="num muted">
-                        {t('questionN', { n: s.index + 1 })}
-                      </span>
-                      <span className="sm md">{s.text}</span>
-                      <span aria-hidden="true">
-                        {graded && <ProgressBar value={s.accuracy} />}
-                      </span>
-                      {graded ? (
-                        <span
-                          className="sm num"
-                          style={{ color: low ? 'var(--warning)' : undefined }}
-                        >
-                          <span className="md">{fmtPct(s.accuracy)}</span>
-                          <br />
-                          <span className="muted">
-                            {t('correctOf', {
-                              correct: s.correctCount,
-                              total: denominator,
-                            })}
-                          </span>
+              <QuestionImageSurroundings value={{ reload: q.reload }}>
+                <ul>
+                  {stats.map((s) => {
+                    const graded = isGradedStat(s);
+                    const low = graded && s.accuracy < 60;
+                    return (
+                      <li
+                        key={s.index}
+                        className={`report-qrow ${s.image ? 'report-qrow-image' : ''}`}
+                      >
+                        <span className="num muted">
+                          {t('questionN', { n: s.index + 1 })}
                         </span>
-                      ) : (
-                        <span className="sm muted">{t('notGraded')}</span>
-                      )}
-                      {/* Câu điền: câu trả lời khác nhau hiện trong khung đáp án chấp nhận bên dưới. */}
-                      {!isFillInStat(s) &&
-                        ((s.answerDistribution?.length ?? 0) > 0 ||
-                          (s.openEndedAnswers?.length ?? 0) > 0) && (
-                          <span
-                            className="cap muted"
-                            style={{ gridColumn: '2 / -1' }}
-                          >
-                            {s.answerDistribution?.length
-                              ? s.answerDistribution
-                                  .map(
-                                    (choice) =>
-                                      `${choice.label}: ${choice.count} (${fmtPct(choice.percentage)})`,
-                                  )
-                                  .join(' · ')
-                              : t('openAnswers', {
-                                  answers:
-                                    s.openEndedAnswers?.join(' · ') ?? '',
-                                })}
+                        {s.image && (
+                          <span className="report-qimg">
+                            <QuestionThumb
+                              image={s.image}
+                              title={ti('questionTitle', { n: s.index + 1 })}
+                              label={ti('zoomQuestion')}
+                              width={108}
+                              height={72}
+                            />
                           </span>
                         )}
-                      {s.explanation && (
-                        <span
-                          className="cap"
-                          style={{
-                            gridColumn: '2 / -1',
-                            color: 'var(--primary)',
-                          }}
-                        >
-                          {t('explanation', { text: s.explanation })}
+                        <span className="sm md report-qtext">{s.text}</span>
+                        <span aria-hidden="true" className="report-qbar">
+                          {graded && <ProgressBar value={s.accuracy} />}
                         </span>
-                      )}
-                      {/* Thêm đáp án chấp nhận rồi chấm lại (BR-25, RB-104): bài giao, hoặc live đã kết thúc
+                        {graded ? (
+                          <span
+                            className="sm num"
+                            style={{
+                              color: low ? 'var(--warning)' : undefined,
+                            }}
+                          >
+                            <span className="md">{fmtPct(s.accuracy)}</span>
+                            <br />
+                            <span className="muted">
+                              {t('correctOf', {
+                                correct: s.correctCount,
+                                total: denominator,
+                              })}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="sm muted">{t('notGraded')}</span>
+                        )}
+                        {/* Câu điền: câu trả lời khác nhau hiện trong khung đáp án chấp nhận bên dưới. */}
+                        {s.optionImages?.some(Boolean) && (
+                          <PictureCounts stat={s} />
+                        )}
+                        {!isFillInStat(s) &&
+                          !s.optionImages?.some(Boolean) &&
+                          ((s.answerDistribution?.length ?? 0) > 0 ||
+                            (s.openEndedAnswers?.length ?? 0) > 0) && (
+                            <span
+                              className="cap muted"
+                              style={{ gridColumn: '2 / -1' }}
+                            >
+                              {s.answerDistribution?.length
+                                ? s.answerDistribution
+                                    .map(
+                                      (choice) =>
+                                        `${choice.label}: ${choice.count} (${fmtPct(choice.percentage)})`,
+                                    )
+                                    .join(' · ')
+                                : t('openAnswers', {
+                                    answers:
+                                      s.openEndedAnswers?.join(' · ') ?? '',
+                                  })}
+                            </span>
+                          )}
+                        {s.explanation && (
+                          <span
+                            className="cap"
+                            style={{
+                              gridColumn: '2 / -1',
+                              color: 'var(--primary)',
+                            }}
+                          >
+                            {t('explanation', { text: s.explanation })}
+                          </span>
+                        )}
+                        {/* Thêm đáp án chấp nhận rồi chấm lại (BR-25, RB-104): bài giao, hoặc live đã kết thúc
                           (báo cáo live chỉ có sau ENDED). Báo cáo chỉ chủ hoạt động mở được (RB-19). */}
-                      {type && canManage && isFillInStat(s) && (
-                        <AcceptedAnswersPanel
-                          type={type}
-                          activityId={id}
-                          stat={s}
-                          onRegraded={q.reload}
-                        />
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                        {type && canManage && isFillInStat(s) && (
+                          <AcceptedAnswersPanel
+                            type={type}
+                            activityId={id}
+                            stat={s}
+                            onRegraded={q.reload}
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </QuestionImageSurroundings>
             </Card>
           )}
         </Tabs>
       </Gate>
     </PageShell>
+  );
+}
+
+/** Số người chọn từng lựa chọn của câu có ảnh lựa chọn (HA-15): chữ cái, ảnh nhỏ, chữ nếu có, số người. */
+function PictureCounts({ stat }: { stat: QuestionStat }) {
+  const t = useT(eQuestionImage);
+  return (
+    <ul className="report-qpictures">
+      {(stat.optionImages ?? []).map((image, i) => {
+        const letter = String.fromCharCode(65 + i);
+        const count =
+          stat.answerDistribution?.[i]?.count ?? stat.choiceCounts[i] ?? 0;
+        const share = stat.answeredCount
+          ? (count / stat.answeredCount) * 100
+          : 0;
+        return (
+          <li key={i} className="sm">
+            <b>{letter}</b>
+            {image && (
+              <QuestionThumb
+                image={image}
+                title={t('optionTitle', { letter, n: stat.index + 1 })}
+                label={t('zoomOption', { letter })}
+                width={72}
+                height={50}
+              />
+            )}
+            <span className="num muted">
+              {stat.answerDistribution?.[i]?.label
+                ? `${stat.answerDistribution[i].label}: `
+                : ''}
+              {count} ({fmtPct(share)})
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -5,6 +5,7 @@ import {
 } from '@classail/contracts';
 import type {
   AnyQuestionInput,
+  QuestionMediaInput,
   QuestionType,
   QuizIssue,
 } from '@classail/contracts';
@@ -74,20 +75,25 @@ const issue = (key: keyof (typeof dTeacherShared.vi)['issue']) =>
  * Gợi ý tức thì trong T-02 khi đang gõ (RB-01, RB-02). Chỉ để hiện cảnh báo sớm: điều kiện xuất bản
  * chính thức do API kiểm tra (GET /quizzes/{id}/validation, POST .../publish trả QUIZ_INVALID).
  */
-export function questionIssues(q: AnyQuestionInput): string[] {
+export function questionIssues(
+  q: AnyQuestionInput & QuestionMediaInput,
+): string[] {
   const out: string[] = [];
   if (!q.text.trim()) out.push(issue('missingText'));
   const nonempty = (values: string[]) =>
     values.every((v) => v.trim().length > 0);
+  /** Lựa chọn có ảnh thì được để trống chữ (RB-155). */
+  const optionsFilled = (options: string[]) =>
+    options.every((v, i) => v.trim().length > 0 || !!q.optionImages?.[i]);
   switch (q.type) {
     case undefined:
     case 'SINGLE_CHOICE':
-      if (q.options.length !== 4 || !nonempty(q.options))
+      if (q.options.length !== 4 || !optionsFilled(q.options))
         out.push(issue('fourOptions'));
       if (q.correctIndex === null) out.push(issue('noCorrect'));
       break;
     case 'MULTIPLE_CHOICE':
-      if (q.options.length !== 4 || !nonempty(q.options))
+      if (q.options.length !== 4 || !optionsFilled(q.options))
         out.push(issue('fourOptions'));
       if (
         !q.correctIndexes.length ||
@@ -139,7 +145,10 @@ export function questionIssues(q: AnyQuestionInput): string[] {
   return out;
 }
 
-export function isBlankQuestion(q: AnyQuestionInput): boolean {
+export function isBlankQuestion(
+  q: AnyQuestionInput & QuestionMediaInput,
+): boolean {
+  if (q.image || q.optionImages?.some(Boolean)) return false;
   if (q.text.trim()) return false;
   switch (q.type) {
     case undefined:

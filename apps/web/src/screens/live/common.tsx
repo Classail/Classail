@@ -7,6 +7,7 @@ import type {
   AnswerValue,
   LiveSignal,
   LiveTheme,
+  QuestionImage,
 } from '@classail/contracts';
 import { LIVE_SOCKET } from '@classail/contracts';
 import { io, type Socket } from 'socket.io-client';
@@ -23,6 +24,12 @@ import {
 } from '@classail/ui';
 import { tr, useT } from '@classail/web-core/i18n';
 import { bLivePlayer } from '@/lib/i18n/messages/b-live-player';
+import { eQuestionImage } from '@/lib/i18n/messages/e-question-image';
+import {
+  OptionPicture,
+  QuestionPicture,
+  ZoomButton,
+} from '@/components/QuestionImage';
 import { LiveBackdrop, liveStageProps } from '@/lib/liveTheme';
 import { LogoMark } from '../../shells/parts';
 import { OrderingList } from './OrderingList';
@@ -1010,16 +1017,72 @@ export type AnswerOption = {
   key: string;
   text: React.ReactNode;
   tone?: number;
+  /** Ảnh của lựa chọn (RB-155); có ảnh thì `text` có thể rỗng. */
+  image?: QuestionImage | null;
 };
+
+/** Các ô của câu có danh sách lựa chọn, kèm ảnh nếu có. */
+export const answerOptions = (question: AnyQuestionForPlayer): AnswerOption[] =>
+  ('options' in question ? question.options : []).map((text, index) => ({
+    key: String.fromCharCode(65 + index),
+    text,
+    image: question.optionImages?.[index],
+  }));
+
+/**
+ * Vùng câu hỏi ở phần trên màn: chữ căn giữa, có ảnh thì ảnh nằm bên phải chữ. Điện thoại: ảnh vuông 140 bên phải,
+ * ảnh không tải được thì khung báo xuống dưới chữ.
+ */
+export function QuestionTop({
+  question,
+  children,
+}: {
+  question: AnyQuestionForPlayer;
+  children: React.ReactNode;
+}) {
+  const t = useT(eQuestionImage);
+  if (!question.image) return <div className={styles.qTop}>{children}</div>;
+  return (
+    <div className={`${styles.qTop} ${styles.qTopImage}`}>
+      <div className={styles.qTopText}>{children}</div>
+      <QuestionPicture
+        image={question.image}
+        title={t('questionTitle', { n: question.index + 1 })}
+        label={t('zoomQuestion')}
+        className={styles.qPicture}
+      />
+    </div>
+  );
+}
+
+/** Ảnh dưới câu hỏi ở các dạng cuộn dọc (điền, sắp xếp, ghép cặp, trả lời mở). */
+export function QuestionBelow({
+  question,
+}: {
+  question: AnyQuestionForPlayer;
+}) {
+  const t = useT(eQuestionImage);
+  if (!question.image) return null;
+  return (
+    <QuestionPicture
+      image={question.image}
+      title={t('questionTitle', { n: question.index + 1 })}
+      label={t('zoomQuestion')}
+      className={styles.qPictureBelow}
+    />
+  );
+}
 
 /**
  * Lưới lựa chọn 2×2 cao 40% màn (G-03, T-06, chốt 18/12/2026): chữ giữa ô, chữ cái A–D ở góc trên trái. Đúng/Sai là
  * lưới 1×2 chữ to. Người chơi: ô là nút bật tắt (`aria-pressed`), ô đã chọn có viền đôi và dấu tích tròn (nhiều đáp
  * án: dấu tích vuông), đã gửi thì ô không chọn mờ 35%. Màn chiếu: ô không bấm được, số người chọn ở góc dưới phải,
- * hết giờ thì ô đáp án đúng có dấu tích, các ô khác mờ.
+ * hết giờ thì ô đáp án đúng có dấu tích, các ô khác mờ. Câu có lựa chọn bằng ảnh thì lưới cao 54% màn; chạm ô là chọn,
+ * phóng to bằng nút riêng trong ô.
  */
 export function AnswerGrid({
   options,
+  questionNumber = 1,
   label,
   describedBy,
   picked = [],
@@ -1038,6 +1101,8 @@ export function AnswerGrid({
   onPick,
 }: {
   options: AnswerOption[];
+  /** Số thứ tự câu, cho tên màn phóng to ảnh lựa chọn. */
+  questionNumber?: number;
   label: string;
   describedBy?: string;
   picked?: number[];
@@ -1065,6 +1130,7 @@ export function AnswerGrid({
   narrow?: boolean;
   onPick?: (index: number) => void;
 }) {
+  const ti = useT(eQuestionImage);
   const rows = Math.max(1, Math.ceil(options.length / 2));
   const reveal = correct !== undefined && correct !== null;
   return (
@@ -1076,6 +1142,7 @@ export function AnswerGrid({
         styles.ansGrid,
         big && styles.ansBig,
         narrow && styles.ansNarrow,
+        options.some((option) => option.image) && styles.ansPictures,
       ]
         .filter(Boolean)
         .join(' ')}
@@ -1091,7 +1158,14 @@ export function AnswerGrid({
             : reveal
               ? correct !== index
               : locked && !chosen;
-        const className = [styles.ans, on && styles.ansOn, dim && styles.ansDim]
+        const image = option.image;
+        const className = [
+          styles.ans,
+          on && styles.ansOn,
+          dim && styles.ansDim,
+          image && styles.ansImg,
+          image && counts && styles.ansImgCount,
+        ]
           .filter(Boolean)
           .join(' ');
         const content = (
@@ -1126,7 +1200,26 @@ export function AnswerGrid({
                 </span>
               ))
             )}
-            <span className={styles.ansText}>{option.text}</span>
+            {image ? (
+              <span className={styles.ansPicture}>
+                <span className={styles.ansPaper}>
+                  <OptionPicture
+                    image={image}
+                    alt={interactive ? '' : image.alt}
+                  />
+                </span>
+                {option.text && (
+                  <span
+                    className={styles.ansCaption}
+                    aria-hidden={interactive || undefined}
+                  >
+                    {option.text}
+                  </span>
+                )}
+              </span>
+            ) : (
+              <span className={styles.ansText}>{option.text}</span>
+            )}
             {counts && (
               <span
                 className={styles.ansCount}
@@ -1138,6 +1231,41 @@ export function AnswerGrid({
             )}
           </>
         );
+        if (image && interactive)
+          // Nút phóng to, tải lại ảnh không lồng được trong nút chọn: nút chọn phủ kín ô, nằm dưới hai nút đó.
+          return (
+            <div
+              key={index}
+              className={className}
+              style={choiceColor(option.tone ?? index)}
+            >
+              <button
+                type="button"
+                className={styles.ansHit}
+                aria-pressed={chosen}
+                aria-label={[
+                  option.key,
+                  option.text,
+                  image.alt || (option.text ? '' : ti('zoomTitle')),
+                  verdict && verdictLabels?.[verdict],
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+                disabled={disabled}
+                onClick={() => onPick?.(index)}
+              />
+              {content}
+              <ZoomButton
+                image={image}
+                title={ti('optionTitle', {
+                  letter: option.key,
+                  n: questionNumber,
+                })}
+                label={ti('zoomOption', { letter: option.key })}
+                className={styles.ansZoom}
+              />
+            </div>
+          );
         return interactive ? (
           <button
             key={index}
@@ -1372,6 +1500,7 @@ export function LiveAnswerEditor({
           {before}
           <div className={styles.qFree}>
             {heading}
+            <QuestionBelow question={question} />
             {editor}
           </div>
         </main>
@@ -1387,10 +1516,7 @@ export function LiveAnswerEditor({
         { key: t('answer.trueKey'), text: t('answer.true'), tone: 3 },
         { key: t('answer.falseKey'), text: t('answer.false'), tone: 1 },
       ]
-    : ('options' in question ? question.options : []).map((option, index) => ({
-        key: String.fromCharCode(65 + index),
-        text: option,
-      }));
+    : answerOptions(question);
   const hint = multiple
     ? t('answer.multiHint')
     : question.type === 'POLL'
@@ -1404,16 +1530,17 @@ export function LiveAnswerEditor({
     <>
       <main className={styles.qMain}>
         {before}
-        <div className={styles.qTop}>
+        <QuestionTop question={question}>
           {heading}
           {hint && (
             <p id={hintId} className={styles.qHint}>
               {hint}
             </p>
           )}
-        </div>
+        </QuestionTop>
         <AnswerGrid
           options={options}
+          questionNumber={question.index + 1}
           label={t('answer.choicesLabel')}
           describedBy={hint ? hintId : undefined}
           picked={picked}

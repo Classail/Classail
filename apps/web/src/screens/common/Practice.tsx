@@ -21,6 +21,7 @@ import {
   type AnyQuestionForPlayer,
   type PracticeAnswerResponse,
   type PublicQuizDetail,
+  type QuestionImage,
   type QuizDetail,
 } from '@classail/contracts';
 import { PublicShell } from '../../shells';
@@ -47,6 +48,7 @@ import liveStyles from '../live/live.module.css';
 import { ReportQuizButton } from './ReportQuiz';
 import { RateQuiz } from './QuizRating';
 import styles from './practice.module.css';
+import { QuestionImageSurroundings, fileOf } from '@/components/QuestionImage';
 import { usePageName } from '@/lib/pageTitle';
 
 type Step = 'intro' | number | 'done';
@@ -91,6 +93,28 @@ export function PracticePage() {
     () => api<PublicQuizDetail>(`/public-quizzes/${slug}`),
     { enabled: !!slug },
   );
+  /** URL ảnh hết hạn: chỉ nhận URL mới của đúng ảnh đó. Tác giả có thể vừa xuất bản bản khác, câu đang chơi giữ nguyên. */
+  const renewImages = async () => {
+    const latest = await api<PublicQuizDetail>(`/public-quizzes/${slug}`);
+    const fresh = new Map<string, QuestionImage>();
+    for (const x of latest.questions)
+      for (const image of [x.image, ...(x.optionImages ?? [])])
+        if (image) fresh.set(fileOf(image.url), image);
+    const renew = (image: QuestionImage | null | undefined) => {
+      const next = image && fresh.get(fileOf(image.url));
+      return next
+        ? { ...image, url: next.url, urlExpiresAt: next.urlExpiresAt }
+        : (image ?? null);
+    };
+    q.setData((d = latest) => ({
+      ...d,
+      questions: d.questions.map((x) => ({
+        ...x,
+        image: renew(x.image),
+        optionImages: x.optionImages?.map(renew) ?? null,
+      })),
+    }));
+  };
   const [step, setStep] = useState<Step>('intro');
   /** Đếm lượt bắt đầu để reset sạch trạng thái nháp của câu hỏi khi bấm Chơi lại. */
   const [run, setRun] = useState(0);
@@ -548,39 +572,41 @@ export function PracticePage() {
         max={n}
         label={t('practice.progressLabel', { n: i + 1, total: n })}
       />
-      <LiveAnswerEditor
-        key={`${run}-${qn.index}`}
-        question={qn}
-        heading={
-          <h1 ref={headingRef} tabIndex={-1} className={liveStyles.qText}>
-            {qn.text}
-          </h1>
-        }
-        before={
-          mobile ? (
-            <div className={liveStyles.qMeta}>
-              <span className={liveStyles.qCount}>
-                {t('practice.questionOfSolo', { n: i + 1, total: n })}
-              </span>
-              {chip}
-            </div>
-          ) : undefined
-        }
-        initial={[]}
-        locked={revealed}
-        busy={sending}
-        footer={footer}
-        compact={mobile}
-        instant={singleTap}
-        submitOnEnter
-        picked={singleTap || revealed ? (pickedChoices ?? []) : undefined}
-        verdicts={verdicts}
-        verdictLabels={{
-          ok: t('practice.verdictOk'),
-          bad: t('practice.verdictPicked'),
-        }}
-        onSubmit={(value) => void submitAnswer(value)}
-      />
+      <QuestionImageSurroundings value={{ reload: renewImages }}>
+        <LiveAnswerEditor
+          key={`${run}-${qn.index}`}
+          question={qn}
+          heading={
+            <h1 ref={headingRef} tabIndex={-1} className={liveStyles.qText}>
+              {qn.text}
+            </h1>
+          }
+          before={
+            mobile ? (
+              <div className={liveStyles.qMeta}>
+                <span className={liveStyles.qCount}>
+                  {t('practice.questionOfSolo', { n: i + 1, total: n })}
+                </span>
+                {chip}
+              </div>
+            ) : undefined
+          }
+          initial={[]}
+          locked={revealed}
+          busy={sending}
+          footer={footer}
+          compact={mobile}
+          instant={singleTap}
+          submitOnEnter
+          picked={singleTap || revealed ? (pickedChoices ?? []) : undefined}
+          verdicts={verdicts}
+          verdictLabels={{
+            ok: t('practice.verdictOk'),
+            bad: t('practice.verdictPicked'),
+          }}
+          onSubmit={(value) => void submitAnswer(value)}
+        />
+      </QuestionImageSurroundings>
     </StageFrame>
   );
 }

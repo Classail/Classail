@@ -79,6 +79,11 @@ import { useSoundPlayer } from '@/lib/sound/useSound';
 import { PLAYER_SOUNDS } from './liveSounds';
 import { SoundControl } from './SoundControl';
 import { usePageName } from '@/lib/pageTitle';
+import {
+  QuestionImageSurroundings,
+  QuestionThumb,
+} from '@/components/QuestionImage';
+import { eQuestionImage } from '@/lib/i18n/messages/e-question-image';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -680,29 +685,36 @@ export default function RealRoom() {
         <p role="status" className="sr-only">
           {announcement}
         </p>
-        <LiveAnswerEditor
-          key={`${sid}-${question.index}`}
-          question={question}
-          heading={
-            <h1 ref={questionRef} tabIndex={-1} className={styles.qText}>
-              {question.text}
-            </h1>
-          }
-          before={
-            mobile ? (
-              <div className={styles.qMeta}>
-                <span className={styles.qCount}>{count}</span>
-                <QuestionTimer seconds={seconds} />
-              </div>
-            ) : undefined
-          }
-          initial={initial}
-          locked={locked}
-          busy={busy}
-          status={status}
-          compact={mobile}
-          onSubmit={(value) => void answer(value)}
-        />
+        <QuestionImageSurroundings
+          value={{
+            reload: refresh,
+            timer: <QuestionTimer seconds={seconds} />,
+          }}
+        >
+          <LiveAnswerEditor
+            key={`${sid}-${question.index}`}
+            question={question}
+            heading={
+              <h1 ref={questionRef} tabIndex={-1} className={styles.qText}>
+                {question.text}
+              </h1>
+            }
+            before={
+              mobile ? (
+                <div className={styles.qMeta}>
+                  <span className={styles.qCount}>{count}</span>
+                  <QuestionTimer seconds={seconds} />
+                </div>
+              ) : undefined
+            }
+            initial={initial}
+            locked={locked}
+            busy={busy}
+            status={status}
+            compact={mobile}
+            onSubmit={(value) => void answer(value)}
+          />
+        </QuestionImageSurroundings>
       </StageFrame>
     );
   }
@@ -862,7 +874,7 @@ export default function RealRoom() {
                 questionCount={state.questionCount}
                 result={myResult}
                 resultError={myResultError}
-                onRetryResult={() => void loadMyResult()}
+                onRetryResult={loadMyResult}
               />
             ) : boardError ? (
               <div role="alert" style={{ width: '100%' }}>
@@ -927,9 +939,10 @@ function FinalResult({
   questionCount: number;
   result: LiveParticipantResult | null;
   resultError: string;
-  onRetryResult: () => void;
+  onRetryResult: () => Promise<void>;
 }) {
   const t = useT(bLivePlayer);
+  const ti = useT(eQuestionImage);
   const { me } = board;
   questionCount = board.gradedQuestionCount ?? questionCount;
   const accuracy =
@@ -1019,37 +1032,53 @@ function FinalResult({
           >
             <span className="label">{t('result.review')}</span>
           </div>
-          <ul>
-            {result.items.map((item, index) => (
-              <li
-                key={item.index}
-                style={{
-                  padding: '12px 16px',
-                  borderBottom:
-                    index < result.items.length - 1
-                      ? '1px solid var(--border)'
-                      : undefined,
-                }}
-              >
-                <div className="sm md">
-                  {t('result.questionLine', {
-                    n: item.index + 1,
-                    text: item.text,
-                  })}
-                </div>
-                {item.explanation && (
-                  <div className="cap" style={{ color: 'var(--primary)' }}>
-                    {t('result.explanation', { text: item.explanation })}
+          <QuestionImageSurroundings value={{ reload: onRetryResult }}>
+            <ul>
+              {result.items.map((item, index) => (
+                <li
+                  key={item.index}
+                  style={{
+                    padding: '12px 16px',
+                    borderBottom:
+                      index < result.items.length - 1
+                        ? '1px solid var(--border)'
+                        : undefined,
+                  }}
+                >
+                  <div className="sm md">
+                    {t('result.questionLine', {
+                      n: item.index + 1,
+                      text: item.text,
+                    })}
                   </div>
-                )}
-              </li>
-            ))}
-          </ul>
+                  {item.image && (
+                    <div style={{ margin: '8px 0' }}>
+                      <QuestionThumb
+                        image={item.image}
+                        title={ti('questionTitle', { n: item.index + 1 })}
+                        label={ti('zoomQuestion')}
+                        width={148}
+                        height={86}
+                      />
+                    </div>
+                  )}
+                  {item.explanation && (
+                    <div className="cap" style={{ color: 'var(--primary)' }}>
+                      {t('result.explanation', { text: item.explanation })}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </QuestionImageSurroundings>
         </Card>
       ) : resultError ? (
         <div role="alert" style={{ width: '100%' }}>
           <p>{resultError}</p>
-          <Button onClick={onRetryResult} className={styles.endAction}>
+          <Button
+            onClick={() => void onRetryResult()}
+            className={styles.endAction}
+          >
             {t('room.reloadResults')}
           </Button>
         </div>

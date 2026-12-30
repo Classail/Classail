@@ -25,6 +25,8 @@ export const dQuizExport = defineMessages(
         'Câu {question}: mẫu không có cách so đáp án (phân biệt hoa thường, bỏ dấu, bỏ khoảng trắng, so theo số). Nhập lại sẽ dùng cách so mặc định.',
       openEndedMaxLength:
         'Câu {question}: mẫu không có giới hạn ký tự của câu trả lời. Nhập lại sẽ dùng {max} ký tự.',
+      images:
+        'Câu {question}: ảnh không nằm trong tệp, nhập lại phải thêm ảnh.',
       separator:
         'Câu {question}: đáp án hoặc cặp ghép chứa ký tự "|", mẫu dùng ký tự này để tách nên nhập lại sẽ sai.',
     },
@@ -61,6 +63,8 @@ export const dQuizExport = defineMessages(
         'Question {question}: the template has no answer matching rules (case sensitive, ignore accents, ignore spaces, numeric). Importing back uses the default rules.',
       openEndedMaxLength:
         'Question {question}: the template has no answer length limit. Importing back uses {max} characters.',
+      images:
+        'Question {question}: images are not in the file. Add them again after importing.',
       separator:
         'Question {question}: an answer or matching pair contains "|", which the template uses as a separator, so importing back splits it wrongly.',
     },

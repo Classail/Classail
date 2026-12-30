@@ -1,18 +1,26 @@
 'use client';
 
 import { useState } from 'react';
-import type { AnyQuestionInput } from '@classail/contracts';
+
 import { TextArea, TextField } from '@classail/ui';
 import { OrderingList } from '../live/OrderingList';
 import { useT } from '@classail/web-core/i18n';
 import { dQuestionEditor } from '../../lib/i18n/messages/d-question-editor';
+import { eQuestionImage } from '../../lib/i18n/messages/e-question-image';
+import { OptionPicture, QuestionPicture } from '@/components/QuestionImage';
+import type { EditableQuestion } from './QuestionImageField';
+import styles from './questionEditor.module.css';
 
 /** Xem thử tương tác, không hiện đáp án hay tín hiệu đúng/sai. Key ở editor đặt lại trạng thái khi đổi câu. */
 export function QuestionPreview({
   question: q,
+  n = 1,
 }: {
-  question: AnyQuestionInput;
+  question: EditableQuestion;
+  /** Số thứ tự câu, cho tên màn phóng to ảnh. */
+  n?: number;
 }) {
+  const ti = useT(eQuestionImage);
   const t = useT(dQuestionEditor);
   const [choices, setChoices] = useState<number[]>([]);
   const [answer, setAnswer] = useState('');
@@ -49,8 +57,26 @@ export function QuestionPreview({
               )
             }
           />
+          {q.optionImages?.[i] && (
+            <span className={styles.previewPicture}>
+              <OptionPicture
+                image={q.optionImages[i]}
+                alt={
+                  q.optionImages[i].alt ||
+                  (text
+                    ? ''
+                    : ti('optionFallback', {
+                        letter: String.fromCharCode(65 + i),
+                      }))
+                }
+              />
+            </span>
+          )}
           <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-            {text || t('list.option.label', { n: i + 1 })}
+            {text ||
+              (q.optionImages?.[i]
+                ? null
+                : t('list.option.label', { n: i + 1 }))}
           </span>
         </label>
       ))}
@@ -63,6 +89,14 @@ export function QuestionPreview({
       style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}
     >
       <h3 className="h3">{q.text || t('preview.questionText')}</h3>
+      {q.image && (
+        <QuestionPicture
+          image={q.image}
+          title={ti('questionTitle', { n })}
+          label={ti('zoomQuestion')}
+          style={{ height: 240 }}
+        />
+      )}
       {(q.type === 'POLL' || q.type === 'OPEN_ENDED') && (
         <p className="sm">{t('preview.notGraded')}</p>
       )}

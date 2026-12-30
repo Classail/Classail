@@ -1,0 +1,239 @@
+/* Ô ảnh và hàng lựa chọn của trình soạn câu hỏi (HA-01 đến HA-05). */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.error > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.imageRow {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.picture {
+  height: 176px;
+}
+
+.imageSide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.alt textarea {
+  min-height: 72px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.optionsHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 2px;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: #043042;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.option .optionAdd {
+  width: 44px;
+  height: 44px;
+}
+
+.optionThumb,
+.optionBusy {
+  display: block;
+  width: 88px;
+  height: 60px;
+}
+
+.optionThumb > button {
+  padding: 4px;
+}
+
+.optionBusy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--muted);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.optionError {
+  grid-column: 2 / -1;
+}
+
+.previewPicture {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 180px;
+  max-width: 50%;
+  height: 120px;
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f6f0e7;
+}
+
+/* Nhãn "Đúng": ô chọn thật phủ kín nhãn và trong suốt, hình tròn vẽ bên cạnh chữ. */
+.correct {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.correct > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.correct > input:disabled {
+  cursor: default;
+}
+
+.correct:has(input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  color: #fff;
+}
+
+.square .mark {
+  border-radius: 6px;
+}
+
+.correctOn {
+  border-color: transparent;
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.correctOn .mark {
+  border-color: #166534;
+  background: #166534;
+}
+
+@media (max-width: 767.98px) {
+  .imageRow {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .picture {
+    height: 184px;
+  }
+  .imageSide {
+    flex-direction: column-reverse;
+  }
+  .alt textarea {
+    min-height: 96px;
+  }
+  .options {
+    gap: 0;
+  }
+  .option {
+    grid-template-columns: 32px minmax(0, 1fr) auto auto;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+  .option > .optionInput {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .option > .correct {
+    grid-column: 4;
+  }
+  .option > .imageCell {
+    grid-column: 3;
+  }
+  .optionError {
+    grid-column: 1 / -1;
+  }
+  .optionThumb,
+  .optionBusy {
+    width: 72px;
+    height: 52px;
+  }
+}
