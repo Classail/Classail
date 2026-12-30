@@ -91,6 +91,7 @@ import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
 import type { QuestionImageStore } from '../question-images/question-images.image-store';
 import {
+  LIVE_READ_IMAGE_WAIT_MS,
   QuestionImagesService,
   SIGN_TIMEOUT_MS,
 } from '../question-images/question-images.service';
@@ -6645,6 +6646,26 @@ describe('LiveService: ảnh trong câu hỏi (SCRUM-178, RB-155 đến RB-157, 
         jest.useRealTimers();
       }
     });
+  });
+
+  it('kho ảnh treo: hai lượt đọc trạng thái chỉ chờ LIVE_READ_IMAGE_WAIT_MS, để đồng hồ của máy khách không lệch (NFR-09)', async () => {
+    const { service: images } = realImages(() => new Promise(() => undefined));
+    const { service, id } = await room(running(1), images);
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      for (const read of [
+        () => service.getMyState(id, 'token'),
+        () => service.getHostView(HA, id),
+      ]) {
+        const answered = jest.fn();
+        const pending = read().then(answered);
+        await jest.advanceTimersByTimeAsync(LIVE_READ_IMAGE_WAIT_MS);
+        expect(answered).toHaveBeenCalledTimes(1);
+        await pending;
+      }
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   describe('người chơi', () => {

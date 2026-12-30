@@ -8,6 +8,7 @@ import {
   CACHE_MAX_ENTRIES,
   CLEANUP_INTERVAL_MS,
   CLEANUP_MAX_BATCHES,
+  LIVE_READ_IMAGE_WAIT_MS,
   QuestionImagesService,
   SIGN_FAILURE_MEMO_MS,
   RENEW_TIMEOUT_MS,
@@ -295,6 +296,40 @@ describe('QuestionImagesService.resolve: kho hay database lỗi (RB-156, TC-13, 
       expect(bare).toBeUndefined();
       await jest.advanceTimersByTimeAsync(SIGN_TIMEOUT_MS);
       expect(bare).toBe(address('b.webp'));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('nơi gọi tự đặt hạn chờ: không chờ theo lượt ký đang chạy của nơi khác, URL ký về sau vẫn vào đệm', async () => {
+    jest.useFakeTimers();
+    try {
+      const { service, store } = setup();
+      let finish: (
+        urls: Awaited<ReturnType<typeof store.signedUrls>>,
+      ) => void = () => undefined;
+      store.signedUrls.mockImplementationOnce(
+        () => new Promise((resolve) => (finish = resolve)),
+      );
+      const patient = service.resolve([A]);
+      let url: string | undefined;
+      void service
+        .resolve([A], LIVE_READ_IMAGE_WAIT_MS)
+        .then((map) => (url = map.get(A)?.url));
+      await jest.advanceTimersByTimeAsync(499);
+      expect(url).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(url).toBe(address('a.webp'));
+
+      const signed = { url: 've-muon', expiresAt: new Date(START + 4 * HOUR) };
+      finish(new Map([['a.webp', signed]]));
+      await jest.advanceTimersByTimeAsync(0);
+      expect((await patient).get(A)?.url).toBe('ve-muon');
+      expect(
+        (await service.resolve([A], LIVE_READ_IMAGE_WAIT_MS)).get(A)?.url,
+      ).toBe('ve-muon');
+      expect(store.signedUrls).toHaveBeenCalledTimes(1);
+      expect(jest.getTimerCount()).toBe(0);
     } finally {
       jest.useRealTimers();
     }

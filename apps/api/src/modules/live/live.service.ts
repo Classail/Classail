@@ -69,7 +69,10 @@ import type {
 } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
-import { QuestionImagesService } from '../question-images/question-images.service';
+import {
+  LIVE_READ_IMAGE_WAIT_MS,
+  QuestionImagesService,
+} from '../question-images/question-images.service';
 import type {
   AddLiveAcceptedAnswerDto,
   CreateLiveDto,
@@ -527,7 +530,8 @@ export class LiveService {
    *   câu đã khoá hoặc phiên đã kết thúc (RB-16).
    * - serverTime = clock.now() (NFR-09), lấy TRƯỚC mọi lượt đọc: dữ liệu trong phản hồi không bao giờ cũ hơn
    *   serverTime, nên phản hồi đọc trước một thay đổi luôn có serverTime nhỏ hơn tín hiệu của thay đổi đó và máy
-   *   khách bỏ được theo thứ tự serverTime (ADR-0003 mục 2, ADR-0016). Dựng bằng toLiveHostView.
+   *   khách bỏ được theo thứ tự serverTime (ADR-0003 mục 2, ADR-0016). Dựng bằng toLiveHostView. Vì mốc lấy trước,
+   *   ảnh chỉ được chờ LIVE_READ_IMAGE_WAIT_MS: chờ lâu thì đồng hồ của máy khách lệch.
    * - currentQuestion có ảnh của đúng câu đang hiện, không có imageId (RB-157).
    */
   async getHostView(user: AuthUser, sessionId: string): Promise<LiveHostView> {
@@ -545,6 +549,7 @@ export class LiveService {
       this.imagesOf(
         session,
         session.advanceMode === 'TEACHER' ? session.currentIndex : null,
+        LIVE_READ_IMAGE_WAIT_MS,
       ),
     ]);
     const answeredCount =
@@ -1520,7 +1525,7 @@ export class LiveService {
    *   (RB-157; cả phòng dùng chung URL trong đệm); questionEndsAt theo mốc máy chủ.
    * - myChoice: lựa chọn đã gửi cho câu hiện tại, không kèm đúng sai. serverTime = clock.now() (NFR-09), lấy TRƯỚC
    *   mọi lượt đọc như getHostView: phản hồi đọc trước một lần chuyển câu luôn có serverTime nhỏ hơn tín hiệu của
-   *   lần chuyển câu đó, nên không đè được trạng thái mới ở máy khách (ADR-0016).
+   *   lần chuyển câu đó, nên không đè được trạng thái mới ở máy khách (ADR-0016). Ảnh cũng chỉ chờ như getHostView.
    * - lastResult (ngoại lệ RB-16, AC-58): chỉ khi strategy.revealsOutcome (TEACHER: có câu hiện tại và câu đó đã
    *   khoá theo isLocked, RB-26; AUTO luôn false, RB-39). Không kèm điểm, hạng hay giải thích (RB-28, RB-103).
    * - Dựng bằng toParticipantState.
@@ -1537,7 +1542,11 @@ export class LiveService {
     ({ session, me } = await this.syncAutoFor(session, me, token));
     const strategy = ADVANCE_STRATEGIES[session.advanceMode];
     const current = strategy.currentQuestion(session, me, now);
-    const images = await this.imagesOf(session, current?.index);
+    const images = await this.imagesOf(
+      session,
+      current?.index,
+      LIVE_READ_IMAGE_WAIT_MS,
+    );
     return toParticipantState(
       session,
       me,
@@ -1838,12 +1847,16 @@ export class LiveService {
   private imagesOf(
     session: Pick<LiveSession, 'questions'>,
     index: number | null | undefined,
+    maxWaitMs?: number,
   ): Promise<QuestionImageMap> {
     const snapshot =
       index === null || index === undefined
         ? undefined
         : readSnapshot(session)[index];
-    return this.images.resolve(snapshot ? questionImageIds([snapshot]) : []);
+    return this.images.resolve(
+      snapshot ? questionImageIds([snapshot]) : [],
+      maxWaitMs,
+    );
   }
 
   /** Nạp trước URL ảnh của cả bản chụp vào đệm dùng chung ở nền: chuyển câu không phải chờ ký. Không ai chờ, không ném. */

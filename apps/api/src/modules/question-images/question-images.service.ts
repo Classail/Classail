@@ -34,6 +34,11 @@ import {
 export const SIGN_TIMEOUT_MS = 3_000;
 /** Hạn chờ khi URL cũ trong đệm còn dùng được: kho treo thì trả URL cũ sớm. */
 export const RENEW_TIMEOUT_MS = 500;
+/**
+ * Hạn chờ ảnh của hai lượt đọc trạng thái phòng live. Web tính độ lệch đồng hồ từ điểm giữa của lượt gọi, nên chờ bao
+ * lâu thì đồng hồ đếm ngược chậm đi một nửa chừng đó (NFR-09).
+ */
+export const LIVE_READ_IMAGE_WAIT_MS = 500;
 /** Ký lỗi thì không gọi lại kho trong bấy nhiêu. */
 export const SIGN_FAILURE_MEMO_MS = 5_000;
 /** Số mục tối đa của mỗi đệm (khoảng 1 MB URL). */
@@ -158,14 +163,21 @@ export class QuestionImagesService implements OnModuleInit, OnModuleDestroy {
    *   urlExpiresAt là mốc quá khứ để web tự xin lại. Phần trước `?` không đổi nên web nhận ra cùng một ảnh.
    * - Không còn dòng trong database (hay đọc database lỗi): UNAVAILABLE_QUESTION_IMAGE. Vẫn có trong Map để câu giữ
    *   imageId, alt: chủ quiz thấy ô ảnh hỏng thay vì mất ảnh khi lưu lại, người làm vẫn đọc được mô tả ảnh.
+   * - `maxWaitMs`: nơi gọi không chờ được lâu như vậy (LIVE_READ_IMAGE_WAIT_MS), kể cả khi lượt ký do nơi khác bắt
+   *   đầu. Quá hạn thì trả như ký lỗi; lượt ký vẫn chạy tiếp và vào đệm cho lần hỏi sau.
    */
-  async resolve(imageIds: readonly string[]): Promise<QuestionImageMap> {
+  async resolve(
+    imageIds: readonly string[],
+    maxWaitMs?: number,
+  ): Promise<QuestionImageMap> {
     const ids = [...new Set(imageIds)];
     if (ids.length === 0) return new Map();
     const files = await this.filesOf(ids);
-    const urls = await this.urlsOf([
-      ...new Set([...files.values()].map((file) => file.path)),
-    ]);
+    const paths = [...new Set([...files.values()].map((file) => file.path))];
+    const urls =
+      maxWaitMs === undefined
+        ? await this.urlsOf(paths)
+        : await this.urlsWithin(paths, maxWaitMs);
     return new Map(
       ids.map((id): [string, ResolvedQuestionImage] => {
         const file = files.get(id);
@@ -249,6 +261,29 @@ export class QuestionImagesService implements OnModuleInit, OnModuleDestroy {
         return url ? [[path, url] as const] : [];
       }),
     );
+  }
+
+  /** Như urlsOf nhưng chờ tối đa `maxWaitMs`; quá hạn thì dùng URL trong đệm còn hạn. */
+  private async urlsWithin(
+    paths: string[],
+    maxWaitMs: number,
+  ): Promise<Map<string, SignedQuestionImage>> {
+    let timer: NodeJS.Timeout | undefined;
+    const cached = new Promise<Map<string, SignedQuestionImage>>((resolve) => {
+      timer = setTimeout(() => {
+        const now = this.clock.now();
+        resolve(
+          new Map(
+            [...this.urls.pick(paths)].filter(([, url]) => url.expiresAt > now),
+          ),
+        );
+      }, maxWaitMs);
+    });
+    try {
+      return await Promise.race([this.urlsOf(paths), cached]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** Ký một lượt, có hạn chờ. Lượt ký về sau hạn chờ vẫn vào đệm cho lần hỏi sau. */

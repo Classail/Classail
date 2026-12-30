@@ -93,26 +93,42 @@ export function PracticePage() {
     () => api<PublicQuizDetail>(`/public-quizzes/${slug}`),
     { enabled: !!slug },
   );
-  /** URL ảnh hết hạn: chỉ nhận URL mới của đúng ảnh đó. Tác giả có thể vừa xuất bản bản khác, câu đang chơi giữ nguyên. */
+  /**
+   * URL ảnh hết hạn: chỉ nhận URL mới của đúng ảnh đó. Tác giả có thể vừa xuất bản bản khác, câu đang chơi giữ nguyên.
+   * Máy chủ chưa đọc được địa chỉ ảnh thì trả `about:invalid`, không so được: lấy ảnh cùng chỗ của đúng câu đó.
+   */
   const renewImages = async () => {
     const latest = await api<PublicQuizDetail>(`/public-quizzes/${slug}`);
     const fresh = new Map<string, QuestionImage>();
     for (const x of latest.questions)
       for (const image of [x.image, ...(x.optionImages ?? [])])
         if (image) fresh.set(fileOf(image.url), image);
-    const renew = (image: QuestionImage | null | undefined) => {
-      const next = image && fresh.get(fileOf(image.url));
+    const renew = (
+      image: QuestionImage | null | undefined,
+      same?: QuestionImage | null,
+    ) => {
+      const next =
+        image &&
+        (image.url === 'about:invalid' ? same : fresh.get(fileOf(image.url)));
       return next
         ? { ...image, url: next.url, urlExpiresAt: next.urlExpiresAt }
         : (image ?? null);
     };
     q.setData((d = latest) => ({
       ...d,
-      questions: d.questions.map((x) => ({
-        ...x,
-        image: renew(x.image),
-        optionImages: x.optionImages?.map(renew) ?? null,
-      })),
+      questions: d.questions.map((x) => {
+        const same = latest.questions.find(
+          (y) => y.index === x.index && y.text === x.text,
+        );
+        return {
+          ...x,
+          image: renew(x.image, same?.image),
+          optionImages:
+            x.optionImages?.map((image, i) =>
+              renew(image, same?.optionImages?.[i]),
+            ) ?? null,
+        };
+      }),
     }));
   };
   const [step, setStep] = useState<Step>('intro');
