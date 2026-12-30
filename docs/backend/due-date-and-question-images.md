@@ -42,6 +42,8 @@ Quy tắc:
 Đổi ở endpoint có sẵn:
 
 - `PUT /quizzes/{quizId}`: mỗi câu nhận `image` và `optionImages` (`QuestionDraft`, chỉ `imageId` và `alt`). `optionImages` có đúng 4 phần tử, chỉ ở `SINGLE_CHOICE` và `MULTIPLE_CHOICE`; dạng khác gửi thì `400 VALIDATION_FAILED`. `alt` dài quá `QUESTION_IMAGE_ALT_MAX_LENGTH` cũng vậy. `imageId` không phải ảnh của quiz này, của quiz gốc hay bản sửa của nó: `422 QUESTION_IMAGE_NOT_FOUND`.
+- `POST /quizzes/{quizId}/duplicate`: tạo bản ghi ảnh mới thuộc quiz mới, dùng chung tệp với bản gốc, và đổi `imageId` trong câu theo bản ghi mới. Nhờ vậy lưu bản nhân bản không bị từ chối vì ảnh của quiz khác.
+- `GET /platform-admin/quizzes/{quizId}`: trả ảnh như `QuizDetail`, để quản trị nền tảng xét được ảnh bị báo cáo.
 - `GET /quizzes/{quizId}` và mọi thao tác trả `QuizDetail`: mỗi câu có ảnh trả `QuestionImageOwnerView` với URL ký mới.
 - Điều kiện xuất bản (`GET …/validation`, `POST …/publish`): lựa chọn có ảnh được để trống chữ; lựa chọn không có ảnh vẫn phải có chữ. Thiếu mô tả ảnh không phải lỗi.
 - Câu gửi cho người làm có `image`, `optionImages` (`QuestionMediaView`): `GET /attempts/{attemptId}`, `GET /public-quizzes/{quiz}`, `GET /live-sessions/{id}` và `…/participants/me`.
@@ -53,7 +55,7 @@ Quy tắc:
 - Lưu ở bucket riêng tư `question-images`, đường dẫn `<uuid>.webp`. Đường dẫn và URL không chứa id quiz, tên tệp gốc, số câu hay vị trí lựa chọn (RB-157). Phản hồi cho người làm không có `imageId`.
 - Bảng ảnh: id, quiz, đường dẫn, kích thước, thời điểm tải. Câu hỏi và bản chụp chỉ giữ `imageId` và `alt`.
 - Tải lên chưa làm đổi quiz: ảnh thuộc về câu khi `PUT /quizzes/{quizId}` lưu nó, nên tải ảnh không đổi `version`. Quiz đã xuất bản thì phải sửa trên bản sửa (`409` như lưu nội dung).
-- Tệp chỉ bị xoá khi không câu hỏi, bản sửa, bản nhân bản hay bản chụp hoạt động nào còn dùng; ảnh tải lên mà không được lưu vào câu nào thì dọn sau 24 giờ.
+- Tệp chỉ bị xoá khi không câu hỏi, bản sửa, bản ghi ảnh của quiz nhân bản hay bản chụp hoạt động nào còn dùng; ảnh tải lên mà không được lưu vào câu nào thì dọn sau 24 giờ.
 - URL ký hết hạn thì web gọi lại endpoint đã trả câu đó. Thời hạn ký nên dài hơn một phiên live (ít nhất 2 giờ) để ảnh không hỏng giữa phòng.
 - Live 120 người cùng tải một ảnh: ký một URL cho mỗi ảnh mỗi câu rồi dùng chung trong phòng, không ký riêng từng người.
 - Kiểm duyệt (RB-99) chỉ gửi chữ, không gửi ảnh.

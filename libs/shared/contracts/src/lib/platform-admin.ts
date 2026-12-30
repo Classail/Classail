@@ -8,6 +8,7 @@ import type {
   QuizModerationTrigger,
   QuizModerationVerdict,
   QuizReportReason,
+  QuestionMediaOwnerView,
 } from './quizzes';
 import type { QuizVisibility } from './statuses';
 
@@ -78,7 +79,8 @@ export interface PlatformQuizView {
   hiddenAt: IsoDate | null;
   version: number;
   publishedAt: IsoDate | null;
-  questions: (AnyQuestionInput & { id: Id })[];
+  /** Có ảnh của câu và lựa chọn (RB-155): ảnh không qua AI nên quản trị xem ở đây khi xét báo cáo. */
+  questions: (AnyQuestionInput & QuestionMediaOwnerView & { id: Id })[];
   /** Mới nhất trước. */
   moderations: PlatformModerationView[];
   /** Mới nhất trước. */
