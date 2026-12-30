@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ValidateBy,
@@ -8,8 +8,10 @@ import {
   ValidateIf,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -20,11 +22,14 @@ import {
   QUIZ_VISIBILITY_CHOICES,
   type DuplicateQuizRequest,
   type PublishQuizRequest,
-  type AnyQuestionInput,
+  type QuestionDraft,
+  type QuestionImageRef,
   type QuestionType,
+  OPTION_IMAGE_QUESTION_TYPES,
   QUESTION_TYPES,
   QUESTION_LIMITS,
   QUESTION_EXPLANATION_MAX_LENGTH,
+  QUESTION_IMAGE_ALT_MAX_LENGTH,
   type QuizQuery,
   type QuizStatus,
   type QuizVisibilityChoice,
@@ -55,6 +60,24 @@ export class MatchingPairDto {
     message: 'Nội dung vượt giới hạn cho phép.',
   })
   right!: string;
+}
+
+/** Ảnh gắn vào câu hay lựa chọn (RB-155, RB-156); mô tả ảnh tính độ dài sau khi trim. */
+export class QuestionImageRefDto implements QuestionImageRef {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Id nhận từ POST /quizzes/{quizId}/images',
+  })
+  @IsUUID('all', { message: 'Mã ảnh không hợp lệ.' })
+  imageId!: string;
+
+  @ApiProperty({ maxLength: QUESTION_IMAGE_ALT_MAX_LENGTH })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString({ message: 'Phải là chuỗi ký tự.' })
+  @MaxLength(QUESTION_IMAGE_ALT_MAX_LENGTH, {
+    message: `Mô tả ảnh tối đa ${QUESTION_IMAGE_ALT_MAX_LENGTH} ký tự.`,
+  })
+  alt!: string;
 }
 
 export class QuestionInputDto {
@@ -198,6 +221,46 @@ export class QuestionInputDto {
     message: `Giải thích tối đa ${QUESTION_EXPLANATION_MAX_LENGTH} ký tự.`,
   })
   explanation?: string | null;
+
+  /** Ảnh của câu, mọi dạng (RB-155); null là gỡ ảnh. Ảnh có thuộc quiz hay không thì saveDraft kiểm. */
+  @ApiPropertyOptional({ type: QuestionImageRefDto, nullable: true })
+  @IsOptional()
+  @IsObject({ message: 'Phải là một ảnh hoặc null.' })
+  @ValidateNested()
+  @Type(() => QuestionImageRefDto)
+  image?: QuestionImageRefDto | null;
+
+  @ApiPropertyOptional({
+    type: [QuestionImageRefDto],
+    nullable: true,
+    minItems: QUESTION_LIMITS.choiceOptionCount,
+    maxItems: QUESTION_LIMITS.choiceOptionCount,
+    description:
+      'Ảnh theo từng lựa chọn, null là lựa chọn không có ảnh; chỉ ở SINGLE_CHOICE và MULTIPLE_CHOICE',
+  })
+  @IsOptional()
+  @ValidateBy({
+    name: 'optionImages',
+    validator: {
+      validate: (value, args) =>
+        OPTION_IMAGE_QUESTION_TYPES.includes(
+          (args?.object as QuestionInputDto).type ?? 'SINGLE_CHOICE',
+        ) &&
+        Array.isArray(value) &&
+        value.length === QUESTION_LIMITS.choiceOptionCount &&
+        // ValidateNested coi mảng lồng nhau là hợp lệ nên phải chặn ở đây.
+        !value.some(Array.isArray),
+      defaultMessage: () =>
+        'Ảnh lựa chọn chỉ có ở câu một đáp án, nhiều đáp án và gồm đúng 4 phần tử, mỗi phần tử là ảnh hoặc null.',
+    },
+  })
+  @ValidateNested({ each: true, message: 'Phải là một ảnh hoặc null.' })
+  // ValidateNested từ chối phần tử null nhưng bỏ qua undefined; toQuestionData ghi lại thành null.
+  @Transform(({ value }) =>
+    Array.isArray(value) ? value.map((item) => item ?? undefined) : value,
+  )
+  @Type(() => QuestionImageRefDto)
+  optionImages?: (QuestionImageRefDto | null)[] | null;
 }
 
 export class SaveQuizDto implements SaveQuizRequest {
@@ -216,7 +279,7 @@ export class SaveQuizDto implements SaveQuizRequest {
   @ArrayMaxSize(100, { message: 'Một quiz tối đa 100 câu.' })
   @ValidateNested({ each: true })
   @Type(() => QuestionInputDto)
-  questions!: AnyQuestionInput[];
+  questions!: QuestionDraft[];
 
   @ApiProperty({
     minimum: 1,

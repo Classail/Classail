@@ -378,6 +378,13 @@ describe('Route có giới hạn tần suất (SCRUM-286)', () => {
     );
   });
 
+  it('tải ảnh câu hỏi đếm theo tài khoản (RB-155)', () => {
+    expect(RATE_LIMITS.uploadQuestionImage.by).toBe('account');
+    expect(limitOf(QuizzesController.prototype.uploadImage)).toBe(
+      'uploadQuestionImage',
+    );
+  });
+
   it('mở phòng live đếm theo tài khoản (RB-70, RB-128)', () => {
     expect(RATE_LIMITS.createLive.by).toBe('account');
     expect(limitOf(LiveController.prototype.create)).toBe('createLive');

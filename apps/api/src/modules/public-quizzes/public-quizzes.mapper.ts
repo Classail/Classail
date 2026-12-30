@@ -7,8 +7,10 @@ import {
   type PublicQuizSummary,
 } from '@classail/contracts';
 import {
+  toPlayerMedia,
   toQuestionForPlayer as toPlayerQuestion,
   toQuestionSnapshot,
+  type QuestionImageMap,
 } from '../../common/questions';
 import type { Question } from '../../generated/prisma/client';
 import type {
@@ -43,13 +45,17 @@ export function toPracticeSnapshot(question: Question): AnyQuestionSnapshot {
 
 /**
  * Câu gửi cho người chơi: dùng chung toQuestionForPlayer của bài giao, live (bỏ đáp án, Sắp xếp và Ghép cặp đã
- * trộn, RB-16). `index` là vị trí trong mảng câu đã sắp theo position, khớp PracticeAnswerRequest.questionIndex.
+ * trộn, RB-16), kèm ảnh không có imageId (RB-157). `index` là vị trí trong mảng câu đã sắp theo position, khớp PracticeAnswerRequest.questionIndex.
  */
 export function toQuestionForPlayer(
   question: Question,
   index: number,
+  images: QuestionImageMap,
 ): AnyQuestionForPlayer {
-  return toPlayerQuestion(toPracticeSnapshot(question), index);
+  return {
+    ...toPlayerQuestion(toPracticeSnapshot(question), index),
+    ...toPlayerMedia(question, images),
+  };
 }
 
 /** URL ký có hạn của ảnh bìa và số liệu đánh giá, service truyền vào sau khi ký và đếm (RB-101, RB-102). */
@@ -89,10 +95,11 @@ export function toPublicQuizSummary(
 
 /**
  * Câu hỏi không có đáp án; máy chủ chấm từng câu qua practice-answers (RB-45). `myRating` là số sao của tài khoản
- * đang xem, null với khách hoặc khi chưa chấm (RB-102).
+ * đang xem, null với khách hoặc khi chưa chấm (RB-102). `images` là ảnh của mọi câu, service lấy trước một lượt.
  */
 export function toPublicQuizDetail(
   quiz: PublicQuizWithQuestions,
+  images: QuestionImageMap,
   extras: PublicQuizExtras & { myRating?: number | null } = {},
 ): PublicQuizDetail {
   return {
@@ -105,7 +112,7 @@ export function toPublicQuizDetail(
     plays: quiz.plays,
     updatedAt: quiz.updatedAt.toISOString(),
     ...extrasOf(extras),
-    questions: quiz.questions.map((q, i) => toQuestionForPlayer(q, i)),
+    questions: quiz.questions.map((q, i) => toQuestionForPlayer(q, i, images)),
     myRating: extras.myRating ?? null,
   };
 }

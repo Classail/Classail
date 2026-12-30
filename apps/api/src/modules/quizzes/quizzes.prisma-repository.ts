@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Injectable, Logger } from '@nestjs/common';
+import type { QuestionImageRef } from '@classail/contracts';
 import {
   Prisma,
   type Quiz,
@@ -6,7 +8,17 @@ import {
   type QuizVisibility,
 } from '../../generated/prisma/client';
 import { AppError } from '../../common/errors/app-error';
+import {
+  mediaOf,
+  questionImageIds,
+  type QuestionData,
+} from '../../common/questions';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import {
+  assertImagesOfQuiz,
+  lockImageFiles,
+  touchQuizImages,
+} from '../question-images/question-images.prisma-repository';
 import { foldVietnamese } from '../public-quizzes/public-quizzes.prisma-repository';
 import type {
   ModerationAiCall,
@@ -70,8 +82,56 @@ export async function nextPublicSlug(
   return { slug };
 }
 
+/** Dữ liệu tạo quiz nháp kèm câu hỏi. */
+const draftData = (
+  ownerId: string,
+  content: QuizContent,
+  revisionOfId?: string,
+) => ({
+  ownerId,
+  title: content.title,
+  description: content.description,
+  revisionOfId,
+  questions: {
+    create: content.questions.map((question, position) => ({
+      type: question.type,
+      details: question.details ?? Prisma.DbNull,
+      media: question.media ?? Prisma.DbNull,
+      text: question.text,
+      options: [...question.options],
+      correctIndex: question.correctIndex,
+      ...(question.explanation !== undefined
+        ? { explanation: question.explanation }
+        : {}),
+      position,
+    })),
+  },
+});
+
+/** Cột media với imageId đổi theo `newIds` (id cũ sang id mới); ảnh không có trong đó thì bỏ. */
+function withNewImageIds(
+  media: QuestionData['media'],
+  newIds: ReadonlyMap<string, string>,
+): QuestionData['media'] {
+  const renew = (ref: QuestionImageRef | null | undefined) => {
+    const imageId = ref && newIds.get(ref.imageId);
+    return imageId ? { imageId, alt: ref.alt } : null;
+  };
+  const old = mediaOf({ media });
+  const image = renew(old.image);
+  const optionImages = old.optionImages?.map(renew) ?? [];
+  const hasOptionImages = optionImages.some(Boolean);
+  if (!image && !hasOptionImages) return null;
+  return {
+    ...(image ? { image } : {}),
+    ...(hasOptionImages ? { optionImages } : {}),
+  };
+}
+
 @Injectable()
 export class QuizzesPrismaRepository implements QuizzesRepository {
+  private readonly logger = new Logger('Quizzes');
+
   constructor(private readonly prisma: PrismaService) {}
 
   // Mẫu đã làm: truy vấn có lọc, phân trang, đếm tổng trong một giao dịch.
@@ -150,27 +210,12 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     content: QuizContent,
     revisionOfId?: string,
   ): Promise<QuizWithQuestions> {
+    const imageIds = questionImageIds(content.questions);
+    if (!revisionOfId && imageIds.length > 0)
+      return this.createDraftWithCopiedImages(ownerId, content, imageIds);
     try {
       return await this.prisma.db.quiz.create({
-        data: {
-          ownerId,
-          title: content.title,
-          description: content.description,
-          revisionOfId,
-          questions: {
-            create: content.questions.map((question, position) => ({
-              type: question.type,
-              details: question.details ?? Prisma.DbNull,
-              text: question.text,
-              options: [...question.options],
-              correctIndex: question.correctIndex,
-              ...(question.explanation !== undefined
-                ? { explanation: question.explanation }
-                : {}),
-              position,
-            })),
-          },
-        },
+        data: draftData(ownerId, content, revisionOfId),
         include: withQuestions,
       });
     } catch (error) {
@@ -209,6 +254,42 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
     }
   }
 
+  private createDraftWithCopiedImages(
+    ownerId: string,
+    content: QuizContent,
+    imageIds: string[],
+  ): Promise<QuizWithQuestions> {
+    return this.prisma.db.$transaction(async (tx) => {
+      const sources = await lockImageFiles(tx, imageIds);
+      const newIds = new Map(sources.map(({ id }) => [id, randomUUID()]));
+      const lost = imageIds.filter((id) => !newIds.has(id));
+      if (lost.length > 0)
+        this.logger.warn(
+          `Nhân bản quiz: bỏ ảnh câu hỏi không còn dòng ${lost.join(', ')}.`,
+        );
+      const quiz = await tx.quiz.create({
+        data: draftData(ownerId, {
+          ...content,
+          questions: content.questions.map((question) => ({
+            ...question,
+            media: withNewImageIds(question.media, newIds),
+          })),
+        }),
+        include: withQuestions,
+      });
+      await tx.questionImage.createMany({
+        data: sources.map(({ id, path, width, height }) => ({
+          id: newIds.get(id),
+          quizId: quiz.id,
+          path,
+          width,
+          height,
+        })),
+      });
+      return quiz;
+    });
+  }
+
   saveDraft(
     id: string,
     expectedVersion: number,
@@ -224,6 +305,9 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
         },
       });
       if (updated.count === 0) return null;
+      // Làm mới (giữ khoá dòng) trước, rồi mới kiểm imageId: việc dọn ảnh không xoá chen vào giữa.
+      await touchQuizImages(tx, id);
+      await assertImagesOfQuiz(tx, id, questionImageIds(content.questions));
       await tx.question.deleteMany({ where: { quizId: id } });
       await tx.question.createMany({
         data: content.questions.map((question, position) => ({
@@ -231,6 +315,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           position,
           type: question.type,
           details: question.details ?? Prisma.DbNull,
+          media: question.media ?? Prisma.DbNull,
           text: question.text,
           options: [...question.options],
           correctIndex: question.correctIndex,
@@ -423,6 +508,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           throw new AppError('QUIZ_NOT_PUBLISHED', 'Quiz gốc chưa xuất bản.');
         throw new AppError('VERSION_CONFLICT', 'Bản sửa không khớp quiz gốc.');
       }
+      await touchQuizImages(tx, targetId);
       await tx.question.deleteMany({ where: { quizId: targetId } });
       await tx.question.createMany({
         data: revision.questions.map((question, position) => ({
@@ -430,6 +516,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           position,
           type: question.type,
           details: question.details ?? Prisma.DbNull,
+          media: question.media ?? Prisma.DbNull,
           text: question.text,
           options: [...question.options],
           correctIndex: question.correctIndex,
@@ -448,8 +535,16 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
 
   async delete(id: string): Promise<void> {
     try {
-      const deleted = await this.prisma.db.quiz.deleteMany({
-        where: { id, assignments: { none: {} }, liveSessions: { none: {} } },
+      const deleted = await this.prisma.db.$transaction(async (tx) => {
+        // Khoá bản sửa, quiz gốc rồi mới tới ảnh, cùng thứ tự với saveDraft và applyRevision: xoá quiz gốc xoá luôn bản
+        // sửa, khoá sau ảnh thì deadlock với lượt đang lưu bản sửa. Làm mới ảnh trước khi khoá ngoại gỡ liên kết quiz_id.
+        await tx.$executeRaw`
+          SELECT id FROM quizzes WHERE id = ${id}::uuid OR revision_of_id = ${id}::uuid
+          ORDER BY revision_of_id NULLS LAST FOR UPDATE`;
+        await touchQuizImages(tx, id);
+        return tx.quiz.deleteMany({
+          where: { id, assignments: { none: {} }, liveSessions: { none: {} } },
+        });
       });
       if (deleted.count === 0) {
         const quiz = await this.prisma.db.quiz.findUnique({

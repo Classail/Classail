@@ -606,6 +606,7 @@ model Quiz {
   moderations  QuizModeration[]
   ratings      QuizRating[]
   accountPlays QuizPlay[]
+  images       QuestionImage[]
 
   tournamentRounds TournamentRound[]
 
@@ -630,11 +631,36 @@ model Question {
   /// Giải thích đáp án (BR-24, RB-103), tối đa 1000 ký tự (QUESTION_EXPLANATION_MAX_LENGTH, database thêm CHECK);
   /// null khi không có. Chụp cùng câu khi mở hoạt động; người học chỉ thấy sau khi công bố (RB-16).
   explanation  String?
+  /// Ảnh của câu và của từng lựa chọn (DR-42, RB-155): `{ image?: { imageId, alt }, optionImages?: [{ imageId, alt } | null] }`,
+  /// imageId trỏ tới question_images. null khi không có ảnh. Chỉ common/questions.ts đọc, ghi.
+  media        Json?
 
   quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
   @@unique([quizId, position])
   @@map("questions")
+}
+
+/// Ảnh đã tải lên cho câu hỏi (DR-42, RB-155 đến RB-157). Dòng gắn với quiz gốc, kể cả ảnh tải lúc soạn bản sửa. Quiz bị
+/// xoá thì quizId về null, dòng và tệp còn tới lượt dọn ảnh vì bài đã giao, phiên live vẫn có thể dùng.
+model QuestionImage {
+  id         String   @id @default(uuid()) @db.Uuid
+  quizId     String?  @map("quiz_id") @db.Uuid
+  /// Đường dẫn `<uuid>.webp` trong kho `question-images`; quiz nhân bản có dòng riêng dùng chung đường dẫn.
+  path       String
+  /// Kích thước điểm ảnh của tệp đã xử lý.
+  width      Int
+  height     Int
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Lần cuối quiz gốc được lưu (làm mới tối đa mỗi giờ một lần, theo giờ database); việc dọn chỉ xét ảnh cũ hơn 24 giờ.
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(3)
+
+  quiz Quiz? @relation(fields: [quizId], references: [id], onDelete: SetNull)
+
+  @@index([quizId])
+  @@index([path])
+  @@index([lastUsedAt])
+  @@map("question_images")
 }
 
 // ---------- Môn học ----------

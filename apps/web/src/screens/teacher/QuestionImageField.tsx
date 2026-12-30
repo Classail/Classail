@@ -109,7 +109,7 @@ export function useQuestionImages(
         apply.current(key, slot, await quizApi.uploadImage(quizId, ready));
         put(IDLE);
       } catch (e) {
-        // API chưa có đường tải ảnh câu hỏi: câu đang soạn giữ nguyên, không coi là lỗi của tệp.
+        // API bản cũ (đang deploy hay vừa quay lại bản trước) chưa có đường tải ảnh câu hỏi: câu đang soạn giữ nguyên, không coi là lỗi của tệp.
         if (
           isApiError(e) &&
           e.status === 404 &&

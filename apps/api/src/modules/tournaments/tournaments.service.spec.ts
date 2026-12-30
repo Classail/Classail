@@ -878,6 +878,94 @@ describe('TournamentsService', () => {
       });
     });
 
+    it.each(['LIVE', 'ASSIGNMENT'] as const)(
+      'startRound %s: chụp đủ ảnh của câu và lựa chọn, chỉ imageId và alt (RB-157, SCRUM-178 TC-18)',
+      async (kind) => {
+        const { service, repo } = await setup();
+        const media = {
+          image: {
+            imageId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            alt: 'Bốn cây nhị phân',
+          },
+          optionImages: [
+            null,
+            { imageId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', alt: '' },
+            null,
+            null,
+          ],
+        };
+        const base = {
+          quizId: QUIZ_ID,
+          type: 'SINGLE_CHOICE' as const,
+          details: null,
+          explanation: null,
+        };
+        repo.findById.mockResolvedValue(
+          tournament({
+            rounds: [
+              {
+                ...tournament().rounds[0],
+                kind,
+                status: 'PENDING',
+                liveSessionId: null,
+                liveSession: null,
+              },
+            ],
+          }),
+        );
+        repo.listParticipants.mockResolvedValue([
+          participant('p-1', MINH.id, 'Minh'),
+        ]);
+        repo.findQuizForRound.mockResolvedValue({
+          id: QUIZ_ID,
+          ownerId: HA.id,
+          status: 'PUBLISHED',
+          title: 'Ôn tập CSC10004',
+          questions: [
+            {
+              ...base,
+              id: 'q-1',
+              position: 0,
+              text: 'Cây nào là cây AVL?',
+              options: ['Cây A', '', 'Cây C', 'Cây D'],
+              correctIndex: 1,
+              media,
+            },
+            {
+              ...base,
+              id: 'q-2',
+              position: 1,
+              text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+              options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+              correctIndex: 1,
+              media: null,
+            },
+          ],
+        });
+        repo.findRoundSettings.mockResolvedValue({});
+        repo.startRound.mockResolvedValue(tournament().rounds[0]);
+
+        await service.startRound(HA, TOURNAMENT_ID, 1);
+        const { questions, live, assignment } =
+          repo.startRound.mock.calls[0][0];
+        expect(Boolean(live)).toBe(kind === 'LIVE');
+        expect(Boolean(assignment)).toBe(kind === 'ASSIGNMENT');
+        expect(questions).toEqual([
+          {
+            text: 'Cây nào là cây AVL?',
+            options: ['Cây A', '', 'Cây C', 'Cây D'],
+            correctIndex: 1,
+            ...media,
+          },
+          {
+            text: 'Độ phức tạp tìm kiếm trên cây AVL?',
+            options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
+            correctIndex: 1,
+          },
+        ]);
+      },
+    );
+
     it('finishRound (AC-50): phiên chưa ENDED thì TOURNAMENT_ROUND_NOT_ENDED; giữ top 2 loại C và ghi audit', async () => {
       const { service, repo, events } = await setup();
       repo.findById.mockResolvedValue(tournament());

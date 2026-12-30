@@ -1,17 +1,32 @@
-import { gradeAnswer, type AnyQuestionInput } from '@classail/contracts';
 import {
+  gradeAnswer,
+  type AnyQuestionInput,
+  type QuestionDraft,
+} from '@classail/contracts';
+import {
+  appendFillInAcceptedAnswer,
+  mediaOf,
+  questionImageIds,
   shuffledIndexes,
+  toOwnerMedia,
+  toPlayerMedia,
   toQuestionData,
+  toQuestionDraft,
   toQuestionForPlayer,
   toQuestionInput,
   toQuestionSnapshot,
+  type QuestionImageMap,
   type QuestionRow,
 } from './questions';
 
 /** Lưu xuống rồi đọc lên như repository: QuestionData → QuestionRow. */
-const roundTrip = (input: AnyQuestionInput): QuestionRow => {
+const roundTrip = (input: QuestionDraft): QuestionRow => {
   const data = toQuestionData(input);
-  return { ...data, details: data.details as QuestionRow['details'] };
+  return {
+    ...data,
+    details: data.details as QuestionRow['details'],
+    media: data.media as QuestionRow['media'],
+  };
 };
 
 // "Ngẫu nhiên" cố định: luôn chọn 0 → hoán vị xoay vòng, đủ để kiểm tra thứ tự hiện khác thứ tự đúng.
@@ -153,5 +168,140 @@ describe('common/questions', () => {
   it('shuffledIndexes trả một hoán vị đủ phần tử', () => {
     const order = shuffledIndexes(6);
     expect([...order].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  describe('ảnh của câu (RB-155 đến RB-157)', () => {
+    const CAU = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const LUA_CHON = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const signed = (name: string) => ({
+      url: `https://storage.test/question-images/${name}.webp?token=t`,
+      urlExpiresAt: '2027-01-04T05:00:00.000Z',
+      width: 1600,
+      height: 900,
+    });
+    const images: QuestionImageMap = new Map([
+      [CAU, signed('cau')],
+      [LUA_CHON, signed('lua-chon')],
+    ]);
+    const image = { imageId: CAU, alt: 'Cây AVL sau khi thêm 5' };
+    const optionImages = [
+      null,
+      { imageId: LUA_CHON, alt: 'Cây lệch' },
+      null,
+      null,
+    ];
+
+    it('toQuestionData chỉ giữ imageId, alt đã trim; không ảnh nào thì media null', () => {
+      const data = toQuestionData({
+        ...inputs[0],
+        image: { ...signed('cau'), imageId: CAU.toUpperCase(), alt: '  Cây  ' },
+        optionImages: [null, { imageId: LUA_CHON, alt: '' }, null, null],
+      } as QuestionDraft);
+      expect(data.media).toEqual({
+        image: { imageId: CAU, alt: 'Cây' },
+        optionImages: [null, { imageId: LUA_CHON, alt: '' }, null, null],
+      });
+      for (const none of [
+        {},
+        { image: null, optionImages: null },
+        { optionImages: [null, null, null, null] },
+      ])
+        expect(toQuestionData({ ...inputs[0], ...none }).media).toBeNull();
+    });
+
+    it('ảnh lựa chọn chỉ lưu ở câu một đáp án, nhiều đáp án', () => {
+      for (const input of inputs) {
+        const media = mediaOf(roundTrip({ ...input, image, optionImages }));
+        expect(media.image).toEqual(image);
+        expect(media.optionImages).toEqual(
+          ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'].includes(input.type ?? '')
+            ? optionImages
+            : undefined,
+        );
+      }
+    });
+
+    it.each(inputs.map((i) => [i.type, i] as const))(
+      '%s: bản chụp giữ ảnh của câu, câu gửi người làm chỉ có ảnh khi ghép riêng và không lộ imageId (RB-16)',
+      (_type, input) => {
+        const row = roundTrip({ ...input, image });
+        const snapshot = toQuestionSnapshot(row, fixedRandom);
+        expect(snapshot).toEqual({
+          ...toQuestionSnapshot(roundTrip(input), fixedRandom),
+          image,
+        });
+        expect(toQuestionInput(row)).not.toHaveProperty('image');
+        expect(toQuestionForPlayer(snapshot, 0)).not.toHaveProperty('image');
+        const player = {
+          ...toQuestionForPlayer(snapshot, 0),
+          ...toPlayerMedia(snapshot, images),
+        };
+        expect(player.image).toEqual({ ...signed('cau'), alt: image.alt });
+        expect(JSON.stringify(player)).not.toMatch(/imageId|media/);
+        expect(JSON.stringify(player)).not.toContain(CAU);
+      },
+    );
+
+    it('ghép ảnh cho chủ quiz có imageId, đúng vị trí lựa chọn, đọc được cả hàng và bản chụp', () => {
+      const row = roundTrip({ ...inputs[0], image, optionImages });
+      const expected = {
+        image: { ...signed('cau'), ...image },
+        optionImages: [
+          null,
+          { ...signed('lua-chon'), ...optionImages[1] },
+          null,
+          null,
+        ],
+      };
+      expect(toOwnerMedia(row, images)).toEqual(expected);
+      expect(toOwnerMedia(toQuestionSnapshot(row), images)).toEqual(expected);
+      expect(questionImageIds([row, toQuestionSnapshot(row)])).toEqual([
+        CAU,
+        LUA_CHON,
+      ]);
+      expect(toQuestionData(toQuestionDraft(row)).media).toEqual(row.media);
+    });
+
+    it('ảnh thiếu trong Map: chủ quiz vẫn có imageId, alt; người làm vẫn có mô tả', () => {
+      const row = roundTrip({ ...inputs[0], image });
+      expect(toOwnerMedia(row, new Map()).image).toMatchObject({
+        ...image,
+        url: 'about:invalid',
+      });
+      expect(toPlayerMedia(row, new Map()).image?.alt).toBe(image.alt);
+    });
+
+    it('câu và bản chụp cũ không có ảnh: không thêm trường nào (TC-16)', () => {
+      const row: QuestionRow = {
+        type: 'POLL',
+        text: 'Khảo sát',
+        options: ['Có', 'Không'],
+        correctIndex: null,
+        details: null,
+      };
+      for (const source of [row, { ...row, media: null }]) {
+        const snapshot = toQuestionSnapshot(source);
+        expect(Object.keys(snapshot).sort()).toEqual([
+          'options',
+          'text',
+          'type',
+        ]);
+        expect(toPlayerMedia(snapshot, images)).toEqual({});
+        expect(toOwnerMedia(source, images)).toEqual({});
+        expect(questionImageIds([source, snapshot])).toEqual([]);
+      }
+    });
+
+    it('thêm đáp án chấp nhận cho câu điền: bản chụp còn ảnh (RB-104, TC-24)', () => {
+      const snapshot = toQuestionSnapshot(roundTrip({ ...inputs[3], image }));
+      const { updated, nextQuestions } = appendFillInAcceptedAnswer(
+        [snapshot],
+        0,
+        'Thủ đô',
+      );
+      expect(updated.acceptedAnswers).toContain('Thủ đô');
+      expect(mediaOf(updated)).toEqual({ image });
+      expect(mediaOf(nextQuestions[0])).toEqual({ image });
+    });
   });
 });

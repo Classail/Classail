@@ -89,6 +89,12 @@ import { hashToken } from '../../common/auth/participant-token.decorator';
 import { canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
+import type { QuestionImageStore } from '../question-images/question-images.image-store';
+import {
+  LIVE_READ_IMAGE_WAIT_MS,
+  QuestionImagesService,
+  SIGN_TIMEOUT_MS,
+} from '../question-images/question-images.service';
 import type { LiveSignalState } from '@classail/contracts';
 import type { LiveChangedEvent } from '../../common/events';
 import {
@@ -487,7 +493,7 @@ const openedState = (
   openedAt: Date = NOW,
 ): LiveSignalState => ({
   status: 'RUNNING',
-  question: toQuestionForPlayer(readSnapshot(live)[index], index),
+  question: toQuestionForPlayer(readSnapshot(live)[index], index, NO_IMAGES),
   questionEndsAt: new Date(
     openedAt.getTime() + live.questionDuration * 1000,
   ).toISOString(),
@@ -512,7 +518,31 @@ const tickingClock = () => {
   return { now: jest.fn(() => new Date(NOW.getTime() + calls++ * 1000)) };
 };
 
-async function setup(clock: Pick<ClockService, 'now'> = { now: () => NOW }) {
+const NO_IMAGES = new Map<string, never>();
+
+/** Tệp của ảnh giả: khác imageId như kho thật, để soi được imageId lọt ra phản hồi. */
+const imageFile = (imageId: string) => ({
+  path: `${imageId.replace('anh', 'tep')}.webp`,
+  width: 1600,
+  height: 900,
+});
+const signedImage = (imageId: string) => ({
+  url: `https://kho.test/${imageFile(imageId).path}?chu-ky=1`,
+  urlExpiresAt: new Date(NOW.getTime() + 4 * 3_600_000).toISOString(),
+  width: 1600,
+  height: 900,
+});
+const fakeImages = () => ({
+  resolve: jest.fn(
+    async (ids: readonly string[]) =>
+      new Map(ids.map((id) => [id, signedImage(id)])),
+  ),
+});
+
+async function setup(
+  clock: Pick<ClockService, 'now'> = { now: () => NOW },
+  images: Pick<QuestionImagesService, 'resolve'> = fakeImages(),
+) {
   const repo: jest.Mocked<Pick<LiveRepository, 'findSessionById'>> = {
     findSessionById: jest.fn(),
     ...{ listStudents: jest.fn().mockResolvedValue([]) },
@@ -532,6 +562,7 @@ async function setup(clock: Pick<ClockService, 'now'> = { now: () => NOW }) {
       { provide: ClockService, useValue: clock },
       { provide: EventEmitter2, useValue: events },
       { provide: PlansService, useValue: plans },
+      { provide: QuestionImagesService, useValue: images },
     ],
   }).compile();
   return { service: moduleRef.get(LiveService), repo, events, plans };
@@ -651,7 +682,7 @@ describe('LiveService', () => {
     );
     it('không lộ đáp án và thứ tự đúng trong payload người chơi', () => {
       for (const { question } of cases) {
-        const player = toQuestionForPlayer(question, 0);
+        const player = toQuestionForPlayer(question, 0, NO_IMAGES);
         expect(player).not.toHaveProperty('correctIndexes');
         expect(player).not.toHaveProperty('acceptedAnswers');
         expect(player).not.toHaveProperty('displayOrder');
@@ -1041,7 +1072,7 @@ describe('LiveService', () => {
     it('không có correctIndex (RB-16)', () => {
       // Bản chụp mẫu của session() là câu một đáp án.
       const first = readSnapshot(session())[0] as QuestionSnapshot;
-      const question = toQuestionForPlayer(first, 0);
+      const question = toQuestionForPlayer(first, 0, NO_IMAGES);
       expect(question).toEqual({
         index: 0,
         text: first.text,
@@ -5318,10 +5349,10 @@ describe('LiveService: tín hiệu kèm trạng thái và response kèm state (A
       const live = { questions: allTypes(), questionDuration: 45 };
       const openedAt = new Date('2026-11-07T08:15:00.000Z');
       ALL_TYPES.forEach((snapshot, index) => {
-        const state = toOpenedSignalState(live, index, openedAt);
+        const state = toOpenedSignalState(live, index, openedAt, NO_IMAGES);
         expect(state).toStrictEqual({
           status: 'RUNNING',
-          question: toQuestionForPlayer(snapshot, index),
+          question: toQuestionForPlayer(snapshot, index, NO_IMAGES),
           questionEndsAt: '2026-11-07T08:15:45.000Z',
         });
         expect(JSON.stringify(state)).not.toMatch(LEAKS);
@@ -5332,13 +5363,17 @@ describe('LiveService: tín hiệu kèm trạng thái và response kèm state (A
 
     it('câu sắp xếp và ghép cặp đi theo thứ tự đã trộn, không theo thứ tự đúng (RB-16)', () => {
       const live = { questions: allTypes(), questionDuration: 30 };
-      expect(toOpenedSignalState(live, 4, NOW)?.question).toStrictEqual({
+      expect(
+        toOpenedSignalState(live, 4, NOW, NO_IMAGES)?.question,
+      ).toStrictEqual({
         index: 4,
         type: 'ORDERING',
         text: 'Sắp xếp các bước của Quick Sort',
         items: ['Gọi đệ quy', 'Chọn chốt', 'Phân hoạch'],
       });
-      expect(toOpenedSignalState(live, 5, NOW)?.question).toStrictEqual({
+      expect(
+        toOpenedSignalState(live, 5, NOW, NO_IMAGES)?.question,
+      ).toStrictEqual({
         index: 5,
         type: 'MATCHING',
         text: 'Ghép thuật ngữ với tên tiếng Anh',
@@ -5355,6 +5390,7 @@ describe('LiveService: tín hiệu kèm trạng thái và response kèm state (A
             { questions: allTypes(), questionDuration: 30 },
             index,
             NOW,
+            NO_IMAGES,
           ),
         ).toBeUndefined();
       },
@@ -5362,7 +5398,12 @@ describe('LiveService: tín hiệu kèm trạng thái và response kèm state (A
 
     it('bản chụp rỗng thì câu 0 cũng trả undefined', () => {
       expect(
-        toOpenedSignalState({ questions: [], questionDuration: 30 }, 0, NOW),
+        toOpenedSignalState(
+          { questions: [], questionDuration: 30 },
+          0,
+          NOW,
+          NO_IMAGES,
+        ),
       ).toBeUndefined();
     });
 
@@ -6168,6 +6209,661 @@ describe('LiveService: tín hiệu kèm trạng thái và response kèm state (A
         service.getHostView(HA, session().id),
       ).resolves.toMatchObject({ participantCount: 4, answeredCount: 0 });
       expect(countAnswers).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('LiveService: ảnh trong câu hỏi (SCRUM-178, RB-155 đến RB-157, AC-90, AC-91)', () => {
+  /** Câu 0: ảnh của câu và bốn ảnh lựa chọn, lựa chọn C (đáp án đúng) để trống chữ. Câu 2 không có ảnh. */
+  const QUESTIONS: AnyQuestionSnapshot[] = [
+    {
+      text: 'Cây nào là cây AVL?',
+      options: ['Cây A', 'Cây B', '', 'Cây D'],
+      correctIndex: 2,
+      image: { imageId: 'anh-0', alt: 'Bốn cây nhị phân' },
+      optionImages: [
+        { imageId: 'anh-0a', alt: 'Cây lệch trái' },
+        { imageId: 'anh-0b', alt: '' },
+        { imageId: 'anh-0c', alt: 'Cây cân bằng' },
+        { imageId: 'anh-0d', alt: '' },
+      ],
+    },
+    {
+      type: 'MULTIPLE_CHOICE',
+      text: 'Chọn các cấu trúc tuyến tính',
+      options: ['Mảng', '', 'Danh sách', 'Đồ thị'],
+      correctIndexes: [0, 2],
+      optionImages: [null, { imageId: 'anh-1b', alt: 'Cây' }, null, null],
+    },
+    {
+      text: 'Tìm kiếm trên cây AVL có n nút tốn bao nhiêu?',
+      options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+      correctIndex: 1,
+    },
+  ];
+  const IDS = [
+    ['anh-0', 'anh-0a', 'anh-0b', 'anh-0c', 'anh-0d'],
+    ['anh-1b'],
+    [],
+  ];
+  const view = (imageId: string, alt: string) => ({
+    ...signedImage(imageId),
+    alt,
+  });
+  /** Ảnh người chơi phải nhận ở từng câu, đúng vị trí. */
+  const MEDIA = [
+    {
+      image: view('anh-0', 'Bốn cây nhị phân'),
+      optionImages: [
+        view('anh-0a', 'Cây lệch trái'),
+        view('anh-0b', ''),
+        view('anh-0c', 'Cây cân bằng'),
+        view('anh-0d', ''),
+      ],
+    },
+    { optionImages: [null, view('anh-1b', 'Cây'), null, null] },
+  ];
+  const PLAYER = [
+    {
+      index: 0,
+      text: 'Cây nào là cây AVL?',
+      options: ['Cây A', 'Cây B', '', 'Cây D'],
+      ...MEDIA[0],
+    },
+    {
+      index: 1,
+      type: 'MULTIPLE_CHOICE',
+      text: 'Chọn các cấu trúc tuyến tính',
+      options: ['Mảng', '', 'Danh sách', 'Đồ thị'],
+      ...MEDIA[1],
+    },
+    {
+      index: 2,
+      text: 'Tìm kiếm trên cây AVL có n nút tốn bao nhiêu?',
+      options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+    },
+  ];
+  const expectNoImageId = (value: unknown) =>
+    expect(JSON.stringify(value)).not.toMatch(/imageId|anh-/);
+  const ids = (images: ReturnType<typeof fakeImages>) =>
+    images.resolve.mock.calls
+      .map(([asked]) => asked)
+      .filter((asked) => asked.length > 0);
+
+  /** Phòng giả có trạng thái: ghi so sánh rồi mới đổi như repository thật, đọc lại thấy đúng bản vừa ghi. */
+  async function room(
+    patch: Partial<LiveSessionWithQuiz> = {},
+    images: Pick<QuestionImagesService, 'resolve'> = fakeImages(),
+  ) {
+    const time = { now: NOW.getTime() };
+    const ctx = await setup({ now: () => new Date(time.now) }, images);
+    let live = session({
+      questions: QUESTIONS as unknown as LiveSessionWithQuiz['questions'],
+      ...patch,
+    });
+    let me = participantRow({
+      questionStartedAt: live.advanceMode === 'AUTO' ? NOW : null,
+    });
+    const full = {
+      findSessionById: jest.fn(async () => live),
+      findParticipantByTokenHash: jest.fn(async () => me),
+      countActiveParticipants: jest.fn().mockResolvedValue(2),
+      countAnswers: jest.fn().mockResolvedValue(1),
+      countUnfinished: jest.fn().mockResolvedValue(1),
+      countTimedOut: jest.fn().mockResolvedValue(0),
+      listActiveProgress: jest.fn().mockResolvedValue([]),
+      updateLobbySettings: jest.fn().mockResolvedValue(true),
+      startSession: jest.fn(async (_id: string, mode: string, at: Date) => {
+        if (live.status !== 'WAITING') return false;
+        live = {
+          ...live,
+          status: 'RUNNING',
+          startedAt: at,
+          ...(mode === 'TEACHER'
+            ? { currentIndex: 0, questionStartedAt: at }
+            : {}),
+        };
+        return true;
+      }),
+      openNextQuestion: jest.fn(async (_id: string, from: number, at: Date) => {
+        if (live.status !== 'RUNNING' || live.currentIndex !== from)
+          return false;
+        live = { ...live, currentIndex: from + 1, questionStartedAt: at };
+        return true;
+      }),
+      endSession: jest.fn(async (_id: string, _early: boolean, at: Date) => {
+        live = { ...live, status: 'ENDED', endedAt: at };
+        return true;
+      }),
+      insertAnswerIfAbsent: jest.fn(async (data: object) => {
+        const answer = { ...data, hiddenAt: null } as never;
+        me = { ...me, answers: [...me.answers, answer] };
+        return { created: true, answer };
+      }),
+      moveParticipant: jest.fn(
+        async (_id: string, _from: number, next: object) => {
+          me = { ...me, ...next };
+          return true;
+        },
+      ),
+    };
+    Object.assign(ctx.repo, full);
+    return {
+      ...ctx,
+      full,
+      time,
+      id: live.id,
+      set: (next: Partial<LiveSessionWithQuiz>) =>
+        (live = { ...live, ...next }),
+    };
+  }
+  const running = (currentIndex = 0): Partial<LiveSessionWithQuiz> => ({
+    status: 'RUNNING',
+    currentIndex,
+    questionStartedAt: NOW,
+    startedAt: NOW,
+  });
+  /** QuestionImagesService thật với repository và kho giả. */
+  const realImages = (
+    signedUrls: (paths: string[]) => Promise<Map<string, never>>,
+  ) => {
+    const repo = {
+      create: jest.fn(),
+      findFiles: jest.fn(
+        async (asked: string[]) =>
+          new Map(asked.map((id) => [id, imageFile(id)])),
+      ),
+    };
+    const store = {
+      signedUrls: jest.fn(signedUrls),
+      unsignedUrl: (path: string) => `https://kho.test/${path}`,
+    };
+    const service = new QuestionImagesService(
+      repo as never,
+      store as unknown as QuestionImageStore,
+      { now: () => NOW } as ClockService,
+    );
+    jest
+      .spyOn((service as unknown as { logger: Logger }).logger, 'warn')
+      .mockImplementation(() => undefined);
+    return { service, repo, store };
+  };
+  const signAll = async (paths: string[]) =>
+    new Map(
+      paths.map((path) => [
+        path,
+        {
+          url: `https://kho.test/${path}?chu-ky=1`,
+          expiresAt: new Date(NOW.getTime() + 4 * 3_600_000),
+        },
+      ]),
+    ) as unknown as Map<string, never>;
+
+  describe('màn chủ phòng', () => {
+    it('GET: câu đang mở có đủ ảnh đúng vị trí, chỉ lấy ảnh của câu đó; chưa khoá thì không có đáp án (TC-11)', async () => {
+      const images = fakeImages();
+      const { service, id } = await room(running(), images);
+      const host = await service.getHostView(HA, id);
+      expect(host.currentQuestion).toStrictEqual({
+        ...PLAYER[0],
+        correctIndex: null,
+      });
+      expect(ids(images)).toEqual([IDS[0]]);
+      expectNoImageId(host);
+    });
+
+    it('sảnh chờ, chế độ tự động: không có câu chung nên không lấy ảnh nào', async () => {
+      for (const patch of [
+        {},
+        { status: 'RUNNING' as const, advanceMode: 'AUTO' as const },
+      ]) {
+        const images = fakeImages();
+        const { service, id } = await room(patch, images);
+        expect((await service.getHostView(HA, id)).currentQuestion).toBeNull();
+        expect(ids(images)).toEqual([]);
+      }
+    });
+
+    it('đổi cài đặt, bắt đầu, chuyển câu, kết thúc: phản hồi có ảnh của câu đang hiện (TC-11)', async () => {
+      const { service, id } = await room();
+      await service.update(HA, id, { questionDuration: 60 });
+      const started = await service.start(HA, id);
+      expect(started.currentQuestion).toMatchObject(MEDIA[0]);
+      const next = await service.nextQuestion(HA, id, { fromIndex: 0 });
+      expect(next.currentQuestion).toMatchObject(MEDIA[1]);
+      const ended = await service.end(HA, id);
+      expect(ended).toMatchObject({
+        status: 'ENDED',
+        currentQuestion: MEDIA[1],
+      });
+      expectNoImageId([started, next, ended]);
+    });
+
+    it('serverTime vẫn là mốc trước khi ký ảnh (ADR-0016)', async () => {
+      const images = fakeImages();
+      const { service, id, time } = await room(running(), images);
+      images.resolve.mockImplementation(async (asked) => {
+        time.now += 2_000;
+        return new Map(asked.map((i) => [i, signedImage(i)]));
+      });
+      expect((await service.getHostView(HA, id)).serverTime).toBe(
+        NOW.toISOString(),
+      );
+      time.now = NOW.getTime();
+      expect((await service.getMyState(id, 'token')).serverTime).toBe(
+        NOW.toISOString(),
+      );
+    });
+
+    it('thống kê câu cho chủ phòng không lấy ảnh', async () => {
+      const images = fakeImages();
+      const { service, id, repo } = await room(
+        { ...running(), status: 'ENDED' },
+        images,
+      );
+      Object.assign(repo, { listAnswers: jest.fn().mockResolvedValue([]) });
+      const results = await service.questionResults(HA, id, 0);
+      expect(results).not.toHaveProperty('image');
+      expect(images.resolve).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('mở câu', () => {
+    it.each(['TEACHER', 'AUTO'] as const)(
+      'start (%s): tín hiệu cả phòng có đủ ảnh của câu 0, không có imageId hay đáp án (TC-11, TC-23)',
+      async (advanceMode) => {
+        const { service, id, events } = await room({ advanceMode });
+        await service.start(HA, id);
+        const signals = liveChanged(events);
+        expect(signals.map((s) => s.reason)).toEqual(
+          advanceMode === 'TEACHER'
+            ? ['session.started', 'question.opened']
+            : ['session.started'],
+        );
+        for (const signal of signals)
+          expect(signal.state?.question).toStrictEqual(PLAYER[0]);
+        expectNoImageId(signals);
+        expect(JSON.stringify(signals)).not.toMatch(/correct/);
+      },
+    );
+
+    it('nextQuestion: tín hiệu có ảnh của câu vừa mở; câu không ảnh giữ dạng cũ (TC-11, TC-16)', async () => {
+      const { service, id, events } = await room(running());
+      await service.nextQuestion(HA, id, { fromIndex: 0 });
+      await service.nextQuestion(HA, id, { fromIndex: 1 });
+      const signals = liveChanged(events);
+      expect(signals.map((s) => s.state?.question)).toStrictEqual([
+        PLAYER[1],
+        PLAYER[2],
+      ]);
+      expectNoImageId(signals);
+    });
+
+    it('ký xong mới lấy mốc mở câu: thời gian ký không ăn vào giờ làm bài (start, nextQuestion)', async () => {
+      const images = fakeImages();
+      const { service, id, time, full, events } = await room({}, images);
+      const slow = async (asked: readonly string[]) => {
+        await new Promise((resolve) => setImmediate(resolve));
+        if (asked.length > 0) time.now += 2_500;
+        return new Map(asked.map((i) => [i, signedImage(i)]));
+      };
+      images.resolve.mockImplementationOnce(slow);
+      await service.start(HA, id);
+      const startedAt = new Date(NOW.getTime() + 2_500);
+      expect(full.startSession).toHaveBeenCalledWith(id, 'TEACHER', startedAt);
+      images.resolve.mockImplementationOnce(slow);
+      await service.nextQuestion(HA, id, { fromIndex: 0 });
+      const openedAt = new Date(NOW.getTime() + 5_000);
+      expect(full.openNextQuestion).toHaveBeenCalledWith(id, 0, openedAt);
+      expect(
+        liveChanged(events).map((s) =>
+          Date.parse(s.state?.questionEndsAt ?? ''),
+        ),
+      ).toEqual([
+        startedAt.getTime() + 30_000,
+        startedAt.getTime() + 30_000,
+        openedAt.getTime() + 30_000,
+      ]);
+    });
+
+    it('sai trạng thái, không có người, bấm lặp: không ký ảnh của câu chưa mở', async () => {
+      const images = fakeImages();
+      const lobby = await room({}, images);
+      lobby.full.countActiveParticipants.mockResolvedValue(0);
+      await expect(lobby.service.start(HA, lobby.id)).rejects.toMatchObject({
+        code: 'LIVE_NO_PARTICIPANTS',
+      });
+      lobby.set({ status: 'ENDED' });
+      await expect(lobby.service.start(HA, lobby.id)).rejects.toMatchObject({
+        code: 'LIVE_ENDED',
+      });
+      await expect(
+        lobby.service.nextQuestion(HA, lobby.id, { fromIndex: 0 }),
+      ).rejects.toMatchObject({ code: 'LIVE_ENDED' });
+      expect(images.resolve).not.toHaveBeenCalled();
+
+      const stale = fakeImages();
+      const live = await room(running(1), stale);
+      await live.service.nextQuestion(HA, live.id, { fromIndex: 0 });
+      expect(live.full.openNextQuestion).not.toHaveBeenCalled();
+      expect(ids(stale)).toEqual([IDS[1]]);
+    });
+
+    it('hai lần bấm đồng thời trong lúc ký: chỉ chuyển một câu, một tín hiệu (AC-03)', async () => {
+      const { service, id, events, full } = await room(running());
+      const views = await Promise.all([
+        service.nextQuestion(HA, id, { fromIndex: 0 }),
+        service.nextQuestion(HA, id, { fromIndex: 0 }),
+      ]);
+      expect(views.map((v) => v.currentIndex)).toEqual([1, 1]);
+      expect(full.openNextQuestion).toHaveBeenCalledTimes(2);
+      expect(liveChanged(events)).toHaveLength(1);
+    });
+
+    it('hai lần bấm Bắt đầu đồng thời: một lần thành công, lần kia LIVE_ALREADY_STARTED', async () => {
+      const { service, id, events } = await room();
+      const results = await Promise.allSettled([
+        service.start(HA, id),
+        service.start(HA, id),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+        reason: { code: 'LIVE_ALREADY_STARTED' },
+      });
+      expect(
+        liveChanged(events).filter((s) => s.reason === 'session.started'),
+      ).toHaveLength(1);
+    });
+
+    it('phiên đổi trong lúc ký: start theo cài đặt mới nhất, phòng vừa kết thúc thì LIVE_ENDED', async () => {
+      const images = fakeImages();
+      const live = await room({}, images);
+      images.resolve.mockImplementationOnce(async (asked) => {
+        live.set({ advanceMode: 'AUTO', questionDuration: 90 });
+        return new Map(asked.map((i) => [i, signedImage(i)]));
+      });
+      await live.service.start(HA, live.id);
+      expect(live.full.startSession).toHaveBeenCalledWith(live.id, 'AUTO', NOW);
+      const signals = liveChanged(live.events);
+      expect(signals.map((s) => s.reason)).toEqual(['session.started']);
+      expect(signals[0].state?.questionEndsAt).toBe(
+        new Date(NOW.getTime() + 90_000).toISOString(),
+      );
+
+      const late = fakeImages();
+      const closed = await room({}, late);
+      late.resolve.mockImplementationOnce(async () => {
+        closed.set({ status: 'ENDED' });
+        return new Map([['anh-0', signedImage('anh-0')]]);
+      });
+      await expect(closed.service.start(HA, closed.id)).rejects.toMatchObject({
+        code: 'LIVE_ENDED',
+      });
+      expect(closed.full.startSession).not.toHaveBeenCalled();
+    });
+
+    it('kho ảnh lỗi: vẫn bắt đầu, chuyển câu được; ảnh còn mô tả và kích thước (TC-13)', async () => {
+      const { service: images } = realImages(async () => {
+        throw new Error('kho không phản hồi');
+      });
+      const { service, id, events } = await room({}, images);
+      await service.start(HA, id);
+      const host = await service.nextQuestion(HA, id, { fromIndex: 0 });
+      expect(host.currentIndex).toBe(1);
+      expect(liveChanged(events).at(-1)?.state?.question).toMatchObject({
+        optionImages: [
+          null,
+          {
+            url: 'https://kho.test/tep-1b.webp',
+            urlExpiresAt: new Date(0).toISOString(),
+            width: 1600,
+            height: 900,
+            alt: 'Cây',
+          },
+          null,
+          null,
+        ],
+      });
+    });
+
+    it('kho ảnh treo: chuyển câu sau SIGN_TIMEOUT_MS, phản hồi không chờ kho thêm lần nữa (TC-13)', async () => {
+      const { service: images, store } = realImages(
+        () => new Promise(() => undefined),
+      );
+      const { service, id, full } = await room(running(), images);
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        const pending = service.nextQuestion(HA, id, { fromIndex: 0 });
+        await jest.advanceTimersByTimeAsync(SIGN_TIMEOUT_MS - 1);
+        expect(full.openNextQuestion).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        await expect(pending).resolves.toMatchObject({ currentIndex: 1 });
+        expect(store.signedUrls).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
+  it('kho ảnh treo: hai lượt đọc trạng thái chỉ chờ LIVE_READ_IMAGE_WAIT_MS, để đồng hồ của máy khách không lệch (NFR-09)', async () => {
+    const { service: images } = realImages(() => new Promise(() => undefined));
+    const { service, id } = await room(running(1), images);
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      for (const read of [
+        () => service.getMyState(id, 'token'),
+        () => service.getHostView(HA, id),
+      ]) {
+        const answered = jest.fn();
+        const pending = read().then(answered);
+        await jest.advanceTimersByTimeAsync(LIVE_READ_IMAGE_WAIT_MS);
+        expect(answered).toHaveBeenCalledTimes(1);
+        await pending;
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  describe('người chơi', () => {
+    it('participants/me ở chế độ giáo viên: ảnh của câu đang mở, không có imageId (TC-11)', async () => {
+      const images = fakeImages();
+      const { service, id } = await room(running(1), images);
+      const state = await service.getMyState(id, 'token');
+      expect(state.question).toStrictEqual(PLAYER[1]);
+      expect(ids(images)).toEqual([IDS[1]]);
+      expectNoImageId(state);
+    });
+
+    it('120 lượt participants/me cùng lúc: một lượt đọc database, một lượt ký, cùng một URL (TC-12)', async () => {
+      const { service: images, repo, store } = realImages(signAll);
+      const { service, id } = await room(running(), images);
+      const states = await Promise.all(
+        Array.from({ length: 120 }, (_, i) =>
+          service.getMyState(id, `token-${i}`),
+        ),
+      );
+      expect(repo.findFiles).toHaveBeenCalledTimes(1);
+      expect(store.signedUrls).toHaveBeenCalledTimes(1);
+      for (const state of states)
+        expect(state.question).toStrictEqual(PLAYER[0]);
+    });
+
+    it('trả lời ở chế độ giáo viên: state có ảnh của câu đang mở, gửi lặp cũng vậy (TC-11)', async () => {
+      const images = fakeImages();
+      const { service, id } = await room(running(), images);
+      const first = await service.answer(id, 'token', 0, { choice: 2 });
+      expect(first.outcome).toBe('ACCEPTED');
+      expect(first.state?.question).toStrictEqual(PLAYER[0]);
+      const again = await service.answer(id, 'token', 0, { choice: 1 });
+      expect(again).toMatchObject({ outcome: 'DUPLICATE', choice: 2 });
+      expect(again.state?.question).toStrictEqual(PLAYER[0]);
+      expect(ids(images)).toEqual([IDS[0], IDS[0]]);
+      expectNoImageId([first, again]);
+    });
+
+    it('ký ảnh chậm không giữ lại tín hiệu answer.received của chủ phòng', async () => {
+      const images = fakeImages();
+      const { service, id, events } = await room(running(), images);
+      let release!: () => void;
+      images.resolve.mockImplementationOnce(
+        (asked) =>
+          new Promise((resolve) => {
+            release = () =>
+              resolve(new Map(asked.map((i) => [i, signedImage(i)])));
+          }),
+      );
+      const pending = service.answer(id, 'token', 0, { choice: 2 });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(liveChanged(events)).toEqual([
+        expect.objectContaining({ reason: 'answer.received' }),
+      ]);
+      release();
+      expect((await pending).state?.question).toStrictEqual(PLAYER[0]);
+    });
+
+    it('chế độ tự động: participants/me và câu kế tiếp trong phản hồi trả lời có ảnh, chỉ lấy ảnh câu đang hiện (TC-23)', async () => {
+      const images = fakeImages();
+      const { service, id } = await room(
+        { status: 'RUNNING', advanceMode: 'AUTO', startedAt: NOW },
+        images,
+      );
+      const state = await service.getMyState(id, 'token');
+      expect(state.question).toStrictEqual(PLAYER[0]);
+      const answered = await service.answer(id, 'token', 0, { choice: 2 });
+      expect(answered.state?.question).toStrictEqual(PLAYER[1]);
+      expect(ids(images)).toEqual([IDS[0], IDS[1]]);
+      expectNoImageId([state, answered]);
+    });
+
+    it('chọn lựa chọn chỉ có ảnh (trống chữ) vẫn được nhận và chấm đúng', async () => {
+      const { service, id, full } = await room(running());
+      await service.answer(id, 'token', 0, { choice: 2 });
+      expect(full.insertAnswerIfAbsent).toHaveBeenCalledWith(
+        expect.objectContaining({ choice: 2, correct: true, points: 100 }),
+      );
+    });
+
+    it('kết quả của tôi: ảnh ở câu một đáp án lẫn dạng khác, lấy một lượt; câu không ảnh giữ dạng cũ (TC-11, TC-16)', async () => {
+      const images = fakeImages();
+      const { service, id } = await room(
+        { ...running(), status: 'ENDED' },
+        images,
+      );
+      const result = await service.getMyResult(id, 'token');
+      expect(result.items[0]).toMatchObject({
+        options: ['Cây A', 'Cây B', '', 'Cây D'],
+        correctIndex: 2,
+        ...MEDIA[0],
+      });
+      expect(result.items[1]).toMatchObject({
+        type: 'MULTIPLE_CHOICE',
+        ...MEDIA[1],
+      });
+      expect(result.items[2]).not.toHaveProperty('image');
+      expect(result.items[2]).not.toHaveProperty('optionImages');
+      expect(ids(images)).toEqual([IDS.flat()]);
+      expectNoImageId(result);
+    });
+  });
+
+  describe('làm nóng đệm ở nền', () => {
+    /** Quiz công khai của người khác, dạng hàng bảng questions. */
+    const publicQuiz = () =>
+      quiz({
+        ownerId: OTHER.id,
+        visibility: 'PUBLIC',
+        questions: QUESTIONS.map((question, position) => {
+          const { image, optionImages, ...rest } = question;
+          return {
+            position,
+            type: 'SINGLE_CHOICE',
+            details:
+              'correctIndexes' in rest
+                ? { correctIndexes: rest.correctIndexes }
+                : null,
+            media: image || optionImages ? { image, optionImages } : null,
+            ...rest,
+          };
+        }) as unknown as QuizForSnapshot['questions'],
+      });
+    const creating = async (
+      images: Pick<QuestionImagesService, 'resolve'>,
+      source = publicQuiz(),
+    ) => {
+      const ctx = await setup(undefined, images);
+      const createSession = jest.fn().mockResolvedValue(session());
+      Object.assign(ctx.repo, {
+        findQuizForSnapshot: jest.fn().mockResolvedValue(source),
+        findWaitingOpenSession: jest.fn().mockResolvedValue(null),
+        isPinInUse: jest.fn().mockResolvedValue(false),
+        createSession,
+      });
+      return { ...ctx, createSession };
+    };
+
+    it('mở live từ quiz công khai của người khác: bản chụp giữ ảnh và lựa chọn trống chữ, đệm nạp đủ ảnh (TC-25)', async () => {
+      const images = fakeImages();
+      const { service, createSession } = await creating(images);
+      await expect(
+        service.create(HA, { quizId: quiz().id, kind: 'OPEN' }),
+      ).resolves.toMatchObject({ resumed: false });
+      expect(createSession.mock.calls[0][0].questions).toEqual(QUESTIONS);
+      expect(ids(images)).toEqual([IDS.flat()]);
+    });
+
+    it('quiz không có ảnh: bản chụp không có khoá ảnh, không hỏi ảnh nào (TC-16)', async () => {
+      const images = fakeImages();
+      const { service, createSession } = await creating(images, quiz());
+      await service.create(HA, { quizId: quiz().id, kind: 'OPEN' });
+      expect(createSession.mock.calls[0][0].questions).toStrictEqual([
+        { text: 'Câu 1?', options: ['A', 'B', 'C', 'D'], correctIndex: 1 },
+      ]);
+      expect(ids(images)).toEqual([]);
+    });
+
+    it('tạo phiên không chờ kho ảnh, lỗi ở nền được bắt', async () => {
+      const waiting = await creating({
+        resolve: jest.fn(() => new Promise<never>(() => undefined)),
+      });
+      await expect(
+        waiting.service.create(HA, { quizId: quiz().id, kind: 'OPEN' }),
+      ).resolves.toMatchObject({ resumed: false });
+
+      // Không ai bắt thì Node dừng cả tiến trình test ở vòng lặp sự kiện kế tiếp.
+      const failing = jest.fn(async () => {
+        throw new Error('kho lỗi');
+      });
+      const broken = await creating({ resolve: failing });
+      await expect(
+        broken.service.create(HA, { quizId: quiz().id, kind: 'OPEN' }),
+      ).resolves.toMatchObject({ resumed: false });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(failing).toHaveBeenCalledTimes(1);
+    });
+
+    it('bắt đầu: ký câu 0 trước, sau khi ghi mới nạp ảnh cả bản chụp và không chờ', async () => {
+      const images = fakeImages();
+      const { service, id, full } = await room({}, images);
+      images.resolve.mockImplementation((asked) =>
+        asked.length > 5
+          ? new Promise(() => undefined)
+          : Promise.resolve(new Map(asked.map((i) => [i, signedImage(i)]))),
+      );
+      await expect(service.start(HA, id)).resolves.toMatchObject({
+        status: 'RUNNING',
+      });
+      expect(ids(images)[0]).toEqual(IDS[0]);
+      const warmed = images.resolve.mock.calls.findIndex(
+        ([asked]) => asked.length === IDS.flat().length,
+      );
+      expect(warmed).toBeGreaterThan(0);
+      expect(images.resolve.mock.invocationCallOrder[warmed]).toBeGreaterThan(
+        full.startSession.mock.invocationCallOrder[0],
+      );
     });
   });
 });

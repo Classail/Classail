@@ -16,7 +16,11 @@ import {
   type SaveAnswerResponse,
 } from '@classail/contracts';
 import { defaultScorer, type StoredAnswer } from '../../common/scoring';
-import { toQuestionForPlayer } from '../../common/questions';
+import {
+  toPlayerMedia,
+  toQuestionForPlayer,
+  type QuestionImageMap,
+} from '../../common/questions';
 import type {
   Assignment,
   AssignmentRecipient,
@@ -244,9 +248,13 @@ export function toMyAssignmentView(item: MyAssignmentItem): MyAssignmentView {
   };
 }
 
-/** Màn làm bài S-04: câu hỏi qua toQuestionsForPlayer (không có đáp án, RB-16), answers qua toAnswerArray. */
+/**
+ * Màn làm bài S-04: câu hỏi qua toQuestionsForPlayer (không có đáp án, RB-16) kèm ảnh không có imageId (RB-157),
+ * answers qua toAnswerArray. `images` do service lấy trước, đủ mọi ảnh của bản chụp.
+ */
 export function toAttemptView(
   attempt: AttemptWithAssignment,
+  images: QuestionImageMap,
   serverTime?: Date,
 ): AttemptView {
   const snapshot = readSnapshot(attempt.assignment.questions);
@@ -256,7 +264,10 @@ export function toAttemptView(
     title: attempt.assignment.title,
     status: attempt.status,
     assignmentStatus: attempt.assignment.status,
-    questions: toQuestionsForPlayer(snapshot),
+    questions: toQuestionsForPlayer(snapshot).map((question, index) => ({
+      ...question,
+      ...toPlayerMedia(snapshot[index], images),
+    })),
     answers: toAnswerArray(snapshot.length, attempt.answers),
     currentIndex: attempt.currentIndex,
     version: attempt.version,
@@ -280,8 +291,12 @@ export function toSaveAnswerResponse(saved: SavedAnswer): SaveAnswerResponse {
  * Kết quả S-06, S-07, chỉ gọi sau công bố (bài CLOSED, RB-16). Có đáp án đúng từng câu;
  * score, accuracy theo scoreAnswers (RB-17, RB-18); status phân biệt SUBMITTED với AUTO_CLOSED (RB-15).
  * Chỉ hàm này (sau công bố) được trả giải thích; toAttemptView, toQuestionsForPlayer không bao giờ trả.
+ * Câu có ảnh trả ảnh trong bản chụp, không có imageId (RB-157).
  */
-export function toAttemptResult(attempt: AttemptWithAssignment): AttemptResult {
+export function toAttemptResult(
+  attempt: AttemptWithAssignment,
+  images: QuestionImageMap,
+): AttemptResult {
   const snapshot = readSnapshot(attempt.assignment.questions);
   const answers = toAnswerArray(snapshot.length, attempt.answers);
   const score = scoreAnswers(snapshot, answers);
@@ -296,6 +311,7 @@ export function toAttemptResult(attempt: AttemptWithAssignment): AttemptResult {
     gradedQuestionCount: score.questionCount,
     items: snapshot.map((question, index) => {
       const answer = answers[index];
+      const media = toPlayerMedia(question, images);
       const legacy = questionTypeOf(question) === 'SINGLE_CHOICE';
       if (legacy && 'options' in question && 'correctIndex' in question) {
         return {
@@ -304,7 +320,12 @@ export function toAttemptResult(attempt: AttemptWithAssignment): AttemptResult {
           options: question.options,
           choice: typeof answer === 'number' ? answer : null,
           correctIndex: question.correctIndex,
+          // Màn kết quả vẽ ảnh của đáp án đúng theo trường này; câu không có ảnh lựa chọn giữ dạng cũ.
+          ...(media.optionImages
+            ? { correctAnswer: correctAnswerOf(question) }
+            : {}),
           explanation: question.explanation ?? null,
+          ...media,
         };
       }
       return {
@@ -318,6 +339,7 @@ export function toAttemptResult(attempt: AttemptWithAssignment): AttemptResult {
         ),
         correctAnswer: correctAnswerOf(question),
         explanation: question.explanation ?? null,
+        ...media,
       };
     }),
   };

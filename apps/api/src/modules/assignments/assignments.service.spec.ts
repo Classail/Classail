@@ -13,6 +13,7 @@ import { EVENTS } from '../../common/events';
 import { assertTransition, canTransition } from '../../common/state-machine';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import {
   scoreAnswers,
@@ -72,6 +73,14 @@ const SNAPSHOT: QuestionSnapshot[] = [
   },
 ];
 
+/** Kết quả đổi imageId thành URL của QuestionImagesService giả: mỗi ảnh một URL riêng để kiểm đúng vị trí. */
+const resolvedImage = (id: string) => ({
+  url: `https://anh.test/${id}.webp?token=ky`,
+  urlExpiresAt: '2026-11-07T12:00:00.000Z',
+  width: 1600,
+  height: 900,
+});
+
 /** Thực thi `fn` và trả lỗi nó ném (undefined nếu không ném). */
 function thrownBy(fn: () => void): unknown {
   try {
@@ -113,14 +122,22 @@ async function setup() {
     usageOf: jest.fn(),
   };
   const events = { emit: jest.fn() };
+  const clock = { now: jest.fn(() => NOW) };
+  const images = {
+    resolve: jest.fn(
+      async (ids: readonly string[]) =>
+        new Map(ids.map((id) => [id, resolvedImage(id)])),
+    ),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       AssignmentsService,
       AssignmentsPolicy,
       { provide: ASSIGNMENTS_REPOSITORY, useValue: repo },
-      { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: ClockService, useValue: clock },
       { provide: EventEmitter2, useValue: events },
       { provide: PlansService, useValue: plans },
+      { provide: QuestionImagesService, useValue: images },
     ],
   }).compile();
   return {
@@ -129,6 +146,8 @@ async function setup() {
     policy: moduleRef.get(AssignmentsPolicy),
     repo,
     events,
+    clock,
+    images,
   };
 }
 
@@ -430,6 +449,7 @@ describe('AssignmentsService', () => {
           position: 0,
           type: 'SINGLE_CHOICE',
           details: null,
+          media: null,
           text: SNAPSHOT[0].text,
           options: SNAPSHOT[0].options,
           correctIndex: 0,
@@ -4382,5 +4402,371 @@ describe('Chống gian lận khi làm bài (RB-107, RB-108)', () => {
       COPY: 2,
     });
     expect(groupBy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Ảnh trong câu hỏi ở bài tự làm (SCRUM-178, RB-155 đến RB-157, AC-90, AC-91)', () => {
+  const ref = (id: string) => ({ imageId: id, alt: `Mô tả ${id}` });
+  /** Ảnh người làm nhận: đủ trường, không có imageId. */
+  const seen = (id: string) => ({ ...resolvedImage(id), alt: `Mô tả ${id}` });
+
+  // Câu 0 một đáp án kiểu cũ (không có type), lựa chọn C chỉ có ảnh; câu 3 không có ảnh.
+  const WITH_IMAGES: AnyQuestionSnapshot[] = [
+    {
+      text: 'CSC10004: cây nào là cây AVL?',
+      options: ['Cây A', 'Cây B', '', 'Cây D'],
+      correctIndex: 2,
+      explanation: 'Hai cây con lệch nhau 1.',
+      image: ref('de'),
+      optionImages: [ref('a'), ref('b'), ref('c'), ref('d')],
+    },
+    {
+      type: 'MULTIPLE_CHOICE',
+      text: 'CSC10004: cây nào là cây nhị phân?',
+      options: ['Cây A', 'Cây B', 'Cây C', 'Cây D'],
+      correctIndexes: [0, 1],
+      optionImages: [null, ref('b'), null, null],
+    },
+    {
+      type: 'TRUE_FALSE',
+      text: 'CSC10004: hình bên là cây AVL.',
+      correct: true,
+      image: ref('dung-sai'),
+    },
+    { ...SNAPSHOT[0] },
+  ];
+  const ALL_IDS = ['de', 'a', 'b', 'c', 'd', 'dung-sai'];
+
+  function expectMedia(items: object[]) {
+    expect(items[0]).toMatchObject({
+      image: seen('de'),
+      optionImages: [seen('a'), seen('b'), seen('c'), seen('d')],
+    });
+    expect(items[1]).toMatchObject({
+      optionImages: [null, seen('b'), null, null],
+    });
+    expect(items[1]).not.toHaveProperty('image');
+    expect(items[2]).toMatchObject({ image: seen('dung-sai') });
+    expect(items[2]).not.toHaveProperty('optionImages');
+    expect(items[3]).not.toHaveProperty('image');
+    expect(items[3]).not.toHaveProperty('optionImages');
+    expect(JSON.stringify(items)).not.toContain('imageId');
+  }
+
+  type Attempt = NonNullable<
+    Awaited<ReturnType<AssignmentsRepository['findAttemptById']>>
+  >;
+  const assignmentOf = (
+    status: 'OPEN' | 'CLOSED' = 'OPEN',
+    questions = WITH_IMAGES,
+  ): AssignmentRecord => ({
+    id: 'assignment',
+    ownerId: HA.id,
+    quizId: 'quiz',
+    classId: null,
+    title: 'CSC10004 — bài có ảnh',
+    questions: questions as unknown as AssignmentRecord['questions'],
+    status,
+    openedAt: NOW,
+    closedAt: status === 'CLOSED' ? NOW : null,
+    timeLimitMinutes: 10,
+    antiCheat: null,
+    classroom: null,
+  });
+  const attemptOf = (
+    patch: Partial<Attempt> = {},
+    assignment = assignmentOf(),
+  ): Attempt => ({
+    id: 'attempt',
+    assignmentId: 'assignment',
+    accountId: MINH.id,
+    status: 'IN_PROGRESS',
+    currentIndex: 0,
+    version: 1,
+    startedAt: NOW,
+    deadlineAt: null,
+    submittedAt: null,
+    closedAt: null,
+    closeReason: null,
+    violationCount: 0,
+    answers: [
+      {
+        attemptId: 'attempt',
+        questionIndex: 0,
+        choice: 2,
+        response: null,
+        updatedAt: NOW,
+      },
+    ],
+    assignment,
+    ...patch,
+  });
+  const PAST = new Date(NOW.getTime() - 1);
+  const timeUp = () =>
+    attemptOf({
+      status: 'AUTO_CLOSED',
+      closeReason: 'TIME_UP',
+      deadlineAt: PAST,
+      closedAt: PAST,
+    });
+  const submitted = () => attemptOf({ status: 'SUBMITTED', submittedAt: NOW });
+
+  type Setup = Awaited<ReturnType<typeof setup>>;
+  const start = ({ service, repo }: Setup) => {
+    repo.findById.mockResolvedValue(assignmentOf());
+    repo.findRecipient.mockResolvedValue(null);
+    return service.startAttempt(MINH, 'assignment');
+  };
+
+  it.each<[string, string, (context: Setup) => ReturnType<typeof start>]>([
+    [
+      'bắt đầu lượt mới',
+      'IN_PROGRESS',
+      (context) => {
+        context.repo.findAttemptOf.mockResolvedValue(null);
+        context.repo.startAttempt.mockResolvedValue(attemptOf());
+        return start(context);
+      },
+    ],
+    [
+      'vào lại lượt cũ',
+      'IN_PROGRESS',
+      (context) => {
+        context.repo.findAttemptOf.mockResolvedValue(attemptOf());
+        return start(context);
+      },
+    ],
+    [
+      'vào lại lượt vừa hết giờ',
+      'AUTO_CLOSED',
+      (context) => {
+        context.repo.findAttemptOf.mockResolvedValue(
+          attemptOf({ deadlineAt: PAST }),
+        );
+        context.repo.closeAttemptIfExpired.mockResolvedValue(timeUp());
+        return start(context);
+      },
+    ],
+    [
+      'đọc lượt làm',
+      'IN_PROGRESS',
+      ({ service, repo }) => {
+        repo.findAttemptById.mockResolvedValue(attemptOf());
+        return service.getAttempt(MINH, 'attempt');
+      },
+    ],
+    [
+      'đọc lượt vừa hết giờ',
+      'AUTO_CLOSED',
+      ({ service, repo }) => {
+        repo.findAttemptById.mockResolvedValue(attemptOf({ deadlineAt: PAST }));
+        repo.closeAttemptIfExpired.mockResolvedValue(timeUp());
+        return service.getAttempt(MINH, 'attempt');
+      },
+    ],
+    [
+      'nộp bài',
+      'SUBMITTED',
+      ({ service, repo }) => {
+        repo.findAttemptById.mockResolvedValue(attemptOf());
+        repo.submitIfInProgress.mockResolvedValue(submitted());
+        return service.submit(MINH, 'attempt');
+      },
+    ],
+    [
+      'nộp lặp',
+      'SUBMITTED',
+      ({ service, repo }) => {
+        repo.findAttemptById.mockResolvedValue(submitted());
+        return service.submit(MINH, 'attempt');
+      },
+    ],
+    [
+      'nộp trùng với thiết bị khác',
+      'SUBMITTED',
+      ({ service, repo }) => {
+        repo.findAttemptById
+          .mockResolvedValueOnce(attemptOf())
+          .mockResolvedValueOnce(submitted());
+        repo.submitIfInProgress.mockResolvedValue(null);
+        return service.submit(MINH, 'attempt');
+      },
+    ],
+  ])(
+    '%s: đủ ảnh đúng vị trí, không có imageId hay đáp án, một lượt đổi URL (TC-11)',
+    async (_, status, call) => {
+      const context = await setup();
+      const view = await call(context);
+      expect(view.status).toBe(status);
+      expect(view.questions).toHaveLength(WITH_IMAGES.length);
+      expectMedia(view.questions);
+      expect(view.questions[0]).toMatchObject({
+        options: ['Cây A', 'Cây B', '', 'Cây D'],
+      });
+      expect(JSON.stringify(view)).not.toMatch(/correct|explanation/);
+      expect(context.images.resolve).toHaveBeenCalledTimes(1);
+      expect(context.images.resolve).toHaveBeenCalledWith(ALL_IDS);
+    },
+  );
+
+  it('ký ảnh chậm không ăn vào giờ làm bài và không làm lệch serverTime (RB-109)', async () => {
+    const LATER = new Date(NOW.getTime() + 3_000);
+    const slow = async () => {
+      const context = await setup();
+      const resolve = context.images.resolve.getMockImplementation();
+      context.images.resolve.mockImplementation(async (ids) => {
+        context.clock.now.mockReturnValue(LATER);
+        return resolve?.(ids) ?? new Map();
+      });
+      return context;
+    };
+
+    const starting = await slow();
+    starting.repo.findAttemptOf.mockResolvedValue(null);
+    starting.repo.startAttempt.mockResolvedValue(attemptOf());
+    const started = await start(starting);
+    expect(starting.repo.startAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startedAt: LATER,
+        deadlineAt: new Date(LATER.getTime() + 10 * 60_000),
+      }),
+    );
+    expect(started.serverTime).toBe(LATER.toISOString());
+
+    const reading = await slow();
+    reading.repo.findAttemptById.mockResolvedValue(attemptOf());
+    const view = await reading.service.getAttempt(MINH, 'attempt');
+    expect(view.serverTime).toBe(LATER.toISOString());
+  });
+
+  it('kết quả sau công bố: ảnh ở cả câu một đáp án cũ lẫn dạng khác, không có imageId (TC-11)', async () => {
+    const { service, repo, images } = await setup();
+    repo.findAttemptById.mockResolvedValue({
+      ...submitted(),
+      assignment: assignmentOf('CLOSED'),
+    });
+    const result = await service.getResult(MINH, 'attempt');
+    expectMedia(result.items);
+    expect(result.items[0]).toMatchObject({
+      options: ['Cây A', 'Cây B', '', 'Cây D'],
+      choice: 2,
+      correctIndex: 2,
+      // Màn kết quả vẽ ảnh của đáp án đúng theo trường này (HA-14); câu không ảnh lựa chọn không có, xem TC-16.
+      correctAnswer: { choice: 2 },
+    });
+    expect(JSON.stringify(result)).not.toContain('imageId');
+    expect(images.resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('người khác hay kết quả chưa công bố: từ chối trước khi đổi URL ảnh (RB-16, RB-19)', async () => {
+    const { service, repo, images } = await setup();
+    repo.findAttemptById.mockResolvedValue(submitted());
+    for (const call of [
+      () => service.getAttempt(HA, 'attempt'),
+      () => service.submit(HA, 'attempt'),
+      () => service.getResult(HA, 'attempt'),
+    ])
+      await expect(call()).rejects.toMatchObject({ code: 'NOT_OWNER' });
+    await expect(service.getResult(MINH, 'attempt')).rejects.toMatchObject({
+      code: 'RESULT_NOT_PUBLISHED',
+    });
+    expect(images.resolve).not.toHaveBeenCalled();
+  });
+
+  it('bản chụp cũ không có ảnh: câu hỏi và kết quả giữ nguyên dạng cũ (TC-16)', async () => {
+    const { service, repo } = await setup();
+    repo.findAttemptById.mockResolvedValue(
+      attemptOf(
+        { status: 'SUBMITTED', submittedAt: NOW },
+        assignmentOf('CLOSED', SNAPSHOT),
+      ),
+    );
+    const view = await service.getAttempt(MINH, 'attempt');
+    expect(view.questions).toStrictEqual([
+      { index: 0, text: SNAPSHOT[0].text, options: SNAPSHOT[0].options },
+    ]);
+    const result = await service.getResult(MINH, 'attempt');
+    expect(result.items).toStrictEqual([
+      {
+        index: 0,
+        text: SNAPSHOT[0].text,
+        options: SNAPSHOT[0].options,
+        choice: 2,
+        correctIndex: 0,
+        explanation: null,
+      },
+    ]);
+  });
+
+  it('giao bài chép ảnh vào bản chụp, chỉ imageId và alt (RB-157)', async () => {
+    const { service, repo } = await setup();
+    const media = {
+      image: ref('de'),
+      optionImages: [ref('a'), ref('b'), ref('c'), ref('d')],
+    };
+    repo.findQuizForSnapshot.mockResolvedValue({
+      id: 'quiz',
+      ownerId: HA.id,
+      title: 'CSC10004',
+      status: 'PUBLISHED',
+      questions: [
+        {
+          id: 'q',
+          quizId: 'quiz',
+          position: 0,
+          type: 'SINGLE_CHOICE',
+          details: null,
+          media,
+          text: 'Cây nào là cây AVL?',
+          options: ['Cây A', 'Cây B', '', 'Cây D'],
+          correctIndex: 2,
+          explanation: null,
+        },
+      ],
+    });
+    repo.create.mockResolvedValue({
+      ...assignmentOf(),
+      recipients: [],
+      attempts: [],
+    });
+    await service.create(HA, { quizId: 'quiz', classId: null });
+    expect(repo.create.mock.calls[0][0].questions).toEqual([
+      {
+        text: 'Cây nào là cây AVL?',
+        options: ['Cây A', 'Cây B', '', 'Cây D'],
+        correctIndex: 2,
+        ...media,
+      },
+    ]);
+  });
+
+  it('thêm đáp án chấp nhận cho câu điền có ảnh: bản chụp còn ảnh ở mọi câu (TC-24)', async () => {
+    const { service, repo } = await setup();
+    const questions: AnyQuestionSnapshot[] = [
+      {
+        type: 'FILL_IN',
+        text: 'CSC10004: tên cây trong hình?',
+        acceptedAnswers: ['AVL'],
+        caseSensitive: false,
+        ignoreDiacritics: true,
+        ignoreWhitespace: true,
+        numeric: false,
+        image: ref('dien'),
+      },
+      WITH_IMAGES[0],
+    ];
+    repo.findById.mockResolvedValue(assignmentOf('OPEN', questions));
+    let written: AnyQuestionSnapshot[] = [];
+    repo.updateSnapshot.mockImplementation(async (_id, mutate) => {
+      written = mutate(questions);
+      return written;
+    });
+    await service.addAcceptedAnswer(HA, 'assignment', 0, {
+      answer: 'cây AVL',
+    });
+    expect(written).toEqual([
+      { ...questions[0], acceptedAnswers: ['AVL', 'cây AVL'] },
+      WITH_IMAGES[0],
+    ]);
   });
 });

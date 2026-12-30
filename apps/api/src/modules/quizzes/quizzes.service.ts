@@ -1,12 +1,19 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EVENTS, type AuditActionEvent } from '../../common/events';
-import { toQuestionData, toQuestionInput } from '../../common/questions';
+import {
+  mediaOf,
+  questionImageIds,
+  toQuestionData,
+  toQuestionDraft,
+  toQuestionInput,
+} from '../../common/questions';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   QUIZ_COVER_MAX_BYTES,
   QUIZ_COVER_MIME_TYPES,
   type AuditAction,
   type Paginated,
+  type QuestionImageOwnerView,
   type QuizDetail,
   type QuizSummary,
   type QuizValidation,
@@ -15,6 +22,10 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import {
+  QuestionImagesService,
+  type UploadedQuestionImage,
+} from '../question-images/question-images.service';
 import type {
   DuplicateQuizDto,
   PublishQuizDto,
@@ -40,6 +51,7 @@ import {
   type QuizCoverImageStore,
   type SignedCoverUrl,
 } from './quiz-cover.image-store';
+import type { QuizModeration } from '../../generated/prisma/client';
 import { QuizzesPolicy } from './quizzes.policy';
 import {
   QUIZZES_REPOSITORY,
@@ -65,6 +77,7 @@ export class QuizzesService {
     @Inject(QUIZ_MODERATOR) private readonly moderator: QuizModerator,
     @Inject(QUIZ_COVER_IMAGE_STORE)
     private readonly covers: QuizCoverImageStore,
+    private readonly images: QuestionImagesService,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -111,6 +124,8 @@ export class QuizzesService {
    * GET /quizzes/{id} — nội dung đầy đủ cho chủ sở hữu (T-02). Mẫu đã làm.
    * Ảnh bìa (RB-101): URL ký có hạn; bản sửa dùng ảnh bìa của quiz gốc.
    * Giải thích đáp án (RB-103): chủ quiz luôn thấy `explanation` của từng câu (toQuestionInput).
+   * Ảnh câu hỏi (RB-155): như mọi thao tác trả QuizDetail, câu có ảnh kèm imageId và URL ký; kho ảnh lỗi vẫn đủ
+   * imageId, alt để lưu lại không mất ảnh.
    * openActivityCount (RB-45): số bài giao OPEN cộng số phiên live chưa ENDED dùng quiz; bản sửa đếm theo quiz gốc vì
    * hoạt động gắn với quiz gốc. Web cảnh báo khi bật Công khai mà số này lớn hơn 0, không chặn; updateVisibility không
    * đổi hành vi.
@@ -122,7 +137,7 @@ export class QuizzesService {
       this.coverOf(quiz),
       this.repo.countOpenActivities(quiz.revisionOfId ?? quiz.id),
     ]);
-    return toQuizDetail(quiz, moderation, cover, openActivityCount);
+    return this.detail(quiz, moderation, cover, openActivityCount);
   }
 
   /**
@@ -154,6 +169,8 @@ export class QuizzesService {
    * Giải thích không phải đáp án nên không
    *   ảnh hưởng điều kiện xuất bản (validateQuestionInput) và không gửi tới AI kiểm duyệt (RB-99 chỉ xét tên, mô tả,
    *   câu hỏi, lựa chọn) trừ khi chủ dự án đổi RB-99.
+   * Ảnh (RB-155): chỉ lưu imageId, alt; ảnh không thuộc quiz gốc (kể cả khi đang lưu bản sửa) thì
+   *   QUESTION_IMAGE_NOT_FOUND và không đổi gì, repo.saveDraft kiểm trong giao dịch. Không gửi ảnh tới AI kiểm duyệt.
    */
   async save(
     user: AuthUser,
@@ -162,11 +179,7 @@ export class QuizzesService {
   ): Promise<QuizDetail> {
     this.policy.assertCanAuthor(user);
     const quiz = await this.findOwned(user, quizId);
-    if (quiz.status !== 'DRAFT')
-      throw new AppError(
-        'VERSION_CONFLICT',
-        'Quiz đã xuất bản; hãy tạo bản sửa.',
-      );
+    this.assertDraft(quiz);
     const saved = await this.repo.saveDraft(quizId, dto.version, {
       title: dto.title,
       description: dto.description,
@@ -177,7 +190,26 @@ export class QuizzesService {
         'VERSION_CONFLICT',
         'Quiz đã thay đổi. Hãy tải lại trước khi lưu.',
       );
-    return toQuizDetail(saved);
+    return this.detail(saved);
+  }
+
+  /**
+   * POST /quizzes/{id}/images — tải một ảnh cho câu hỏi (T-02, RB-155). Trả ảnh với `alt` rỗng.
+   * Quy tắc:
+   * - Tài khoản thường, chủ quiz; quiz phải DRAFT, không thì VERSION_CONFLICT như save (sửa trên bản sửa, RB-04).
+   * - Ảnh ghi theo quiz gốc, kể cả khi tải lúc soạn bản sửa: xuất bản bản sửa xoá dòng quiz của bản sửa mà ảnh vẫn còn.
+   * - Chưa đổi quiz, không tăng version: ảnh vào câu khi PUT /quizzes/{id} gửi imageId.
+   * - Loại tệp, dung lượng, lỗi kho: QuestionImagesService.upload.
+   */
+  async uploadImage(
+    user: AuthUser,
+    quizId: string,
+    file: UploadedQuestionImage | undefined,
+  ): Promise<QuestionImageOwnerView> {
+    this.policy.assertCanAuthor(user);
+    const quiz = await this.findOwned(user, quizId);
+    this.assertDraft(quiz);
+    return this.images.upload(quiz.revisionOfId ?? quiz.id, file);
   }
 
   /**
@@ -235,7 +267,8 @@ export class QuizzesService {
   /**
    * GET /quizzes/{id}/validation — danh sách lỗi trước khi xuất bản (T-03).
    * Quy tắc (RB-01, RB-02): có tên; ít nhất 1 câu; mỗi câu có nội dung, đủ 4 lựa chọn không rỗng,
-   * đúng một đáp án (correctIndex 0..3). Giống apps/web/src/screens/teacher/validate.ts.
+   * đúng một đáp án (correctIndex 0..3). Lựa chọn có ảnh được để trống chữ; thiếu mô tả ảnh không phải lỗi (RB-155,
+   * RB-156). Giống apps/web/src/screens/teacher/validate.ts.
    */
   async validate(user: AuthUser, quizId: string): Promise<QuizValidation> {
     this.policy.assertCanAuthor(user);
@@ -285,6 +318,8 @@ export class QuizzesService {
    * Ảnh bìa (RB-101): bản sao dùng lại ảnh bìa của bản gốc bằng một bản chép riêng trong bucket (xoá hay đổi ảnh ở
    * quiz này không ảnh hưởng quiz kia); chép lỗi thì bản sao không có ảnh bìa, nhân bản vẫn thành công. Không chép
    * đánh giá sao (RB-102).
+   * Ảnh câu hỏi (RB-157): bản sao có bản ghi ảnh riêng dùng chung tệp với bản gốc, imageId trong câu là bản ghi mới, nên
+   * lưu lại được và không phụ thuộc bản gốc. Ảnh nguồn không còn thì câu đó không có ảnh, nhân bản vẫn thành công.
    */
   async duplicate(
     user: AuthUser,
@@ -300,19 +335,19 @@ export class QuizzesService {
       title: dto.title?.trim() || `${quiz.title} (bản sao)`,
       description: quiz.description,
       questions: quiz.questions.map((question) =>
-        toQuestionData(toQuestionInput(question)),
+        toQuestionData(toQuestionDraft(question)),
       ),
     });
-    if (!quiz.coverImagePath) return toQuizDetail(copy);
+    if (!quiz.coverImagePath) return this.detail(copy);
     let copyPath: string;
     try {
       copyPath = await this.covers.copy(quiz.coverImagePath, copy.id);
     } catch {
       // Chép ảnh lỗi: bản sao không có ảnh bìa, nhân bản vẫn thành công (RB-101).
-      return toQuizDetail(copy);
+      return this.detail(copy);
     }
     const withCover = await this.repo.setCoverImagePath(copy.id, copyPath);
-    return toQuizDetail(withCover, null, await this.coverOf(withCover));
+    return this.detail(withCover, null, await this.coverOf(withCover));
   }
 
   /**
@@ -388,12 +423,13 @@ export class QuizzesService {
     const revision = await this.repo.findRevisionOf(quizId);
     if (!revision)
       throw new AppError('REVISION_NOT_FOUND', 'Chưa có bản sửa của quiz.');
-    return toQuizDetail(revision, null, await this.coverOf(quiz));
+    return this.detail(revision, null, await this.coverOf(quiz));
   }
 
   /**
    * POST /quizzes/{id}/revision — tạo bản sửa của quiz đã xuất bản (T-02, RB-04).
    * Quy tắc: chủ sở hữu; quiz phải PUBLISHED (QUIZ_NOT_PUBLISHED); đã có bản sửa thì trả bản đó.
+   * Câu giữ nguyên ảnh (cùng imageId) vì bản sửa dùng chung ảnh của quiz gốc (RB-157).
    */
   async createRevision(user: AuthUser, quizId: string): Promise<QuizDetail> {
     this.policy.assertCanAuthor(user);
@@ -404,19 +440,19 @@ export class QuizzesService {
         'Chỉ tạo bản sửa cho quiz đã xuất bản.',
       );
     const existing = await this.repo.findRevisionOf(quizId);
-    if (existing) return toQuizDetail(existing);
+    if (existing) return this.detail(existing);
     const revision = await this.repo.createDraft(
       user.id,
       {
         title: quiz.title,
         description: quiz.description,
         questions: quiz.questions.map((question) =>
-          toQuestionData(toQuestionInput(question)),
+          toQuestionData(toQuestionDraft(question)),
         ),
       },
       quizId,
     );
-    return toQuizDetail(revision);
+    return this.detail(revision);
   }
 
   /**
@@ -461,7 +497,27 @@ export class QuizzesService {
       await this.moderateAndShow(updated, 'MAKE_PUBLIC', user.id);
       return this.get(user, quizId);
     }
-    return toQuizDetail(updated, await this.repo.latestModeration(quizId));
+    return this.detail(updated, await this.repo.latestModeration(quizId));
+  }
+
+  /** QuizDetail kèm URL ký của ảnh câu hỏi (RB-155). */
+  private async detail(
+    quiz: QuizWithQuestions,
+    moderation: QuizModeration | null = null,
+    cover: SignedCoverUrl | null = null,
+    openActivityCount = 0,
+  ): Promise<QuizDetail> {
+    const images = await this.images.resolve(questionImageIds(quiz.questions));
+    return toQuizDetail(quiz, moderation, cover, openActivityCount, images);
+  }
+
+  /** Nội dung và ảnh chỉ đổi được khi còn nháp (RB-04). */
+  private assertDraft(quiz: QuizWithQuestions): void {
+    if (quiz.status !== 'DRAFT')
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'Quiz đã xuất bản; hãy tạo bản sửa.',
+      );
   }
 
   private assertNotHidden(quiz: QuizWithQuestions): void {
@@ -621,6 +677,7 @@ export class QuizzesService {
               : {}),
           },
           i,
+          mediaOf(question),
         ),
       ),
     );

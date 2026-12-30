@@ -20,7 +20,7 @@ import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import type { Env } from '../../config/env.validation';
 import { ClockService } from '../../infrastructure/clock/clock.service';
-import { toQuestionInput } from '../../common/questions';
+import { questionImageIds, toQuestionInput } from '../../common/questions';
 import {
   toPracticeSnapshot,
   toPublicQuizDetail,
@@ -33,6 +33,7 @@ import type {
   ReportQuizDto,
 } from './public-quizzes.dto';
 import { PublicQuizzesPolicy } from './public-quizzes.policy';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import {
   QUIZ_COVER_IMAGE_STORE,
   type QuizCoverImageStore,
@@ -68,6 +69,7 @@ export class PublicQuizzesService {
     // Ảnh bìa quiz (RB-101), cùng bucket `quiz-covers` với mô-đun quizzes.
     @Inject(QUIZ_COVER_IMAGE_STORE)
     private readonly covers: QuizCoverImageStore,
+    private readonly images: QuestionImagesService,
   ) {}
 
   /**
@@ -115,17 +117,20 @@ export class PublicQuizzesService {
    * - nhận slug của trang tự chơi, hoặc id cho link gửi từ trước (RB-152); chuỗi không đúng dạng nào thì QUIZ_NOT_PUBLIC;
    * - không có quiz, hoặc quiz không PUBLISHED và PUBLIC thì QUIZ_NOT_PUBLIC (findPlayable, RB-45);
    * - câu hỏi không có đáp án (RB-16) — toPublicQuizDetail;
+   * - ảnh của câu và lựa chọn có URL ký, không có imageId (RB-157), lấy một lượt cho cả quiz; kho ảnh lỗi thì trang vẫn mở
+   *   (RB-156). Danh sách quiz và lượt chấm câu không lấy ảnh;
    * - URL ảnh bìa có hạn (RB-101), ratingAverage, ratingCount và `myRating` của tài khoản đang xem (RB-102; khách
    *   thì null). Route mở: `user` chỉ có khi request kèm token hợp lệ.
    */
   async get(quizRef: string, user?: AuthUser): Promise<PublicQuizDetail> {
     const quiz = await this.findPlayable(quizRef);
     const cover = await this.coverOf(quiz.coverImagePath);
-    const [stats, mine] = await Promise.all([
+    const [stats, mine, images] = await Promise.all([
       this.repo.ratingStats([quiz.id]),
       user ? this.repo.findRating(quiz.id, user.id) : Promise.resolve(null),
+      this.images.resolve(questionImageIds(quiz.questions)),
     ]);
-    return toPublicQuizDetail(quiz, {
+    return toPublicQuizDetail(quiz, images, {
       cover,
       rating: stats.get(quiz.id),
       myRating: mine?.stars ?? null,
@@ -140,6 +145,7 @@ export class PublicQuizzesService {
    * - questionIndex ngoài số câu thì VALIDATION_FAILED kèm fieldErrors [{ field: 'questionIndex' }];
    * - mọi dạng câu (SCRUM-283): câu trả lời là `response`, không có thì `{ choice }`; thiếu hoặc sai cấu trúc so với
    *   dạng câu (validateAnswerValue) thì VALIDATION_FAILED kèm fieldErrors [{ field: 'response' }];
+   * - lựa chọn chỉ có ảnh (để trống chữ) chọn và chấm như lựa chọn khác: chấm theo vị trí, không theo chữ;
    * - chấm bằng gradeAnswer trên toPracticeSnapshot (cùng thứ tự trộn với GET /public-quizzes/{id}), giống bài giao
    *   và live; câu đã xuất bản mà thiếu đáp án thì QUIZ_INVALID, không chấm bừa;
    * - trả { correct, grade, correctIndex, correctAnswer, explanation } của đúng câu đó, không gửi đáp án hay giải

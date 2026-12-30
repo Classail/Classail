@@ -17,6 +17,7 @@ import {
   type PublicQuizzesRepository,
 } from './public-quizzes.repository';
 import { PublicQuizzesService } from './public-quizzes.service';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import { QUIZ_COVER_IMAGE_STORE } from '../quizzes/quiz-cover.image-store';
 
 // Mẫu unit test cho service: repository là đối tượng giả (jest.fn), không cần database.
@@ -50,6 +51,7 @@ const question = (patch: Partial<Question> = {}): Question => ({
   position: 0,
   type: 'SINGLE_CHOICE',
   details: null,
+  media: null,
   text: 'Chiều cao của cây AVL có n nút là?',
   options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
   correctIndex: 1,
@@ -103,6 +105,13 @@ const publicQuiz = (
   ...patch,
 });
 
+const signedImage = (imageId: string) => ({
+  url: `https://kho.test/${imageId.replace('anh', 'tep')}.webp?chu-ky=1`,
+  urlExpiresAt: new Date(NOW.getTime() + 4 * 3_600_000).toISOString(),
+  width: 1600,
+  height: 900,
+});
+
 async function setup() {
   const repo: jest.Mocked<PublicQuizzesRepository> = {
     listPublic: jest.fn(),
@@ -125,6 +134,13 @@ async function setup() {
     copy: jest.fn(),
     remove: jest.fn(),
   };
+  // Ảnh trong câu hỏi (RB-155): tệp khác imageId như kho thật.
+  const images = {
+    resolve: jest.fn(
+      async (ids: readonly string[]) =>
+        new Map(ids.map((id) => [id, signedImage(id)])),
+    ),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       PublicQuizzesService,
@@ -133,9 +149,10 @@ async function setup() {
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: ConfigService, useValue: { get: jest.fn() } },
       { provide: QUIZ_COVER_IMAGE_STORE, useValue: covers },
+      { provide: QuestionImagesService, useValue: images },
     ],
   }).compile();
-  return { service: moduleRef.get(PublicQuizzesService), repo, covers };
+  return { service: moduleRef.get(PublicQuizzesService), repo, covers, images };
 }
 
 /** Prisma giả để kiểm tra truy vấn repository dựng ra; không chứng minh Postgres thật lọc đúng. */
@@ -1343,4 +1360,93 @@ describe('Mở trang tự chơi theo slug (RB-152)', () => {
       expect(repo.findById).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('PublicQuizzesService ảnh trong câu hỏi (SCRUM-178, RB-155 đến RB-157)', () => {
+  /** Lựa chọn C (đáp án đúng) chỉ có ảnh, để trống chữ. */
+  const withImages = () =>
+    question({
+      options: ['Cây A', 'Cây B', '', 'Cây D'],
+      correctIndex: 2,
+      media: {
+        image: { imageId: 'anh-0', alt: 'Bốn cây nhị phân' },
+        optionImages: [
+          null,
+          { imageId: 'anh-0b', alt: '' },
+          { imageId: 'anh-0c', alt: 'Cây cân bằng' },
+          null,
+        ],
+      },
+    });
+  const essay = () =>
+    question({
+      id: '22222222-2222-4222-8222-222222222223',
+      position: 1,
+      type: 'TRUE_FALSE',
+      options: [],
+      correctIndex: null,
+      details: { correct: true },
+      media: { image: { imageId: 'anh-1', alt: '' } },
+    });
+  const plain = () =>
+    question({ id: '22222222-2222-4222-8222-222222222224', position: 2 });
+
+  it('get: đủ ảnh đúng vị trí, lấy một lượt cho cả quiz, không có imageId; câu không ảnh giữ dạng cũ (TC-11, TC-16)', async () => {
+    const { service, repo, images } = await setup();
+    repo.findById.mockResolvedValue(
+      publicQuiz({ questions: [withImages(), essay(), plain()] }),
+    );
+    const detail = await service.get(QUIZ_ID);
+    expect(detail.questions).toStrictEqual([
+      {
+        index: 0,
+        text: 'Chiều cao của cây AVL có n nút là?',
+        options: ['Cây A', 'Cây B', '', 'Cây D'],
+        image: { ...signedImage('anh-0'), alt: 'Bốn cây nhị phân' },
+        optionImages: [
+          null,
+          { ...signedImage('anh-0b'), alt: '' },
+          { ...signedImage('anh-0c'), alt: 'Cây cân bằng' },
+          null,
+        ],
+      },
+      {
+        index: 1,
+        type: 'TRUE_FALSE',
+        text: 'Chiều cao của cây AVL có n nút là?',
+        image: { ...signedImage('anh-1'), alt: '' },
+      },
+      {
+        index: 2,
+        text: 'Chiều cao của cây AVL có n nút là?',
+        options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+      },
+    ]);
+    expect(images.resolve.mock.calls).toEqual([
+      [['anh-0', 'anh-0b', 'anh-0c', 'anh-1']],
+    ]);
+    expect(JSON.stringify(detail)).not.toMatch(/imageId|anh-|correct/);
+  });
+
+  it('answerPractice: lựa chọn chỉ có ảnh vẫn chấm được, không lấy ảnh', async () => {
+    const { service, repo, images } = await setup();
+    repo.findById.mockResolvedValue(publicQuiz({ questions: [withImages()] }));
+    const result = await service.answerPractice(undefined, QUIZ_ID, {
+      questionIndex: 0,
+      choice: 2,
+    });
+    expect(result).toMatchObject({ correct: true, correctIndex: 2 });
+    expect(JSON.stringify(result)).not.toMatch(/image/i);
+    expect(images.resolve).not.toHaveBeenCalled();
+  });
+
+  it('list: không lấy ảnh trong câu hỏi', async () => {
+    const { service, repo, images } = await setup();
+    repo.listPublic.mockResolvedValue({
+      items: [publicQuizListItem()],
+      total: 1,
+    });
+    await service.list({});
+    expect(images.resolve).not.toHaveBeenCalled();
+  });
 });

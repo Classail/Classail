@@ -2,13 +2,14 @@ import { Injectable } from '@nestjs/common';
 import {
   QUESTION_IMPORT_LIMITS,
   QUIZ_MAX_QUESTIONS,
-  type AnyQuestionInput,
+  type QuestionDraft,
   type QuestionImportFormat,
   type QuestionImportPreview,
   type QuizDetail,
 } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
+import { questionImageIds } from '../../common/questions';
 import { QuestionImportParser } from './quiz-import.parser';
 import { QuizzesPolicy } from './quizzes.policy';
 import { QuizzesService } from './quizzes.service';
@@ -84,7 +85,8 @@ export class QuizImportService {
   /**
    * POST /quizzes/{id}/import — thêm câu vào cuối quiz nháp đang mở.
    * Quy tắc: quiz phải là nháp của người gọi (quizzes.get); tổng số câu không vượt giới hạn RB-01; còn issue thì
-   * không thêm câu nào; lưu bằng quizzes.save kèm version gửi lên (VERSION_CONFLICT nếu lệch).
+   * không thêm câu nào; lưu bằng quizzes.save kèm version gửi lên (VERSION_CONFLICT nếu lệch). Câu đang có giữ ảnh,
+   * câu từ file không có ảnh (RB-155).
    */
   async importIntoQuiz(
     user: AuthUser,
@@ -157,13 +159,14 @@ export class QuizImportService {
   }
 }
 
-/** Câu mặc định do QuizzesService.create sinh ra: một đáp án, chưa nhập nội dung, lựa chọn hay đáp án đúng. */
-function isBlankDefaultQuestion(question: AnyQuestionInput): boolean {
+/** Câu mặc định do QuizzesService.create sinh ra: một đáp án, chưa nhập nội dung, lựa chọn, đáp án đúng hay gắn ảnh. */
+function isBlankDefaultQuestion(question: QuestionDraft): boolean {
   if (question.type !== undefined && question.type !== 'SINGLE_CHOICE')
     return false;
   return (
     question.text.trim() === '' &&
     question.options.every((option) => option.trim() === '') &&
-    question.correctIndex === null
+    question.correctIndex === null &&
+    questionImageIds([question]).length === 0
   );
 }

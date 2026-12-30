@@ -14,8 +14,11 @@ import {
 import { defaultScorer } from '../../common/scoring';
 import {
   appendFillInAcceptedAnswer,
+  questionImageIds,
+  toPlayerMedia,
   toQuestionSnapshot,
   toQuestionForPlayer as questionForPlayer,
+  type QuestionImageMap,
 } from '../../common/questions';
 import type {
   AcceptedAnswerRegradeResult,
@@ -66,6 +69,10 @@ import type {
 } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
+import {
+  LIVE_READ_IMAGE_WAIT_MS,
+  QuestionImagesService,
+} from '../question-images/question-images.service';
 import type {
   AddLiveAcceptedAnswerDto,
   CreateLiveDto,
@@ -369,6 +376,9 @@ export function resolveAvatar(avatar?: AvatarInput): AvatarInput {
  *   kết thúc phiên khi mọi người đã xong (RB-39). Màn chủ phiên (getHostView, listParticipants, end) bù cả phòng
  *   bằng syncAuto. Đường của người chơi (getMyState, answer) chỉ bù chính người gọi bằng syncAutoFor; việc cần cả
  *   phòng (mọi người đã xong chưa) dùng truy vấn đếm trong endIfAllDone, không tải danh sách (SCRUM-289).
+ * - Ảnh trong câu hỏi (RB-155 đến RB-157): bản chụp chỉ có imageId, alt; mọi chỗ trả câu hỏi (REST lẫn tín hiệu) lấy
+ *   URL qua imagesOf và không trả imageId. Lượt đọc trạng thái chỉ lấy ảnh của câu đang hiện. Kho ảnh lỗi hay treo
+ *   không chặn thao tác nào (RB-156): QuestionImagesService.resolve không ném lỗi và có hạn chờ.
  * - Chuyển trạng thái phiên đi qua LIVE_TRANSITIONS (RB-05); khác biệt hai chế độ nằm trong ADVANCE_STRATEGIES.
  *
  * Mẫu đã làm: findHostedSession, findMe, emitChanged (dòng đầu các hàm TODO đã gọi sẵn).
@@ -388,6 +398,7 @@ export class LiveService {
     private readonly clock: ClockService,
     private readonly events: EventEmitter2,
     private readonly plans: PlansService,
+    private readonly images: QuestionImagesService,
   ) {}
 
   // ---------- Chủ phiên ----------
@@ -408,7 +419,9 @@ export class LiveService {
    * - CLASS: lớp phải có (CLASS_NOT_FOUND), chưa lưu trữ (CLASS_ARCHIVED); policy.assertCanCreateForClass
    *   (chủ lớp; RB-21, RB-46). Gói của chỗ chứa lớp: thiếu CLASS_LIVE thì PLAN_FEATURE_REQUIRED (RB-134), READ_ONLY thì PLAN_READ_ONLY, đủ
    *   số phiên live lớp đang mở (WAITING, RUNNING) thì PLAN_LIMIT_REACHED (RB-117).
-   * - Chụp câu hỏi theo position thành QuestionSnapshot[] (RB-04); sửa quiz sau đó không đổi phiên.
+   * - Chụp câu hỏi theo position thành QuestionSnapshot[] (RB-04); sửa quiz sau đó không đổi phiên. Ảnh chụp theo
+   *   imageId, alt (RB-157), kể cả quiz công khai của người khác; lựa chọn có ảnh được để trống chữ. Tạo xong thì nạp
+   *   trước URL ảnh ở nền (warmImages), không giữ response.
    * - questionDuration 10 đến 300 giây đã kiểm ở DTO (RB-25), mặc định 30; advanceMode mặc định TEACHER (RB-37,
    *   RB-38); speedScoring mặc định false (RB-110). Ba giá trị này đổi được trong sảnh khi còn WAITING (update).
    * - PIN: newPin() lặp tới khi repo.isPinInUse trả false (RB-06). Phiên mới ở WAITING, resumed = false.
@@ -493,6 +506,7 @@ export class LiveService {
           session.id,
           session.classroom?.orgId ?? null,
         );
+        this.warmImages(snapshot);
         return { id: session.id, pin, resumed: false };
       } catch (error) {
         if (!(error instanceof Error) || error.message !== 'PIN_IN_USE')
@@ -516,20 +530,27 @@ export class LiveService {
    *   câu đã khoá hoặc phiên đã kết thúc (RB-16).
    * - serverTime = clock.now() (NFR-09), lấy TRƯỚC mọi lượt đọc: dữ liệu trong phản hồi không bao giờ cũ hơn
    *   serverTime, nên phản hồi đọc trước một thay đổi luôn có serverTime nhỏ hơn tín hiệu của thay đổi đó và máy
-   *   khách bỏ được theo thứ tự serverTime (ADR-0003 mục 2, ADR-0016). Dựng bằng toLiveHostView.
+   *   khách bỏ được theo thứ tự serverTime (ADR-0003 mục 2, ADR-0016). Dựng bằng toLiveHostView. Vì mốc lấy trước,
+   *   ảnh chỉ được chờ LIVE_READ_IMAGE_WAIT_MS: chờ lâu thì đồng hồ của máy khách lệch.
+   * - currentQuestion có ảnh của đúng câu đang hiện, không có imageId (RB-157).
    */
   async getHostView(user: AuthUser, sessionId: string): Promise<LiveHostView> {
     const now = this.clock.now();
     let session = await this.findHostedSession(user, sessionId);
     if (session.advanceMode === 'AUTO') session = await this.syncAuto(session);
-    // Hai truy vấn đếm độc lập: chạy song song để bớt một lượt đi về database.
-    const [participants, counted] = await Promise.all([
+    // Hai truy vấn đếm và lượt lấy ảnh độc lập: chạy song song để bớt lượt đi về database.
+    const [participants, counted, images] = await Promise.all([
       this.repo.countActiveParticipants(session.id),
       session.advanceMode === 'AUTO'
         ? this.repo.countUnfinished(session.id)
         : session.currentIndex === null
           ? 0
           : this.repo.countAnswers(session.id, session.currentIndex),
+      this.imagesOf(
+        session,
+        session.advanceMode === 'TEACHER' ? session.currentIndex : null,
+        LIVE_READ_IMAGE_WAIT_MS,
+      ),
     ]);
     const answeredCount =
       session.advanceMode === 'AUTO' ? participants - counted : counted;
@@ -549,6 +570,7 @@ export class LiveService {
         revealAnswer: session.status === 'ENDED' || (!!endsAt && now >= endsAt),
       },
       now,
+      images,
     );
   }
 
@@ -622,12 +644,15 @@ export class LiveService {
    * - Cần ít nhất một người chưa bị loại (repo.countActiveParticipants, LIVE_NO_PARTICIPANTS, RB-08).
    * - repo.startSession(id, advanceMode, clock.now()): TEACHER mở câu 0; AUTO giao câu 0 cho từng người cùng
    *   mốc (RB-38). Trả false (bấm lặp đồng thời) thì LIVE_ALREADY_STARTED.
+   * - Câu 0 có ảnh: lấy URL sau khi qua các kiểm tra và TRƯỚC khi lấy mốc bắt đầu, để thời gian ký không ăn vào giờ làm
+   *   bài. Lượt ký có thể tới vài giây khi kho chậm nên đọc lại phiên sau đó: cài đặt vừa đổi ở tab khác (chế độ, thời
+   *   lượng) phải được dùng. Ảnh các câu sau nạp ở nền sau khi ghi (warmImages).
    * - Từ đây không nhận người mới (RB-07), không đổi nhân vật (RB-36), không loại người (RB-41).
    * - emitChanged 'session.started' (TEACHER thêm 'question.opened'), kèm trạng thái chung của câu 0 vừa mở để cả
    *   phòng đổi màn ngay (ADR-0016). Trả như getHostView.
    */
   async start(user: AuthUser, sessionId: string): Promise<LiveHostView> {
-    const session = await this.findHostedSession(user, sessionId);
+    let session = await this.findHostedSession(user, sessionId);
     if (session.status === 'ENDED')
       throw new AppError('LIVE_ENDED', 'Phiên đã kết thúc.');
     assertTransition(
@@ -641,6 +666,11 @@ export class LiveService {
         'LIVE_NO_PARTICIPANTS',
         'Cần ít nhất một người tham gia.',
       );
+    const images = await this.imagesOf(session, 0);
+    if (images.size > 0) {
+      session = await this.findHostedSession(user, sessionId);
+      this.assertWaiting(session.status);
+    }
     const startedAt = this.clock.now();
     if (
       !(await this.repo.startSession(sessionId, session.advanceMode, startedAt))
@@ -652,8 +682,9 @@ export class LiveService {
       sessionId,
       session.classroom?.orgId ?? null,
     );
+    this.warmImages(readSnapshot(session));
     // Cả hai chế độ đều mở câu 0 cho mọi người cùng mốc startedAt (RB-38), nên trạng thái chung đúng với cả phòng.
-    const state = toOpenedSignalState(session, 0, startedAt);
+    const state = toOpenedSignalState(session, 0, startedAt, images);
     this.emitChanged(sessionId, 'session.started', undefined, { state });
     if (session.advanceMode === 'TEACHER')
       this.emitChanged(sessionId, 'question.opened', undefined, { state });
@@ -670,6 +701,8 @@ export class LiveService {
    * - dto.fromIndex khác currentIndex (bấm lặp, gửi lại) thì trả trạng thái hiện tại, không chuyển (AC-03).
    * - repo.openNextQuestion(id, fromIndex, clock.now()) so sánh rồi ghi; false (hai lần bấm đồng thời) thì cũng trả
    *   trạng thái hiện tại.
+   * - URL ảnh của câu sắp mở lấy sau khi qua các kiểm tra và TRƯỚC khi lấy mốc mở câu, để thời gian ký không ăn vào giờ
+   *   làm bài. Phiên đổi trong lúc ký (bấm lặp, kết thúc) thì lượt ghi so sánh ở trên trượt nên vẫn chỉ chuyển một câu.
    * - emitChanged 'question.opened' (hoặc 'session.ended'), kèm trạng thái chung của câu vừa mở (ADR-0016). Trả như
    *   getHostView.
    */
@@ -694,6 +727,7 @@ export class LiveService {
       throw new AppError('LIVE_NOT_RUNNING', 'Chưa mở câu hỏi.');
     if (session.currentIndex + 1 >= readSnapshot(session).length)
       return this.end(user, sessionId);
+    const images = await this.imagesOf(session, dto.fromIndex + 1);
     const openedAt = this.clock.now();
     if (await this.repo.openNextQuestion(sessionId, dto.fromIndex, openedAt)) {
       this.audit(
@@ -703,7 +737,12 @@ export class LiveService {
         session.classroom?.orgId ?? null,
       );
       this.emitChanged(sessionId, 'question.opened', undefined, {
-        state: toOpenedSignalState(session, dto.fromIndex + 1, openedAt),
+        state: toOpenedSignalState(
+          session,
+          dto.fromIndex + 1,
+          openedAt,
+          images,
+        ),
       });
     }
     return this.getHostView(user, sessionId);
@@ -1391,6 +1430,7 @@ export class LiveService {
    * - Mỗi câu của bản chụp một item như AttemptResult.items: câu trả lời đã gửi (null nếu chưa trả lời), grade theo
    *   live_answers.correct (đã chấm lại nếu có, RB-104), correctAnswer (correctAnswerOf), explanation của bản chụp
    *   (null nếu không có). score, correctCount theo live_answers (RB-17), khớp hàng của tôi ở bảng xếp hạng.
+   * - Câu có ảnh thì item kèm ảnh của câu và lựa chọn, không có imageId (RB-157); lấy một lượt cho cả bản chụp.
    */
   async getMyResult(
     sessionId: string,
@@ -1408,6 +1448,7 @@ export class LiveService {
       );
 
     const questions = readSnapshot(session);
+    const images = await this.images.resolve(questionImageIds(questions));
     const answers = new Map(
       me.answers.map((answer) => [answer.questionIndex, answer]),
     );
@@ -1421,6 +1462,7 @@ export class LiveService {
             : null
         : null;
       const explanation = question.explanation ?? null;
+      const media = toPlayerMedia(question, images);
       const legacy = questionTypeOf(question) === 'SINGLE_CHOICE';
       if (legacy && 'options' in question && 'correctIndex' in question) {
         return {
@@ -1439,6 +1481,7 @@ export class LiveService {
           correctIndex: question.correctIndex,
           correctAnswer: correctAnswerOf(question),
           explanation,
+          ...media,
         };
       }
       return {
@@ -1455,6 +1498,7 @@ export class LiveService {
           : ('BLANK' as const),
         correctAnswer: correctAnswerOf(question),
         explanation,
+        ...media,
       };
     });
 
@@ -1477,10 +1521,11 @@ export class LiveService {
    * Quy tắc:
    * - findMe (PARTICIPANT_NOT_FOUND). Người đã bị loại vẫn đọc được, kicked = true để màn hình báo (RB-41).
    * - Chế độ tự động bù tiến độ theo giờ máy chủ; refresh không đặt lại timer (RB-26, RB-38).
-   * - question từ strategy.currentQuestion, không có correctIndex (RB-16); questionEndsAt theo mốc máy chủ.
+   * - question từ strategy.currentQuestion, không có correctIndex (RB-16), có ảnh của đúng câu đó, không có imageId
+   *   (RB-157; cả phòng dùng chung URL trong đệm); questionEndsAt theo mốc máy chủ.
    * - myChoice: lựa chọn đã gửi cho câu hiện tại, không kèm đúng sai. serverTime = clock.now() (NFR-09), lấy TRƯỚC
    *   mọi lượt đọc như getHostView: phản hồi đọc trước một lần chuyển câu luôn có serverTime nhỏ hơn tín hiệu của
-   *   lần chuyển câu đó, nên không đè được trạng thái mới ở máy khách (ADR-0016).
+   *   lần chuyển câu đó, nên không đè được trạng thái mới ở máy khách (ADR-0016). Ảnh cũng chỉ chờ như getHostView.
    * - lastResult (ngoại lệ RB-16, AC-58): chỉ khi strategy.revealsOutcome (TEACHER: có câu hiện tại và câu đó đã
    *   khoá theo isLocked, RB-26; AUTO luôn false, RB-39). Không kèm điểm, hạng hay giải thích (RB-28, RB-103).
    * - Dựng bằng toParticipantState.
@@ -1497,6 +1542,11 @@ export class LiveService {
     ({ session, me } = await this.syncAutoFor(session, me, token));
     const strategy = ADVANCE_STRATEGIES[session.advanceMode];
     const current = strategy.currentQuestion(session, me, now);
+    const images = await this.imagesOf(
+      session,
+      current?.index,
+      LIVE_READ_IMAGE_WAIT_MS,
+    );
     return toParticipantState(
       session,
       me,
@@ -1506,6 +1556,7 @@ export class LiveService {
       },
       current,
       now,
+      images,
       strategy.revealsOutcome(session, me, now),
     );
   }
@@ -1576,9 +1627,9 @@ export class LiveService {
    * - Không trả đúng sai (RB-16). answeredAt là ISO của bản đã lưu.
    * - Trả kèm `state` như getMyState ngay sau khi ghi (cả ACCEPTED lẫn DUPLICATE) để máy khách không phải gọi thêm
    *   GET …/participants/me; chế độ tự động nhờ đó nhận luôn câu kế tiếp (RB-38, ADR-0016). Chế độ giáo viên ghi lần
-   *   đầu thì dựng `state` từ dữ liệu vừa đọc cộng đáp án vừa ghi, không đọc lại database; các trường hợp còn lại
-   *   (tự động, DUPLICATE) gọi getMyState. Đáp án đã ghi rồi nên đọc trạng thái lỗi thì bỏ `state`, không làm hỏng
-   *   response: máy khách tự gọi GET như trước.
+   *   đầu thì dựng `state` từ dữ liệu vừa đọc cộng đáp án vừa ghi, không đọc lại phiên hay người chơi (chỉ lấy ảnh của
+   *   câu, thường đã có trong đệm); các trường hợp còn lại (tự động, DUPLICATE) gọi getMyState. Đáp án đã ghi rồi nên
+   *   đọc trạng thái lỗi thì bỏ `state`, không làm hỏng response: máy khách tự gọi GET như trước.
    */
   async answer(
     sessionId: string,
@@ -1589,18 +1640,17 @@ export class LiveService {
     const {
       response,
       notifyHost,
-      state: built,
+      readState = () => this.getMyState(sessionId, token),
     } = await this.recordAnswer(sessionId, token, questionIndex, dto);
-    // Báo chủ phiên (một truy vấn đếm ở chế độ giáo viên) chạy song song với lượt đọc trạng thái khi còn phải đọc.
-    // Chờ cả hai để tín hiệu luôn phát trước khi response về: thứ tự xác định, đổi lại một lượt đi về database.
+    // Báo chủ phiên (một truy vấn đếm ở chế độ giáo viên) chạy song song với lượt lấy trạng thái: kho ảnh chậm không giữ
+    // lại tín hiệu của chủ phiên. Chờ cả hai để tín hiệu luôn phát trước khi response về: thứ tự xác định, đổi lại một lượt đi về database.
     const [state] = await Promise.all([
-      built ??
-        this.getMyState(sessionId, token).catch((e: unknown) => {
-          this.logger.warn(
-            `Đã ghi đáp án nhưng không đọc được trạng thái sau khi ghi (phiên ${sessionId}): ${errorLabel(e)}`,
-          );
-          return undefined;
-        }),
+      readState().catch((e: unknown) => {
+        this.logger.warn(
+          `Đã ghi đáp án nhưng không đọc được trạng thái sau khi ghi (phiên ${sessionId}): ${errorLabel(e)}`,
+        );
+        return undefined;
+      }),
       notifyHost?.(),
     ]);
     return state ? { ...response, state } : response;
@@ -1608,8 +1658,8 @@ export class LiveService {
 
   /**
    * Phần kiểm tra và ghi của answer(). Trả response chưa kèm `state` và việc báo chủ phiên còn phải làm (null khi
-   * không phát answer.received: DUPLICATE, hoặc phiên vừa tự kết thúc và đã phát session.ended). `state` chỉ có khi
-   * dựng được ngay từ dữ liệu trong bộ nhớ (chế độ giáo viên, ghi lần đầu); không có thì answer() gọi getMyState.
+   * không phát answer.received: DUPLICATE, hoặc phiên vừa tự kết thúc và đã phát session.ended). `readState` chỉ có khi
+   * dựng được trạng thái từ dữ liệu trong bộ nhớ (chế độ giáo viên, ghi lần đầu); không có thì answer() gọi getMyState.
    */
   private async recordAnswer(
     sessionId: string,
@@ -1619,7 +1669,7 @@ export class LiveService {
   ): Promise<{
     response: LiveAnswerResponse;
     notifyHost: (() => Promise<void>) | null;
-    state?: ParticipantStateView;
+    readState?: () => Promise<ParticipantStateView>;
   }> {
     // Mốc trước mọi lượt đọc: serverTime của `state` dựng trong bộ nhớ, để dữ liệu không bao giờ cũ hơn mốc (getMyState).
     const readAt = this.clock.now();
@@ -1745,14 +1795,19 @@ export class LiveService {
         : () => this.emitAnswered(answeredIn, questionIndex),
       ...(action.kind === 'STAY'
         ? {
-            state: toParticipantState(
-              answeredIn,
-              answered,
-              { currentIndex: current.index, finished: !!me.finishedAt },
-              current,
-              readAt,
-              strategy.revealsOutcome(answeredIn, answered, now),
-            ),
+            readState: async () =>
+              toParticipantState(
+                answeredIn,
+                answered,
+                {
+                  currentIndex: current.index,
+                  finished: !!answered.finishedAt,
+                },
+                current,
+                readAt,
+                await this.imagesOf(answeredIn, current.index),
+                strategy.revealsOutcome(answeredIn, answered, now),
+              ),
           }
         : {}),
     };
@@ -1787,6 +1842,27 @@ export class LiveService {
   }
 
   // ---------- Hàm dùng chung ----------
+
+  /** URL ảnh của câu `index` trong bản chụp; không có câu đó hay câu không có ảnh thì Map rỗng, không gọi database. */
+  private imagesOf(
+    session: Pick<LiveSession, 'questions'>,
+    index: number | null | undefined,
+    maxWaitMs?: number,
+  ): Promise<QuestionImageMap> {
+    const snapshot =
+      index === null || index === undefined
+        ? undefined
+        : readSnapshot(session)[index];
+    return this.images.resolve(
+      snapshot ? questionImageIds([snapshot]) : [],
+      maxWaitMs,
+    );
+  }
+
+  /** Nạp trước URL ảnh của cả bản chụp vào đệm dùng chung ở nền: chuyển câu không phải chờ ký. Không ai chờ, không ném. */
+  private warmImages(snapshot: readonly AnyQuestionSnapshot[]): void {
+    this.images.resolve(questionImageIds(snapshot)).catch(() => undefined);
+  }
 
   private assertWaiting(status: LiveSessionStatus): void {
     if (status === 'RUNNING')

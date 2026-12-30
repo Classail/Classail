@@ -27,7 +27,11 @@ import type { Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
-import { shuffledIndexes, toQuestionSnapshot } from '../../common/questions';
+import {
+  questionImageIds,
+  shuffledIndexes,
+  toQuestionSnapshot,
+} from '../../common/questions';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
 import type {
@@ -112,8 +116,9 @@ export class PaperExamsService {
    *   quét và công bố được khi gói hết hạn.
    * - Quiz của người gọi (NOT_OWNER), đã xuất bản (QUIZ_NOT_PUBLISHED, RB-03).
    * - Chụp câu bằng toQuestionSnapshot (common/questions.ts); chỉ giữ dạng trong PAPER_QUESTION_TYPES, câu khác
-   *   ghi vào excluded { quizIndex, type, text } (RB-47). Không còn câu nào: PAPER_EXAM_NO_QUESTIONS; nhiều hơn
-   *   PAPER_LIMITS.capacity[layout]: PAPER_EXAM_TOO_MANY_QUESTIONS (gợi ý chọn bố cục lớn hơn).
+   *   ghi vào excluded { quizIndex, type, text } (RB-47). Câu có ảnh ở câu hay lựa chọn cũng vào excluded vì đề giấy
+   *   không in ảnh, nên bản chụp không có ảnh. Không còn câu nào: PAPER_EXAM_NO_QUESTIONS, có câu bị loại vì ảnh thì
+   *   thông báo nói rõ; nhiều hơn PAPER_LIMITS.capacity[layout]: PAPER_EXAM_TOO_MANY_QUESTIONS (gợi ý chọn bố cục lớn hơn).
    * - title mặc định là tên quiz; mã đề sinh bằng buildVersions; trạng thái DRAFT.
    */
   async create(
@@ -144,20 +149,27 @@ export class PaperExamsService {
     const questions: AnyQuestionSnapshot[] = [];
     const excluded: { quizIndex: number; type: string; text: string }[] = [];
 
+    let excludedForImages = false;
+
     quiz.questions.forEach((q, quizIndex) => {
       const snapshot = toQuestionSnapshot(q);
       const type = questionTypeOf(snapshot);
-      if (PAPER_QUESTION_TYPES.includes(type)) {
+      const printableType = PAPER_QUESTION_TYPES.includes(type);
+      const hasImages = questionImageIds([snapshot]).length > 0;
+      if (printableType && !hasImages) {
         questions.push(snapshot);
       } else {
         excluded.push({ quizIndex, type, text: q.text });
+        excludedForImages ||= printableType;
       }
     });
 
     if (questions.length === 0)
       throw new AppError(
         'PAPER_EXAM_NO_QUESTIONS',
-        'Quiz không có câu nào in được trên phiếu (chỉ nhận trắc nghiệm một đáp án, nhiều đáp án và Đúng/Sai).',
+        excludedForImages
+          ? 'Quiz không có câu nào in được trên phiếu: đề giấy chưa in được câu có ảnh ở câu hỏi hay lựa chọn.'
+          : 'Quiz không có câu nào in được trên phiếu (chỉ nhận trắc nghiệm một đáp án, nhiều đáp án và Đúng/Sai).',
       );
 
     const capacity = PAPER_LIMITS.capacity[dto.layout];

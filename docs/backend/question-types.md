@@ -32,7 +32,9 @@ Migration `20261121120000_question_types_and_paper_exams` thêm hai cột, khôn
 
 Cột `explanation` (migration `20261202170000_question_explanation`, BRD v1.0 RB-103): giải thích đáp án tuỳ chọn cho mọi dạng, tối đa 1000 ký tự (`QUESTION_EXPLANATION_MAX_LENGTH`), null khi không có. Hợp đồng: `explanation?: string | null` trên `AnyQuestionInput` và `AnyQuestionSnapshot` (kiểu `QuestionExplanation`); `AnyQuestionForPlayer` không bao giờ có trường này. Chụp vào bản chụp khi mở hoạt động; người học chỉ nhận sau khi công bố (RB-16).
 
-Không đọc ghi `details` trực tiếp: dùng `toQuestionData` (nội dung soạn → hàng), `toQuestionInput` (hàng → nội dung soạn), `toQuestionSnapshot` (hàng → bản chụp), `toQuestionForPlayer` (bản chụp → câu gửi người làm) ở `apps/api/src/common/questions.ts`.
+Cột `media` (migration `20261230150000_question_images`, BRD v1.0 RB-155, DR-42): ảnh của câu và của từng lựa chọn, `{ image?: { imageId, alt }, optionImages?: [{ imageId, alt } | null, …] }`, null khi không có ảnh. `optionImages` đủ 4 phần tử, chỉ ở `SINGLE_CHOICE`, `MULTIPLE_CHOICE`. `imageId` trỏ tới bảng `question_images` (quiz gốc, đường dẫn tệp, kích thước, `last_used_at`); URL ký không bao giờ được lưu. Bảng này gắn với quiz gốc, kể cả ảnh tải lúc soạn bản sửa; xoá quiz thì `quiz_id` về null. Quiz nhân bản có dòng riêng dùng chung đường dẫn tệp.
+
+Không đọc ghi `details`, `media` trực tiếp: dùng `toQuestionData` (nội dung soạn → hàng), `toQuestionInput` (hàng → nội dung soạn), `toQuestionSnapshot` (hàng → bản chụp), `toQuestionForPlayer` (bản chụp → câu gửi người làm), `mediaOf` (ảnh của hàng hay bản chụp) ở `apps/api/src/common/questions.ts`.
 
 Câu trả lời: `attempt_answers` và `live_answers` thêm cột `response` (`AnswerValue`). Dạng chọn một (`SINGLE_CHOICE`, `TRUE_FALSE`, `POLL`) vẫn ghi `choice` như cũ, `response` null; dạng khác ghi `response`, `choice` null. `live_answers.correct` null với dạng không chấm.
 
@@ -41,6 +43,8 @@ Câu trả lời: `attempt_answers` và `live_answers` thêm cột `response` (`
 `toQuestionSnapshot` chạy khi mở hoạt động (RB-04). Sắp xếp và ghép cặp trộn một lần ở đây và lưu vào bản chụp (`displayOrder`, `rightOrder`), nên mọi người cùng hoạt động thấy cùng thứ tự và máy chủ chấm lại được bất cứ lúc nào (RB-17a). `SINGLE_CHOICE` giữ đúng dạng `QuestionSnapshot` cũ, không thêm `type`.
 
 Câu gửi người làm (`AnyQuestionForPlayer`) không có đáp án và không có thứ tự gốc (RB-16). Test `câu gửi người làm không có đáp án ở mọi dạng` ở `common/questions.spec.ts` kiểm tra việc này.
+
+Ảnh chép vào bản chụp ở `image`, `optionImages` (chỉ `imageId`, `alt`), nên đổi ảnh ở quiz không đổi hoạt động đã mở (RB-157); câu không có ảnh giữ dạng cũ. `toQuestionInput` và `toQuestionForPlayer` không trả ảnh: service lấy URL một lượt bằng `QuestionImagesService.resolve(questionImageIds(câu))`, rồi mapper ghép `toPlayerMedia` (người làm, kết quả, báo cáo; không có `imageId`) hoặc `toOwnerMedia` (chủ quiz, quản trị nền tảng). Thêm bảng mới giữ bản chụp câu hỏi thì thêm vào `SNAPSHOT_TABLES` của việc dọn ảnh (`question-images.prisma-repository.ts`), không thì ảnh của hoạt động đó bị dọn.
 
 ## 4. Chấm
 
@@ -70,6 +74,7 @@ F9 (BR-TEA-14, RB-61) đọc file ở API (`QuestionImportParser`, `apps/api/src
 - **JSON:** mảng `AnyQuestionInput`, giống body của `PUT /quizzes/{id}`.
 - **CSV (UTF-8) và Excel (trang tính đầu):** dòng đầu là tiêu đề, đúng tên cột ở `QUESTION_IMPORT_COLUMNS`.
 - **Giải thích đáp án (RB-103):** nhập, xuất giải thích qua tệp làm sau; tệp mẫu và `QUESTION_IMPORT_COLUMNS` chưa có cột giải thích.
+- **Ảnh (RB-155):** tệp nhập, xuất không kèm ảnh; `image`, `optionImages` trong tệp JSON bị bỏ qua. Nhập nối vào quiz đang có ảnh thì ảnh của các câu cũ giữ nguyên.
 
 | Cột                     | Nội dung                                                                                                                                                          |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

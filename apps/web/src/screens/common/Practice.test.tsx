@@ -735,3 +735,58 @@ it('tải lại ảnh khi đang chơi: chỉ nhận URL mới, giữ bộ câu h
   expect(screen.getByText('Cây này cao 3 tầng.')).toBeInTheDocument();
   expect(screen.getByText('Câu 2 / 2')).toBeInTheDocument();
 });
+
+it('máy chủ chưa có địa chỉ ảnh (about:invalid): bấm Tải lại ảnh thì nhận ảnh của đúng câu đó (RB-157)', async () => {
+  const picture = (url: string, alt: string) => ({
+    url,
+    urlExpiresAt: '1970-01-01T00:00:00.000Z',
+    width: 400,
+    height: 220,
+    alt,
+  });
+  const quizWith = (url: (name: string) => string, text: string) =>
+    baseQuiz([
+      {
+        index: 0,
+        type: 'SINGLE_CHOICE' as const,
+        text,
+        options: ['', 'B', 'C', 'D'],
+        image: picture(url('cau'), 'Cây gốc 30'),
+        optionImages: [picture(url('a'), 'Cây lệch'), null, null, null],
+      },
+    ]);
+  const sources = () => [...document.querySelectorAll('img')].map((i) => i.src);
+  let current = quizWith(() => 'about:invalid', 'Cây nào là cây AVL?');
+  mockQuiz(current);
+  mockedApi.mockImplementation(async () => current);
+  render(<PracticePage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }));
+  await screen.findByText('Cây nào là cây AVL?');
+  const failAll = () =>
+    document.querySelectorAll('img').forEach((img) => fireEvent.error(img));
+
+  // Lần hỏng đầu web tự xin lại. Tác giả vừa xuất bản câu khác ở vị trí đó: không lấy nhầm ảnh.
+  current = quizWith((name) => `https://kho.test/${name}-moi.webp`, 'Câu khác');
+  const calls = mockedApi.mock.calls.length;
+  failAll();
+  await waitFor(() => {
+    expect(mockedApi.mock.calls.length).toBe(calls + 2);
+    expect(sources()).toEqual(['about:invalid', 'about:invalid']);
+  });
+
+  current = quizWith(
+    (name) => `https://kho.test/${name}.webp?sig=1`,
+    'Cây nào là cây AVL?',
+  );
+  failAll();
+  for (const button of await screen.findAllByRole('button', {
+    name: 'Tải lại ảnh',
+  }))
+    fireEvent.click(button);
+  await waitFor(() =>
+    expect(sources()).toEqual([
+      'https://kho.test/cau.webp?sig=1',
+      'https://kho.test/a.webp?sig=1',
+    ]),
+  );
+});

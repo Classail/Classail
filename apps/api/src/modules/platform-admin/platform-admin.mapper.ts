@@ -7,7 +7,11 @@ import type {
   QuizReportReason,
   ReportQueueItem,
 } from '@classail/contracts';
-import { toQuestionInput } from '../../common/questions';
+import {
+  toOwnerMedia,
+  toQuestionInput,
+  type QuestionImageMap,
+} from '../../common/questions';
 import type { AuditLog } from '../../generated/prisma/client';
 import type {
   PendingModerationRow,
@@ -57,8 +61,14 @@ export function toReportQueueItem(row: ReportQueueRow): ReportQueueItem {
   };
 }
 
-/** Không có danh tính người báo cáo (RB-67). */
-export function toPlatformQuizView(q: PlatformQuizRecord): PlatformQuizView {
+/**
+ * Không có danh tính người báo cáo (RB-67). `images` là kết quả QuestionImagesService.resolve cho ảnh của mọi câu; ảnh
+ * trả như QuizDetail vì không qua AI, quản trị xem ở đây khi xét báo cáo (RB-155).
+ */
+export function toPlatformQuizView(
+  q: PlatformQuizRecord,
+  images: QuestionImageMap,
+): PlatformQuizView {
   return {
     id: q.id,
     title: q.title,
@@ -71,6 +81,7 @@ export function toPlatformQuizView(q: PlatformQuizRecord): PlatformQuizView {
     questions: q.questions.map((question) => ({
       id: question.id,
       ...toQuestionInput(question),
+      ...toOwnerMedia(question, images),
     })),
     moderations: q.moderations.map((m) => ({
       id: m.id,

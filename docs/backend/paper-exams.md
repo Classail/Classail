@@ -4,7 +4,7 @@
 
 ## 1. Luồng
 
-1. **Tạo bài (F21):** giảng viên chọn quiz đã xuất bản và lớp, bố cục phiếu (`Q20`, `Q40`, `Q60`), 1 đến 4 mã đề, có trộn câu, trộn lựa chọn hay không. Bài chụp các câu in được (một đáp án, nhiều đáp án, Đúng/Sai); câu khác ghi vào `excludedQuestions` (RB-47).
+1. **Tạo bài (F21):** giảng viên chọn quiz đã xuất bản và lớp, bố cục phiếu (`Q20`, `Q40`, `Q60`), 1 đến 4 mã đề, có trộn câu, trộn lựa chọn hay không. Bài chụp các câu in được (một đáp án, nhiều đáp án, Đúng/Sai); câu khác ghi vào `excludedQuestions` (RB-47). Câu có ảnh, ở câu hay ở lựa chọn (RB-155), cũng vào `excludedQuestions` vì đề giấy chưa in ảnh; bản chụp vì vậy không có ảnh. Không còn câu nào thì `422 PAPER_EXAM_NO_QUESTIONS`, thông báo nói rõ khi nguyên nhân là ảnh.
 2. **Chốt đề và in (F21):** `POST /paper-exams/{id}/lock` chuyển `DRAFT` sang `SCANNING`. In đề theo từng mã đề và phiếu tô (trống hoặc in sẵn họ tên, MSSV cả lớp).
 3. **Quét (F22, web ở mục 8, app giảng viên F27):** mỗi ảnh gửi `POST /paper-exams/{id}/sheets`. API nhận dạng, khớp sinh viên, chấm và lưu. Phiếu chắc chắn thành `CONFIRMED`; phiếu có vấn đề thành `NEEDS_REVIEW` kèm `issues` (RB-50).
 4. **Xem lại (F22, mục 8):** giảng viên mở hàng chờ (`GET …/sheets?status=NEEDS_REVIEW`), xem ảnh, sửa MSSV, mã đề, ô tô, rồi xác nhận hoặc loại.
