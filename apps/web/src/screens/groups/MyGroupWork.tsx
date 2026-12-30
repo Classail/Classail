@@ -21,6 +21,9 @@ import { useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { useLocaleTag, useT } from '@classail/web-core/i18n';
 import { activityLabel } from '../../lib/gradebook';
+import { DueText } from '../../components/DueDate';
+import { dueClosedText } from '../../lib/dueDate';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
@@ -96,6 +99,7 @@ export function MyGroupWork({ group }: { group: MyClassView }) {
   const phone = useIsMobile(768);
   const localeTag = useLocaleTag();
   const t = useT(eGroups);
+  const td = useT(eDue);
   const tl = useT(cLearner);
   const q = useApiQuery(
     ['my-group-work', me?.id, group.id],
@@ -116,9 +120,12 @@ export function MyGroupWork({ group }: { group: MyClassView }) {
     },
     { enabled: !!me },
   );
+  // Máy chủ chưa có hạn nộp thì thiếu `dueAt` ở mọi bài: bảng giữ các cột như trước.
+  const dated = !!q.data?.rows.some((r) => r.assignment?.dueAt !== undefined);
   const heads = [
     t('work.col.title'),
     t('work.col.type'),
+    ...(dated ? [td('label')] : []),
     t('work.col.status'),
     t('mine.grade'),
     '',
@@ -137,6 +144,14 @@ export function MyGroupWork({ group }: { group: MyClassView }) {
     return r.publishedAt
       ? t('mine.published', { type: label, date: dm(r.publishedAt) })
       : label;
+  };
+  const dueOf = (r: Row) => {
+    const a = r.assignment;
+    if (!a) return phone ? null : td('live');
+    if (a.status === 'CLOSED')
+      return a.closedAt ? dueClosedText(a.closedAt) : null;
+    if (!a.dueAt) return phone ? null : td('none');
+    return <DueText dueAt={a.dueAt} prefixed={phone} />;
   };
   const statusOf = (r: Row) => {
     const a = r.assignment;
@@ -210,10 +225,12 @@ export function MyGroupWork({ group }: { group: MyClassView }) {
         <tbody>
           {rows.map((r) => {
             const go = actionOf(r);
+            const due = dated ? dueOf(r) : null;
             return (
               <tr key={r.id}>
                 <td className="md">{r.title}</td>
                 <td className="muted">{typeOf(r)}</td>
+                {dated && (!phone || due) && <td className="muted">{due}</td>}
                 <td>{statusOf(r)}</td>
                 <td className="num">
                   {r.cell ? (

@@ -26,6 +26,7 @@ const BADGE_TONES = {
   'attempt-in-progress': 'info',
   'attempt-submitted': 'success',
   'attempt-auto-closed': 'warning',
+  'attempt-due-closed': 'warning',
   'member-joined': 'success',
   'member-pending': 'info',
   'member-inactive': 'warning',

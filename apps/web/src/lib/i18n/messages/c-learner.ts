@@ -110,6 +110,22 @@ export const cLearner = defineMessages(
       startHint: 'Bấm Bắt đầu để tạo lượt. Có thể dừng và tiếp tục sau.',
       startHintTimed:
         'Bấm Bắt đầu thì đồng hồ {minutes} phút bắt đầu chạy. Thoát ra đồng hồ vẫn chạy.',
+      fact: {
+        timeLimit: 'Giới hạn thời gian',
+        minutes: '{count} phút',
+        noLimit: 'Không giới hạn',
+        questions: 'Số câu',
+        questionCount: '{count} câu',
+        notStarted: 'Chưa bắt đầu',
+        answered: 'Đã trả lời {done}/{total} câu',
+      },
+      shortTitle: 'Bắt đầu bây giờ bạn chỉ có {span}',
+      shortTextTimed:
+        'Hạn nộp đến trước khi hết {minutes} phút. Tới hạn, bài được chốt với các câu đã lưu.',
+      shortText: 'Tới hạn nộp, bài được chốt với các câu đã lưu.',
+      once: 'Mỗi tài khoản làm một lượt. Câu trả lời lưu ngay khi chạm; dừng lại rồi làm tiếp sau cũng được.',
+      onceTimed:
+        'Mỗi tài khoản làm một lượt. Câu trả lời lưu ngay khi chạm. Thoát ra thì đồng hồ vẫn chạy.',
       oneAttemptTitle: 'Mỗi tài khoản một lượt',
       resumeText:
         'Bạn tiếp tục đúng chỗ đã dừng, trên bất kỳ thiết bị nào. Câu đã chọn được lưu ngay.',
@@ -232,6 +248,23 @@ export const cLearner = defineMessages(
         'Select Start to create your attempt. You can stop and continue later.',
       startHintTimed:
         'The {minutes}-minute timer begins when you select Start. It keeps running if you leave.',
+      fact: {
+        timeLimit: 'Time limit',
+        minutes: '{count, plural, one {# minute} other {# minutes}}',
+        noLimit: 'No time limit',
+        questions: 'Questions',
+        questionCount: '{count, plural, one {# question} other {# questions}}',
+        notStarted: 'Not started',
+        answered:
+          '{done}/{total, plural, one {# question} other {# questions}} answered',
+      },
+      shortTitle: 'If you start now, you only have {span}',
+      shortTextTimed:
+        'The due date comes before the {minutes}-minute limit runs out. When it arrives, your saved answers are submitted.',
+      shortText: 'When the due date arrives, your saved answers are submitted.',
+      once: 'One attempt per account. Answers are saved as soon as you tap; you can stop and continue later.',
+      onceTimed:
+        'One attempt per account. Answers are saved as soon as you tap. The timer keeps running if you leave.',
       oneAttemptTitle: 'One attempt per account',
       resumeText:
         'You pick up exactly where you left off, on any device. Your choices are saved instantly.',

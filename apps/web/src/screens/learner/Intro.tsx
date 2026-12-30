@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Clock } from 'lucide-react';
 import type { AttemptView } from '@classail/contracts';
 import {
   Navigate,
@@ -23,6 +24,9 @@ import { api, errorMessage, isApiError } from '@classail/web-core/api';
 import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { useT } from '@classail/web-core/i18n';
+import { DueText } from '../../components/DueDate';
+import { spanText, useNow } from '../../lib/dueDate';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { fetchMyAssignment, isAssignmentNotFound } from './data';
 import { usePageName } from '@/lib/pageTitle';
@@ -34,6 +38,9 @@ import { usePageName } from '@/lib/pageTitle';
  */
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Bài không giới hạn thời gian: hạn nộp còn dưới chừng này phút thì báo trước khi bắt đầu. */
+const DUE_WARNING_MINUTES = 60;
 
 type Block = 'not-recipient' | 'not-found';
 
@@ -52,6 +59,8 @@ export function Intro() {
   const me = useMe();
   const nav = useNavigate();
   const t = useT(cLearner);
+  const td = useT(eDue);
+  const now = useNow();
   const q = useApiQuery(
     ['my-assignment', aid, me?.id],
     () => fetchMyAssignment(aid),
@@ -135,6 +144,37 @@ export function Intro() {
 
   const n = asg?.questionCount ?? 0;
   // Không có thông tin bài (giao cho lớp khác) thì không đoán tên bài hay giới hạn giờ.
+  const dueTs = asg?.dueAt ? Date.parse(asg.dueAt) : null;
+  // Máy chủ đã có hạn nộp (HN-09): mọi thông tin bài gom vào một thẻ, mỗi mục một dòng.
+  const dated = asg?.dueAt !== undefined;
+  const facts = asg && dated && (
+    <dl className="facts">
+      <div>
+        <dt>{td('label')}</dt>
+        <dd>{asg.dueAt ? <DueText dueAt={asg.dueAt} /> : td('none')}</dd>
+      </div>
+      <div>
+        <dt>{t('intro.fact.timeLimit')}</dt>
+        <dd>
+          {asg.timeLimitMinutes
+            ? t('intro.fact.minutes', { count: asg.timeLimitMinutes })
+            : t('intro.fact.noLimit')}
+        </dd>
+      </div>
+      <div>
+        <dt>{t('intro.fact.questions')}</dt>
+        <dd>{t('intro.fact.questionCount', { count: n })}</dd>
+      </div>
+      <div>
+        <dt>{t('intro.yourAttempt')}</dt>
+        <dd>
+          {asg.attemptStatus === 'IN_PROGRESS'
+            ? t('intro.fact.answered', { done: asg.answeredCount, total: n })
+            : t('intro.fact.notStarted')}
+        </dd>
+      </div>
+    </dl>
+  );
   const head = asg && (
     <div
       className="card"
@@ -153,20 +193,22 @@ export function Intro() {
           kind={asg.status === 'OPEN' ? 'assign-open' : 'assign-closed'}
         />
       </div>
-      <div
-        className="sm"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}
-      >
-        <span>
-          <span className="md num">{n}</span>{' '}
-          {t('intro.questions', { count: n })}
-        </span>
-        <span>
-          {asg.timeLimitMinutes
-            ? t('intro.timeLimit', { minutes: asg.timeLimitMinutes })
-            : t('intro.noTimeLimit')}
-        </span>
-      </div>
+      {facts || (
+        <div
+          className="sm"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}
+        >
+          <span>
+            <span className="md num">{n}</span>{' '}
+            {t('intro.questions', { count: n })}
+          </span>
+          <span>
+            {asg.timeLimitMinutes
+              ? t('intro.timeLimit', { minutes: asg.timeLimitMinutes })
+              : t('intro.noTimeLimit')}
+          </span>
+        </div>
+      )}
     </div>
   );
 
@@ -218,6 +260,43 @@ export function Intro() {
       setStarting(false);
     }
   };
+  // Hạn nộp tới trước khi hết giới hạn thời gian, hoặc còn dưới 60 phút: báo số phút thật trước khi bắt đầu (RB-154).
+  const left = dueTs === null ? null : dueTs - now;
+  const short =
+    !doing &&
+    left !== null &&
+    left > 0 &&
+    left < (limit ?? DUE_WARNING_MINUTES) * 60_000;
+  const start = (
+    <Button full onClick={() => void go()} disabled={starting}>
+      {doing ? t('card.continue') : t('card.start')}
+    </Button>
+  );
+  if (dated)
+    return shell(
+      <>
+        {head}
+        {short && (
+          <Notice
+            tone="warning"
+            icon={Clock}
+            title={t('intro.shortTitle', { span: spanText(left) })}
+          >
+            {limit
+              ? t('intro.shortTextTimed', { minutes: limit })
+              : t('intro.shortText')}
+          </Notice>
+        )}
+        <p className="sm muted">
+          {doing
+            ? t('intro.resumeText')
+            : limit
+              ? t('intro.onceTimed')
+              : t('intro.once')}
+        </p>
+      </>,
+      start,
+    );
   return shell(
     <>
       {head}
@@ -267,8 +346,6 @@ export function Intro() {
             : t('intro.startText')}
       </Notice>
     </>,
-    <Button full onClick={() => void go()} disabled={starting}>
-      {doing ? t('card.continue') : t('card.start')}
-    </Button>,
+    start,
   );
 }
