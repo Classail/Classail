@@ -58,7 +58,7 @@ Classail dùng song song hai kho tệp ([ADR-0012](adr/0012-luu-tru-tep-r2-va-su
 
    Làm ngược thứ tự (đặt biến trước, chép sau) thì ảnh cũ không hiện cho tới khi chép xong, và ảnh bị thay hay xoá trong khoảng đó vẫn còn bản ở Supabase, thành tệp mồ côi.
 
-6. Bản sao lưu hằng ngày của Supabase chỉ chứa database, không có tệp ở R2; R2 cũng không tự sao lưu: ảnh bìa xoá nhầm không khôi phục được nếu không sao lưu riêng bucket R2 (ví dụ `rclone sync` theo lịch về nơi khác). Ghi giới hạn này và cách sao lưu R2 trong biên bản sao lưu, khôi phục ([runbook.md](operations/runbook.md) mục 6, ADR-0012).
+6. Bản sao lưu hằng ngày của Supabase chỉ chứa database, không có tệp ở R2; R2 cũng không tự sao lưu: ảnh bìa xoá nhầm không khôi phục được nếu không sao lưu riêng bucket R2. Cách sao lưu, khôi phục ở [runbook.md](operations/runbook.md) mục 6; ghi kết quả vào biên bản sao lưu, khôi phục (ADR-0012).
 
 ### 1.2 Render: API
 

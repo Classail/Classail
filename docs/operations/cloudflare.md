@@ -4,7 +4,7 @@ Cloudflare gói Free quản lý DNS của tên miền `classail.live`. Chỉ API
 
 Mục tiêu của tài liệu: người trực đọc tệp này là dựng lại được zone từ đầu, và tìm được nguyên nhân khi có người dùng báo bị chặn. Site tài liệu công khai, nên ở đây không ghi khoá, giá trị header bí mật hay địa chỉ IP của ai.
 
-Hiện trạng kiểm ngày 18/12/2026: staging chạy qua Cloudflare từ 16/12/2026 ([staging.md](../staging.md) mục 1.6). Production chưa có bản ghi DNS nào (F79, SCRUM-334).
+Hiện trạng: staging chạy qua Cloudflare từ 16/12/2026 ([staging.md](../staging.md) mục 1.6), API production từ 23/12/2026. Kiểm lại ngày 29/12/2026: TLS 1.1 bị từ chối, HTTP chuyển sang HTTPS; **còn thiếu** quy tắc tự viết ở mục 5 trên cả hai môi trường và DNSSEC (mục 3).
 
 ## 1. Tài khoản và người giữ quyền
 
@@ -19,16 +19,16 @@ Việc còn mở ở nhà đăng ký: tắt tự gia hạn, và chép bản ghi 
 
 Chỉ dùng tên con một cấp (`api-staging`, không dùng `api.staging`): chứng chỉ miễn phí của Cloudflare (Universal SSL) chỉ phủ `classail.live` và `*.classail.live`.
 
-| Tên             | Bản ghi                                                        | Proxy                                   | Trỏ về                                      | Trạng thái 18/12                   |
+| Tên             | Bản ghi                                                        | Proxy                                   | Trỏ về                                      | Trạng thái                         |
 | --------------- | -------------------------------------------------------------- | --------------------------------------- | ------------------------------------------- | ---------------------------------- |
 | `staging`       | CNAME, giá trị Vercel đưa ra cho project `classail-dev`        | DNS only (mây xám)                      | Web staging                                 | Đang chạy                          |
 | `admin-staging` | CNAME, giá trị Vercel đưa ra cho project `classail-admin-dev`  | Proxied từ 28/12/2026 (Access, mục 7.1) | Trang quản trị staging                      | Đang chạy                          |
 | `api-staging`   | CNAME `aquora-api-staging.onrender.com`                        | Proxied (mây cam)                       | API staging trên Render                     | Đang chạy                          |
 | `docs`          | CNAME `classail.github.io`                                     | DNS only                                | Site tài liệu (repo `Classail/Classail`)    | Đang chạy                          |
 | `design`        | CNAME `classail.github.io`                                     | DNS only                                | Bản xem design (`Classail/classail-design`) | Đang chạy                          |
-| `@` và `www`    | Bản ghi Vercel đưa ra cho project `classail-web-prod`          | DNS only                                | Web production                              | Chưa có (F79)                      |
+| `@` và `www`    | Bản ghi Vercel đưa ra cho project `classail-web-prod`          | DNS only                                | Web production                              | Đang chạy (23/12/2026)             |
 | `admin`         | CNAME, giá trị Vercel đưa ra cho project `classail-admin-prod` | Proxied từ 28/12/2026 (Access, mục 7.1) | Trang quản trị production                   | Đã có (23/12/2026)                 |
-| `api`           | CNAME `<dịch vụ production>.onrender.com`                      | Proxied                                 | API production trên Render                  | Chưa có (F79)                      |
+| `api`           | CNAME `<dịch vụ production>.onrender.com`                      | Proxied                                 | API production trên Render                  | Đang chạy (23/12/2026)             |
 | Email           | MX, SPF, DKIM, DMARC theo nhà cung cấp SMTP                    | DNS only                                | Email gửi từ Supabase Auth                  | Đã có, DMARC `p=none` (24/12/2026) |
 
 Quy tắc khi thêm bản ghi:
@@ -40,14 +40,14 @@ Quy tắc khi thêm bản ghi:
 
 ## 3. SSL/TLS và DNSSEC
 
-| Cài đặt                  | Ở đâu                           | Giá trị                       | Trạng thái 18/12                                             |
-| ------------------------ | ------------------------------- | ----------------------------- | ------------------------------------------------------------ |
-| Chế độ mã hoá            | **SSL/TLS → Overview**          | Full (strict)                 | Đã bật                                                       |
-| Always Use HTTPS         | **SSL/TLS → Edge Certificates** | Bật                           | Đã bật (`http://api-staging…` trả `301` sang `https://`)     |
-| Minimum TLS Version      | **SSL/TLS → Edge Certificates** | TLS 1.2                       | Cần chủ dự án xem lại trong dashboard                        |
-| Automatic HTTPS Rewrites | **SSL/TLS → Edge Certificates** | Bật                           | Chưa ghi nhận                                                |
-| HSTS                     | **SSL/TLS → Edge Certificates** | Bật sau, xem dưới             | Chưa bật (đúng kế hoạch)                                     |
-| DNSSEC                   | **DNS → Settings**              | Bật, chép DS sang nhà đăng ký | Chưa bật: tra bản ghi DS của `classail.live` chưa có kết quả |
+| Cài đặt                  | Ở đâu                           | Giá trị                       | Trạng thái 18/12                                                                   |
+| ------------------------ | ------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| Chế độ mã hoá            | **SSL/TLS → Overview**          | Full (strict)                 | Đã bật                                                                             |
+| Always Use HTTPS         | **SSL/TLS → Edge Certificates** | Bật                           | Đã bật (`http://api-staging…` trả `301` sang `https://`)                           |
+| Minimum TLS Version      | **SSL/TLS → Edge Certificates** | TLS 1.2                       | Đã bật: API production từ chối TLS 1.1 (kiểm 29/12/2026)                           |
+| Automatic HTTPS Rewrites | **SSL/TLS → Edge Certificates** | Bật                           | Chưa ghi nhận                                                                      |
+| HSTS                     | **SSL/TLS → Edge Certificates** | Bật sau, xem dưới             | Chưa bật (đúng kế hoạch)                                                           |
+| DNSSEC                   | **DNS → Settings**              | Bật, chép DS sang nhà đăng ký | Chưa bật: tra bản ghi DS của `classail.live` chưa có kết quả (kiểm lại 29/12/2026) |
 
 - **Full (strict)**: Cloudflare kiểm chứng chỉ của Render khi nối vào. Không dùng Flexible: Cloudflare sẽ nối tới Render bằng HTTP thường.
 - **HSTS** chỉ bật khi mọi tên con của production đã chạy HTTPS ổn định. Trình duyệt nhớ HSTS theo `max-age`, nên bật sớm rồi một tên con lỗi chứng chỉ thì người dùng không vào được, và tắt HSTS không gỡ được lệnh trình duyệt đã nhớ. Cloudflare chỉ gắn header này vào request đi qua proxy, tức chỉ tên API. Không bật `includeSubDomains` hay `preload` cho tên miền chỉ dùng một năm.
@@ -69,20 +69,20 @@ Header tên cũ `X-Aquora-Edge-Secret` (trước khi đổi tên kỹ thuật sa
 
 Giới hạn tần suất chính nằm ở API ([runbook.md](runbook.md) mục 8.1): đếm theo IP thật hay theo tài khoản, chỉ đếm lần lỗi ở các route vào phòng, nên cả lớp chung một Wi-Fi vẫn vào được. Cloudflare chỉ là lớp ngoài: chặn dò tệp, ẩn Swagger ở production, và chặn trận gọi ồ ạt trước khi tới Render.
 
-**Hiện trạng staging (kiểm 18/12/2026): chưa có quy tắc tự viết.** Gọi `/.env`, `/.git/config`, `/wp-admin/` qua `api-staging` đều nhận `404` từ API, không có header `cf-mitigated`. Bộ quy tắc có sẵn của gói Free (**Security → WAF → Managed rules**) do Cloudflare quản lý; kiểm trong dashboard xem đang bật.
+**Hiện trạng (kiểm 29/12/2026): chưa có quy tắc tự viết ở cả staging và production.** Gọi `/.env`, `/.git/config`, `/wp-admin/` đều nhận `404` từ API, không có header `cf-mitigated`; trang Swagger của production vẫn trả `200`. Bật xong thì các đường dẫn này phải trả `403` kèm trang của Cloudflare. Bộ quy tắc có sẵn của gói Free (**Security → WAF → Managed rules**) do Cloudflare quản lý; kiểm trong dashboard xem đang bật.
 
-Quy tắc cần bật, staging trước, production sau (F84, F85). Gói Free cho tối đa 5 quy tắc tự viết; kiểm lại số này trên trang gói của Cloudflare trước khi thêm.
+Quy tắc cần bật, staging trước, production sau (F84, F85). Gói Free cho tối đa 5 [quy tắc tự viết](https://developers.cloudflare.com/waf/custom-rules/) và 1 [quy tắc giới hạn tần suất](https://developers.cloudflare.com/waf/rate-limiting-rules/) (kiểm 29/12/2026).
 
 | Tên quy tắc        | Loại                                                          | Biểu thức                                                                                                                                                                                                   | Hành động                                                                                                                       |
 | ------------------ | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `chan-do-tep`      | Custom rule (**Security → WAF → Custom rules**)               | `(http.host in {"api.classail.live" "api-staging.classail.live"} and (starts_with(http.request.uri.path, "/.") or starts_with(http.request.uri.path, "/wp-") or ends_with(http.request.uri.path, ".php")))` | Block                                                                                                                           |
 | `an-swagger-prod`  | Custom rule                                                   | `(http.host eq "api.classail.live" and starts_with(http.request.uri.path, "/api/docs"))` (chặn cả `/api/docs-json`)                                                                                         | Block                                                                                                                           |
 | `bo-qua-do-tai`    | Custom rule, đặt **trên cùng**                                | `(http.host eq "api-staging.classail.live" and ip.src eq <IP máy đo tải>)`                                                                                                                                  | Skip: bỏ qua quy tắc tự viết còn lại, giới hạn tần suất và Managed rules. **Chỉ bật trong lúc đo tải** (SCRUM-216), đo xong tắt |
-| `gioi-han-theo-ip` | Rate limiting rule (**Security → WAF → Rate limiting rules**) | `(http.host in {"api.classail.live" "api-staging.classail.live"})`, đếm theo IP                                                                                                                             | Block, ngưỡng cao (xem dưới)                                                                                                    |
+| `gioi-han-theo-ip` | Rate limiting rule (**Security → WAF → Rate limiting rules**) | `(starts_with(http.request.uri.path, "/api/"))`, đếm theo IP                                                                                                                                                | Block, ngưỡng cao (xem dưới)                                                                                                    |
 
 API không phục vụ đường dẫn nào bắt đầu bằng `/.` hay `/wp-` (JWKS của LTI ở `/api/v1/lti/jwks`), nên quy tắc `chan-do-tep` không chặn nhầm route thật. Swagger staging nằm sau Access (mục 7.1), nhóm vẫn dùng được bằng mã qua email.
 
-**Ngưỡng giới hạn theo IP.** Cả phòng học dùng chung một IP Wi-Fi của trường. Mỗi tín hiệu `live.changed` làm mọi máy trong phòng gọi lại REST (ADR-0003), nên một phòng 120 người (ADR-0008) gửi vài trăm request trong một hai giây khi chuyển câu. Ngưỡng phải cao hơn nhiều mức đó; quy tắc này chỉ để chặn trận gọi ồ ạt từ một nguồn. Đặt ngưỡng ban đầu cao (ví dụ 1000 request trong 10 giây), đo lại khi đo tải 1000 người (SCRUM-216) rồi chỉnh. Gói Free giới hạn chu kỳ đếm và thời gian chặn của quy tắc này; kiểm các giới hạn đó trên trang chính thức trước khi đặt.
+**Ngưỡng giới hạn theo IP.** Cả phòng học dùng chung một IP Wi-Fi của trường. Mỗi tín hiệu `live.changed` làm mọi máy trong phòng gọi lại REST (ADR-0003), nên một phòng 120 người (ADR-0008) gửi vài trăm request trong một hai giây khi chuyển câu. Ngưỡng phải cao hơn nhiều mức đó; quy tắc này chỉ để chặn trận gọi ồ ạt từ một nguồn. Đặt ngưỡng ban đầu cao (ví dụ 1000 request trong 10 giây), đo lại khi đo tải 1000 người (SCRUM-216) rồi chỉnh. Ở gói Free, quy tắc này chỉ lọc được theo đường dẫn (không theo tên miền), chu kỳ đếm và thời gian chặn đều cố định 10 giây. Vì vậy một quy tắc `/api/` áp chung cho staging và production; đo tải thì phải bật `bo-qua-do-tai` trước.
 
 ## 6. Người dùng báo bị chặn
 
