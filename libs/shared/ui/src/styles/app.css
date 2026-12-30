@@ -621,6 +621,100 @@
     }
   }
 
+  /* Hạn nộp (RB-153): ngày, giờ cạnh nhau, nút Bỏ hạn bên phải; điện thoại thì nút xuống dưới dòng gợi ý. */
+  .due-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title title title'
+      'date time clear'
+      'msg msg msg';
+    gap: 6px 12px;
+    align-items: end;
+    max-width: 540px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .due-field > legend {
+    padding: 0;
+    margin-bottom: 6px;
+  }
+  .due-date {
+    grid-area: date;
+  }
+  .due-time {
+    grid-area: time;
+  }
+  .due-field .input {
+    min-width: 0;
+  }
+  .due-field .input[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  .due-hint {
+    grid-area: msg;
+    max-width: 440px;
+    margin: 0;
+  }
+  .due-clear {
+    grid-area: clear;
+  }
+  .due-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted-foreground);
+  }
+  .due-soon {
+    color: var(--warning);
+    font-weight: 600;
+  }
+  .due-text svg {
+    flex: none;
+  }
+  @media (max-width: 767.98px) {
+    .due-field {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-areas:
+        'title title'
+        'date time'
+        'msg msg'
+        'clear clear';
+    }
+    .due-clear {
+      justify-self: start;
+      padding-inline: 0;
+    }
+  }
+
+  /* Bảng thông tin trước khi làm bài (HN-09): tên bên trái, giá trị bên phải, kẻ giữa các dòng. */
+  .facts {
+    margin: 0;
+  }
+  .facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+  .facts > div:last-child {
+    padding-bottom: 0;
+  }
+  .facts dt {
+    color: var(--muted-foreground);
+  }
+  .facts dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+  }
+  .facts .due-text:not(.due-soon) {
+    color: inherit;
+  }
+
   /* Dòng danh sách ở Trang chủ (việc cần làm, việc đang quản lý, nhóm của bạn): kẻ trên, chữ co giãn, nút hoặc nhãn bên phải. */
   .home-grid {
     display: grid;

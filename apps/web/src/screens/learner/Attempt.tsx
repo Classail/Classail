@@ -44,6 +44,7 @@ import {
 import { useMe } from '@classail/web-core/session';
 import { P } from '../../routes';
 import { common, useT } from '@classail/web-core/i18n';
+import { dueClock, dueWhen } from '../../lib/dueDate';
 import { cAttempt } from '../../lib/i18n/messages/c-attempt';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { findMyAssignment, hm } from './data';
@@ -61,6 +62,9 @@ type Drain = 'ok' | 'failed' | 'stopped';
 
 /** Chu kỳ kiểm tra bản mới trên máy chủ khi tab đang mở (S-08: tab hay thiết bị khác vừa ghi). */
 const POLL_MS = 20_000;
+
+/** Lượt dừng ở hạn nộp chỉ đếm ngược khi còn dưới 60 phút (RB-154). */
+const DUE_COUNTDOWN_SECONDS = 60 * 60;
 
 const formatRemaining = (seconds: number) => {
   const minutes = Math.floor(seconds / 60);
@@ -423,12 +427,15 @@ export function Attempt() {
   const tc = useT(common);
   // Chân trang một hàng chỉ dưới 768px; máy tính bảng giữ hai hàng như máy tính.
   const mobile = useIsMobile(768);
+  /** Bài có giới hạn thời gian: luôn đếm ngược (RB-109), kể cả khi hạn nộp là mốc tới trước. */
+  const [timed, setTimed] = useState(false);
   // Đường dẫn chỉ có id bài: lấy id lượt từ GET /me/assignments rồi đọc lượt (GET /attempts/{id}).
   const q = useApiQuery(
     ['attempt', aid, me?.id],
     async () => {
       const row = await findMyAssignment(aid);
       if (!row?.attemptId) return null;
+      setTimed(!!row.timeLimitMinutes);
       return api<AttemptView>(`/attempts/${row.attemptId}`);
     },
     { enabled: !!me && !!aid },
@@ -461,6 +468,8 @@ export function Attempt() {
   const queue = useRef(new Map<number, StoredAnswer>());
   const running = useRef<Promise<Drain> | null>(null);
   const conflictOpen = useRef(false);
+  /** Đã hỏi máy chủ lúc đồng hồ về 0. */
+  const expiredCheck = useRef(false);
 
   // Lần đầu có lượt: nhớ version và đáp án máy chủ đang giữ.
   useEffect(() => {
@@ -492,6 +501,20 @@ export function Attempt() {
       setSave('saved');
       apply(fresh);
       return;
+    }
+    // Người giao đổi hạn nộp giữa chừng (RB-153): đồng hồ theo mốc mới, đáp án và version giữ nguyên.
+    if (fresh.deadlineAt !== att?.deadlineAt || fresh.dueAt !== att?.dueAt) {
+      expiredCheck.current = false;
+      setAtt((d) =>
+        d
+          ? {
+              ...d,
+              dueAt: fresh.dueAt,
+              deadlineAt: fresh.deadlineAt,
+              serverTime: fresh.serverTime,
+            }
+          : (d ?? null),
+      );
     }
     if (fresh.version === version.current) return;
     const qs = fresh.answers
@@ -735,7 +758,6 @@ export function Attempt() {
   }, [watching]);
 
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
-  const expiredCheck = useRef(false);
   useEffect(() => {
     if (!watching || !att?.deadlineAt) {
       setRemainingSeconds(null);
@@ -900,6 +922,28 @@ export function Attempt() {
     setConflict(null);
   };
 
+  const byDue = !!att.dueAt && att.closeReason === 'DUE_DATE';
+  const answered = countAnswered(att.answers);
+  // Lượt dừng ở hạn nộp chứ không ở giới hạn thời gian (RB-154): nói rõ mốc đó, còn xa thì chưa cần đếm ngược.
+  const dueTs =
+    att.dueAt &&
+    att.deadlineAt &&
+    Date.parse(att.dueAt) === Date.parse(att.deadlineAt)
+      ? Date.parse(att.dueAt)
+      : null;
+  const countdown =
+    dueTs === null ||
+    timed ||
+    (remainingSeconds !== null && remainingSeconds < DUE_COUNTDOWN_SECONDS);
+  const chipStyle = {
+    flex: 'none',
+    minHeight: 36,
+    padding: '6px 14px',
+    fontSize: 16,
+    lineHeight: '24px',
+    fontWeight: 600,
+  } as const;
+
   const failed = save === 'failed';
   const footer = failed ? (
     <div style={{ display: 'flex', gap: 10 }}>
@@ -990,32 +1034,41 @@ export function Attempt() {
   };
 
   /** Đồng hồ và chữ mờ hiện cả trên màn phóng to ảnh, vì màn đó che hết trang. */
-  const timeLeft = remainingSeconds !== null && !locked && (
-    <p
-      role="timer"
-      aria-live={
-        ATTEMPT_DEADLINE_REMINDERS_SECONDS.includes(
-          remainingSeconds as 300 | 60,
-        )
-          ? 'assertive'
-          : 'off'
-      }
-      className={`badge num ${remainingSeconds <= 300 ? 'tone-danger' : 'tone-info'}`}
-      style={{
-        flex: 'none',
-        minHeight: 36,
-        padding: '6px 14px',
-        fontSize: 16,
-        lineHeight: '24px',
-        fontWeight: 600,
-      }}
-    >
-      <Clock aria-hidden="true" />
-      {t(remainingSeconds <= 300 ? 'attempt.timeWarning' : 'attempt.timeLeft', {
-        time: formatRemaining(remainingSeconds),
-      })}
-    </p>
-  );
+  const timeLeft =
+    remainingSeconds !== null &&
+    !locked &&
+    (countdown ? (
+      <p
+        role="timer"
+        aria-live={
+          ATTEMPT_DEADLINE_REMINDERS_SECONDS.includes(
+            remainingSeconds as 300 | 60,
+          )
+            ? 'assertive'
+            : 'off'
+        }
+        className={`badge num ${remainingSeconds <= 300 ? 'tone-danger' : 'tone-info'}`}
+        style={chipStyle}
+      >
+        <Clock aria-hidden="true" />
+        {dueTs !== null
+          ? t('attempt.dueLeft', {
+              time: formatRemaining(remainingSeconds),
+              clock: dueClock(dueTs),
+            })
+          : t(
+              remainingSeconds <= 300
+                ? 'attempt.timeWarning'
+                : 'attempt.timeLeft',
+              { time: formatRemaining(remainingSeconds) },
+            )}
+      </p>
+    ) : (
+      <p className="badge num tone-neutral" style={chipStyle}>
+        <Clock aria-hidden="true" />
+        {t('attempt.due', { when: dueWhen(dueTs) })}
+      </p>
+    ));
   const watermark = att.antiCheat?.watermark && (
     <span
       aria-hidden="true"
@@ -1196,7 +1249,7 @@ export function Attempt() {
       )}
       {locked && (
         <Dialog
-          title={t('closed.title')}
+          title={t(byDue ? 'due.title' : 'closed.title')}
           actions={
             <Button full to={P.attemptResult(aid, tournamentId)}>
               {t('closed.viewResult')}
@@ -1206,10 +1259,14 @@ export function Attempt() {
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <IllClosed size={120} />
           </div>
-          {t('closed.text', {
-            answered: countAnswered(att.answers),
-            total: n,
-          })}
+          {byDue
+            ? t(answered < n ? 'due.textBlank' : 'due.text', {
+                clock: dueClock(Date.parse(att.dueAt ?? '')),
+                answered,
+                total: n,
+                blank: n - answered,
+              })
+            : t('closed.text', { answered, total: n })}
         </Dialog>
       )}
     </LearnerShell>

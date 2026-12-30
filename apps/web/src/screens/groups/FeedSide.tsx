@@ -16,6 +16,8 @@ import { useMe } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { AccountAvatar } from '../../components/AccountAvatar';
 import { eCommunity } from '../../lib/i18n/messages/e-community';
+import { dueListText } from '../../lib/dueDate';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { refreshPlan } from '../../lib/plan';
 import { P } from '../../routes';
@@ -129,6 +131,7 @@ function Waiting({
 /** Cột phải của bảng tin cho Thành viên (NH-12): bài còn phải làm ở nhóm này, người quản lý. */
 export function MemberSide({ group }: { group: MyClassView }) {
   const me = useMe();
+  const td = useT(eDue);
   const t = useT(eGroups);
   const tc = useT(eCommunity);
   const q = useApiQuery(
@@ -157,12 +160,21 @@ export function MemberSide({ group }: { group: MyClassView }) {
                       {r.title}
                     </Link>
                     <span className="sm muted">
-                      {phaseOf(r) === 'doing'
-                        ? t('home.progress', {
-                            done: r.answeredCount,
-                            total: r.questionCount,
-                          })
-                        : t('home.notStarted', { total: r.questionCount })}
+                      {[
+                        phaseOf(r) === 'doing'
+                          ? t('home.progress', {
+                              done: r.answeredCount,
+                              total: r.questionCount,
+                            })
+                          : t('home.notStarted', { total: r.questionCount }),
+                        ...(r.dueAt
+                          ? [
+                              td('inline', {
+                                text: dueListText(Date.parse(r.dueAt)),
+                              }),
+                            ]
+                          : []),
+                      ].join(', ')}
                     </span>
                   </span>
                 </li>

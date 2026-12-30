@@ -7,6 +7,10 @@ export const dAssignmentTracker = defineMessages(
     assignedBy: 'Người giao: {name}',
     openLink: 'Giao bài · Link mở',
     closedAt: 'Đã đóng lúc {time}',
+    closedByDue: 'Đã đóng lúc {when}, khi tới hạn nộp',
+    dueBanner: 'Hạn nộp {when}',
+    dueBannerText:
+      'Tới hạn bài tự đóng, lượt đang làm được chốt với các câu đã lưu.',
     openSince: 'Đang mở từ {when}',
     linkCopied: 'Đã sao chép link',
     resent: 'Đã gửi lại email kích hoạt cho {name}',
@@ -35,6 +39,7 @@ export const dAssignmentTracker = defineMessages(
       submitted: 'Đã nộp',
       ofLearners: 'trên {count} người học',
       autoClosed: 'Bị chốt khi đóng',
+      dueClosed: 'Bị chốt khi tới hạn',
       autoClosedSub: 'giữ câu đã trả lời',
       working: 'Đang làm',
       workingSub: 'lượt dở',
@@ -66,12 +71,15 @@ export const dAssignmentTracker = defineMessages(
       locked:
         'Không đổi được câu hỏi hay lớp được giao: bài giữ nguyên nội dung và danh sách lúc giao để điểm của người đã làm không bị đổi. Muốn đổi, hãy giao quiz thành một hoạt động mới.',
       saved: 'Đã đổi tên bài',
-      failed: 'Không đổi được tên bài. Thử lại sau.',
+      savedDue: 'Đã lưu thay đổi',
+      failed: 'Không lưu được thay đổi. Thử lại sau.',
     },
     reopen: {
-      action: 'Mở lại',
+      action: 'Mở lại bài',
       title: 'Mở lại bài?',
       text: 'Người chưa bắt đầu sẽ làm được bài. Lượt đã nộp hoặc bị chốt giữ nguyên, không làm tiếp được.',
+      counts:
+        '{waiting} người chưa làm sẽ làm được bài. {done} lượt đã nộp hoặc bị chốt giữ nguyên, không làm tiếp được.',
       hidden:
         'Kết quả đã công bố sẽ tạm ẩn với người học và bảng điểm lớp tạm bỏ cột của bài cho tới khi bạn đóng bài lần nữa.',
       done: 'Đã mở lại bài',
@@ -83,6 +91,10 @@ export const dAssignmentTracker = defineMessages(
     assignedBy: 'Assigned by {name}',
     openLink: 'Assignment · Open link',
     closedAt: 'Closed at {time}',
+    closedByDue: 'Closed at {when}, when it was due',
+    dueBanner: 'Due {when}',
+    dueBannerText:
+      'The assignment closes automatically when it is due. Attempts in progress are submitted with their saved answers.',
     openSince: 'Open since {when}',
     linkCopied: 'Link copied',
     resent: 'Activation email resent to {name}',
@@ -111,6 +123,7 @@ export const dAssignmentTracker = defineMessages(
       submitted: 'Submitted',
       ofLearners: 'of {count, plural, one {# learner} other {# learners}}',
       autoClosed: 'Locked on close',
+      dueClosed: 'Locked at due date',
       autoClosedSub: 'answers kept',
       working: 'In progress',
       workingSub: 'unfinished attempts',
@@ -142,12 +155,15 @@ export const dAssignmentTracker = defineMessages(
       locked:
         "Questions and the assigned class can't be changed: the assignment keeps the content and roster from when it was assigned so scores of people who already took it stay the same. To change them, assign the quiz as a new activity.",
       saved: 'Assignment renamed',
-      failed: "Couldn't rename the assignment. Try again later.",
+      savedDue: 'Changes saved',
+      failed: "Couldn't save the changes. Try again later.",
     },
     reopen: {
       action: 'Reopen',
       title: 'Reopen assignment?',
       text: "People who haven't started will be able to take it. Submitted or locked attempts stay as they are and can't be continued.",
+      counts:
+        '{waiting, plural, one {# person who hasn’t started} other {# people who haven’t started}} will be able to take it. {done, plural, one {# submitted or locked attempt stays as it is and can’t be continued} other {# submitted or locked attempts stay as they are and can’t be continued}}.',
       hidden:
         'Published results will be hidden from learners and the class gradebook will drop this column until you close the assignment again.',
       done: 'Assignment reopened',

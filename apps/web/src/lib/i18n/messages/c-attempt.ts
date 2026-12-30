@@ -42,6 +42,8 @@ export const cAttempt = defineMessages(
       offlineSub: 'Các câu đã lưu trước đó vẫn an toàn.',
       timeLeft: 'Còn {time}',
       timeWarning: 'Sắp hết giờ: còn {time}.',
+      due: 'Hạn nộp {when}',
+      dueLeft: 'Còn {time}, tới hạn nộp {clock}',
       timeUp: 'Đã hết thời gian. Các câu đã lưu được chốt tự động.',
     },
     security: {
@@ -74,6 +76,12 @@ export const cAttempt = defineMessages(
       updated: 'Bài vừa được cập nhật trên thiết bị khác lúc {time}. ',
       next: 'Tải lại để tiếp tục từ bản mới nhất; không có câu nào bị ghi đè.',
     },
+    due: {
+      title: 'Tới hạn nộp',
+      text: 'Bài đóng lúc {clock}. Lượt của bạn được chốt với {answered}/{total} câu đã lưu.',
+      textBlank:
+        'Bài đóng lúc {clock}. Lượt của bạn được chốt với {answered}/{total} câu đã lưu; {blank} câu còn lại tính là chưa trả lời.',
+    },
     closed: {
       title: 'Bài đã đóng',
       viewResult: 'Xem kết quả',
@@ -101,6 +109,7 @@ export const cAttempt = defineMessages(
       correctCount: '{count} đúng',
       wrongCount: '{count} sai',
       blankCount: '{count} chưa trả lời',
+      dueClosedTitle: 'Lượt của bạn bị chốt khi tới hạn nộp',
       autoClosedTitle: 'Lượt của bạn bị chốt khi đóng bài',
       autoClosedText:
         'Bài được đóng khi bạn chưa nộp; các câu đã chọn được tính, câu chưa làm tính là chưa trả lời.',
@@ -157,6 +166,8 @@ export const cAttempt = defineMessages(
       offlineSub: 'Questions saved earlier are safe.',
       timeLeft: '{time} remaining',
       timeWarning: 'Time is nearly up: {time} remaining.',
+      due: 'Due {when}',
+      dueLeft: '{time} left until the {clock} due time',
       timeUp: 'Time is up. Saved answers were closed automatically.',
     },
     security: {
@@ -190,6 +201,12 @@ export const cAttempt = defineMessages(
       updated: 'The assignment was just updated on another device at {time}. ',
       next: 'Reload to continue from the latest version; no answers were overwritten.',
     },
+    due: {
+      title: 'Time is up',
+      text: 'This assignment closed at {clock}. Your attempt was submitted with {answered} of {total} answers saved.',
+      textBlank:
+        'This assignment closed at {clock}. Your attempt was submitted with {answered} of {total} answers saved; {blank, plural, one {the other # counts} other {the other # count}} as unanswered.',
+    },
     closed: {
       title: 'Assignment closed',
       viewResult: 'View result',
@@ -218,6 +235,7 @@ export const cAttempt = defineMessages(
       correctCount: '{count} correct',
       wrongCount: '{count} wrong',
       blankCount: '{count} unanswered',
+      dueClosedTitle: 'Your attempt was locked at the due date',
       autoClosedTitle: 'Your attempt was locked when the assignment closed',
       autoClosedText:
         "The assignment closed before you submitted; your selected answers count, and questions you didn't answer count as unanswered.",
