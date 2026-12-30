@@ -12,6 +12,7 @@ import { api, isApiError } from '@classail/web-core/api';
 import { StatusBadge, type BadgeKind } from '@classail/ui';
 import { P } from '../../routes';
 import { localeTag, tr, useT } from '@classail/web-core/i18n';
+import { DueText } from '../../components/DueDate';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 
 type When = IsoDate | number;
@@ -104,7 +105,8 @@ export function phaseOf(r: Row): Phase {
 
 export function badgeOf(r: Row): BadgeKind {
   // Lượt bị chốt giữ nhãn của nó cả khi bài được mở lại (RB-105).
-  if (r.attemptStatus === 'AUTO_CLOSED') return 'attempt-auto-closed';
+  if (r.attemptStatus === 'AUTO_CLOSED')
+    return r.closedByDue ? 'attempt-due-closed' : 'attempt-auto-closed';
   if (r.status === 'CLOSED') return 'assign-closed';
   if (!r.attemptStatus) return 'attempt-not-started';
   if (r.attemptStatus === 'IN_PROGRESS') return 'attempt-in-progress';
@@ -179,6 +181,11 @@ export function AssignmentCard({
       <span className="sm muted">
         {[cls, line].filter(Boolean).join(' · ')}
       </span>
+      {r.dueAt && (phase === 'doing' || phase === 'todo') && (
+        <span className="sm">
+          <DueText dueAt={r.dueAt} prefixed />
+        </span>
+      )}
       <span className="sm md" style={{ color: 'var(--primary)' }}>
         {cta}
       </span>

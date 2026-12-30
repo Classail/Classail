@@ -11,6 +11,8 @@ import { AccountAvatar } from '../../components/AccountAvatar';
 import { LinkedText } from '../../components/LinkedText';
 import { cLearner } from '../../lib/i18n/messages/c-learner';
 import { eCommunity } from '../../lib/i18n/messages/e-community';
+import { dueListText } from '../../lib/dueDate';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { P } from '../../routes';
 import { dayClock, dayShort, dayTime, dmy } from '../teacher/format';
@@ -105,6 +107,7 @@ export function useMemberAttach(manager: boolean, name?: string) {
   const t = useT(eGroups);
   const tc = useT(eCommunity);
   const tl = useT(cLearner);
+  const td = useT(eDue);
   const tag = useLocaleTag();
   const grade = (value: number) =>
     t('feed.yourGrade', {
@@ -124,6 +127,10 @@ export function useMemberAttach(manager: boolean, name?: string) {
     );
     if (a) {
       const closed = a.status === 'CLOSED';
+      const dueLine =
+        !closed && a.dueAt
+          ? [td('inline', { text: dueListText(Date.parse(a.dueAt)) })]
+          : [];
       const closedOn =
         closed && a.closedAt
           ? [tc('group.closedOn', { date: closedDate(a.closedAt) })]
@@ -142,6 +149,7 @@ export function useMemberAttach(manager: boolean, name?: string) {
               ? []
               : [tc('group.questions', { count: a.questionCount })]),
             done,
+            ...dueLine,
             ...closedOn,
           ].join(', '),
           action: closed
@@ -187,6 +195,7 @@ export function useMemberAttach(manager: boolean, name?: string) {
                 ...(a.timeLimitMinutes
                   ? [tc('group.minutes', { count: a.timeLimitMinutes })]
                   : []),
+                ...dueLine,
                 ...mine,
                 ...closedOn,
               ].join(', '),

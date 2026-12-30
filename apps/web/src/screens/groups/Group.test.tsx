@@ -415,6 +415,49 @@ describe('Trang nhóm theo vai trò (RB-149)', () => {
     expect(apiMock).not.toHaveBeenCalledWith(`/classes/${ID}/members`);
   });
 
+  it('Thành viên: có hạn nộp thì thêm cột; bài bị chốt lúc tới hạn có nhãn riêng (RB-153)', async () => {
+    server = null;
+    joined = [
+      {
+        id: ID,
+        name: 'CSC10004 · Nhóm 2',
+        teacherName: 'Trần Minh Anh',
+        memberCount: 30,
+        archived: false,
+      },
+    ];
+    mine = [
+      task({
+        id: 'b1',
+        dueAt: new Date(Date.now() + 3.5 * 3_600_000).toISOString(),
+      }),
+      task({ id: 'b3', title: 'Đồ thị', dueAt: null }),
+      task({
+        id: 'b2',
+        title: 'Cây AVL',
+        status: 'CLOSED',
+        attemptId: 't2',
+        attemptStatus: 'AUTO_CLOSED',
+        closedByDue: true,
+        dueAt: '2026-12-20T16:59:00.000Z',
+        closedAt: '2026-12-20T16:59:00.000Z',
+      }),
+    ];
+    render(<Group />);
+    expect(
+      await screen.findByRole('columnheader', { name: 'Hạn nộp' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Bảng băm/ })).toHaveTextContent(
+      'còn 3 giờ',
+    );
+    expect(screen.getByRole('row', { name: /Đồ thị/ })).toHaveTextContent(
+      'Không đặt hạn',
+    );
+    const closed = screen.getByRole('row', { name: /Cây AVL/ });
+    expect(closed).toHaveTextContent(/Đã đóng 2[01]\/12/);
+    expect(closed).toHaveTextContent('Bị chốt khi tới hạn');
+  });
+
   it('không ở trong nhóm: không lộ nhóm có tồn tại hay không (RB-19)', async () => {
     server = null;
     render(<Group />);
@@ -488,6 +531,30 @@ describe('Bài tập của nhóm', () => {
       expect(screen.queryByRole('row', { name: /Con trỏ/ })).toBeNull(),
     );
     expect(await screen.findByText('Ôn mảng')).toBeInTheDocument();
+  });
+
+  it('cột Hạn nộp chỉ có khi máy chủ đã trả hạn (RB-153)', async () => {
+    activities = [activity({})];
+    const { unmount } = render(<Group />);
+    await screen.findByText('Con trỏ');
+    expect(screen.queryByRole('columnheader', { name: 'Hạn nộp' })).toBeNull();
+    unmount();
+
+    me = { ...me, id: `acc-${++account}` };
+    activities = [
+      activity({ dueAt: null }),
+      activity({ id: 'l1', type: 'LIVE', title: 'Ôn mảng', status: 'ENDED' }),
+    ];
+    render(<Group />);
+    expect(
+      await screen.findByRole('columnheader', { name: 'Hạn nộp' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Con trỏ/ })).toHaveTextContent(
+      'Không đặt hạn',
+    );
+    expect(screen.getByRole('row', { name: /Ôn mảng/ })).toHaveTextContent(
+      'Không có',
+    );
   });
 
   it.each([

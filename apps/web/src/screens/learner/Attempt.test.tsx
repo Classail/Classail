@@ -9,6 +9,7 @@ import { Attempt } from './Attempt';
 
 const apiFn = jest.fn();
 let mobile = false;
+let mockTimeLimit: number | null = null;
 
 // jsdom không có matchMedia: test tự chọn khung điện thoại hay máy tính.
 jest.mock('../../lib/useIsMobile', () => ({ useIsMobile: () => mobile }));
@@ -32,7 +33,11 @@ jest.mock('@classail/web-core/api', () => ({
 }));
 
 jest.mock('./data', () => ({
-  findMyAssignment: async () => ({ id: 'asg-csc10004', attemptId: 'att-1' }),
+  findMyAssignment: async () => ({
+    id: 'asg-csc10004',
+    attemptId: 'att-1',
+    timeLimitMinutes: mockTimeLimit,
+  }),
   hm: () => '08:00',
 }));
 
@@ -78,6 +83,7 @@ const attempt: AttemptView = {
 beforeEach(() => {
   apiFn.mockReset();
   mobile = false;
+  mockTimeLimit = null;
 });
 
 describe('Attempt: chân trang điều hướng câu', () => {
@@ -233,5 +239,72 @@ describe('Attempt: câu có hơn bốn lựa chọn', () => {
 
     expect(puts).toEqual([{ choice: 5, response: null, version: 3 }]);
     expect(buttons[5]).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('Attempt: hạn nộp (RB-154)', () => {
+  const inMinutes = (n: number) =>
+    new Date(Date.now() + n * 60_000).toISOString();
+  const serve = (over: Partial<AttemptView>) =>
+    apiFn.mockImplementation(async () => ({ ...attempt, ...over }));
+
+  it('hạn còn xa: ghi giờ của hạn, chưa đếm ngược', async () => {
+    const dueAt = inMinutes(200);
+    serve({ dueAt, deadlineAt: dueAt });
+    render(<Attempt />);
+    expect(await screen.findByText(/^Hạn nộp \d\d:\d\d /)).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+  });
+
+  it('dưới 60 phút thì đếm ngược tới hạn nộp', async () => {
+    const dueAt = inMinutes(4);
+    serve({ dueAt, deadlineAt: dueAt });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).toHaveTextContent(
+      /^Còn (4:00|3:59), tới hạn nộp/,
+    );
+  });
+
+  it('bài có giới hạn thời gian luôn đếm ngược, dù hạn nộp là mốc tới trước (RB-109)', async () => {
+    mockTimeLimit = 300;
+    const dueAt = inMinutes(200);
+    serve({ dueAt, deadlineAt: dueAt });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).toHaveTextContent('tới hạn nộp');
+  });
+
+  it('giới hạn thời gian tới trước thì đồng hồ không nhắc hạn nộp', async () => {
+    mockTimeLimit = 20;
+    serve({ dueAt: inMinutes(200), deadlineAt: inMinutes(20) });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).not.toHaveTextContent('hạn nộp');
+  });
+
+  it('tới hạn: hộp thoại nói rõ số câu được chốt', async () => {
+    serve({
+      status: 'AUTO_CLOSED',
+      assignmentStatus: 'CLOSED',
+      closeReason: 'DUE_DATE',
+      dueAt: inMinutes(-1),
+    });
+    render(<Attempt />);
+    expect(
+      await screen.findByRole('dialog', { name: tr(cAttempt, 'due.title') }),
+    ).toHaveTextContent('0/1 câu đã lưu; 1 câu còn lại');
+  });
+
+  it('người giao lùi hạn giữa chừng: đồng hồ theo hạn mới dù bài chưa đổi version', async () => {
+    const near = inMinutes(4);
+    serve({ dueAt: near, deadlineAt: near });
+    render(<Attempt />);
+    expect(await screen.findByRole('timer')).toHaveTextContent('tới hạn nộp');
+
+    const far = inMinutes(200);
+    serve({ dueAt: far, deadlineAt: far });
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(await screen.findByText(/^Hạn nộp \d\d:\d\d /)).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
   });
 });

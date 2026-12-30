@@ -25,6 +25,9 @@ import { Link } from '@classail/web-core/router';
 import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { common, useT } from '@classail/web-core/i18n';
 import { FEATURES } from '../../lib/features';
+import { DueText } from '../../components/DueDate';
+import { duePastText } from '../../lib/dueDate';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { useIsMobile } from '../../lib/useIsMobile';
 import { eClass } from '../../lib/i18n/messages/e-class';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
@@ -60,6 +63,7 @@ export function GroupWork({
   onAssign: () => void;
 }) {
   const t = useT(eGroups);
+  const td = useT(eDue);
   const tk = useT(eClass);
   const tc = useT(common);
   const phone = useIsMobile(768);
@@ -83,10 +87,13 @@ export function GroupWork({
   const rows = q.data?.data ?? [];
   const pages = Math.max(1, Math.ceil((q.data?.meta.total ?? 0) / PAGE_SIZE));
   const shared = rows.some((a) => a.assignedByName !== undefined);
+  // Máy chủ chưa có hạn nộp thì thiếu `dueAt` ở mọi bài: bảng giữ các cột như trước.
+  const dated = rows.some((a) => a.dueAt !== undefined);
   const heads = [
     t('work.col.title'),
     ...(shared ? [t('work.col.by')] : []),
     t('work.col.type'),
+    ...(dated ? [td('label')] : []),
     t('work.col.status'),
     t('work.col.done'),
     '',
@@ -99,6 +106,14 @@ export function GroupWork({
           time: hhmm(ts(a.createdAt)),
         })
       : t('work.type.ASSIGNMENT');
+  const dueOf = (a: ActivityView) => {
+    // Dòng xếp dọc trên điện thoại chỉ ghi hạn khi có, live không có hạn nộp.
+    if (!a.dueAt) return phone ? null : td(a.type === 'LIVE' ? 'live' : 'none');
+    if (a.status !== 'CLOSED')
+      return <DueText dueAt={a.dueAt} prefixed={phone} />;
+    const text = duePastText(ts(a.dueAt));
+    return phone ? td('prefixed', { text }) : text;
+  };
   const doneOf = (a: ActivityView) =>
     a.recipientCount === null
       ? t('work.joined', { count: a.participantCount })
@@ -225,6 +240,9 @@ export function GroupWork({
                       </td>
                     )}
                     <td className="muted">{typeOf(a)}</td>
+                    {dated && (!phone || a.dueAt) && (
+                      <td className="muted">{dueOf(a)}</td>
+                    )}
                     <td>
                       <StatusBadge kind={BADGE[a.status]} />
                     </td>

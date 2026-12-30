@@ -1,11 +1,18 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AssignmentDetail } from '@classail/contracts';
 import { Toaster } from '@classail/ui';
 import { tr } from '@classail/web-core/i18n';
 import { common } from '@classail/web-core/i18n/messages/common';
 import { dAssignmentTracker } from '../../lib/i18n/messages/d-assignment-tracker';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { dViolations } from '../../lib/i18n/messages/d-violations';
 import AssignmentTracker from './AssignmentTracker';
 
@@ -301,5 +308,100 @@ describe('AssignmentTracker: số vi phạm chống gian lận (RB-107, RB-108)'
     await waitFor(() =>
       expect(screen.getAllByText(msg)).toHaveLength(before + 1),
     );
+  });
+});
+
+describe('AssignmentTracker: hạn nộp (RB-153, RB-154)', () => {
+  const year = new Date().getFullYear() + 1;
+  const dueAt = new Date(year, 5, 15, 23, 59).toISOString();
+  const later = new Date(year, 5, 18, 23, 59).toISOString();
+  const open = { status: 'OPEN', closedAt: null } as const;
+  const save = () =>
+    userEvent.click(
+      screen.getByRole('button', { name: tr(common, 'action.saveChanges') }),
+    );
+  const setDate = (value: string) =>
+    fireEvent.change(screen.getByLabelText(tr(eDue, 'date')), {
+      target: { value },
+    });
+
+  beforeEach(() => {
+    apiMock.mockReset();
+    search = '';
+  });
+
+  it('bài đang mở có hạn: hiện khung báo hạn; chưa có hạn thì không', async () => {
+    apiMock.mockResolvedValueOnce(detail({ ...open, dueAt }));
+    const { unmount } = render(<AssignmentTracker />);
+    expect(await screen.findByText(t('dueBannerText'))).toBeInTheDocument();
+    unmount();
+    apiMock.mockResolvedValueOnce(detail(open));
+    render(<AssignmentTracker />);
+    await screen.findByRole('button', { name: t('close') });
+    expect(screen.queryByText(t('dueBannerText'))).not.toBeInTheDocument();
+  });
+
+  it('lùi hạn chỉ gửi dueAt, không gửi tên không đổi', async () => {
+    apiMock.mockResolvedValueOnce(detail({ ...open, dueAt }));
+    search = 'edit=1';
+    render(<AssignmentTracker />);
+    await screen.findByLabelText(t('rename.label'));
+    setDate(`${year}-06-18`);
+    expect(screen.getByText(/^Lùi thêm 3 ngày: bài tự đóng/)).toBeVisible();
+    apiMock.mockResolvedValueOnce(detail({ ...open, dueAt: later }));
+    await save();
+    expect(apiMock).toHaveBeenLastCalledWith('/assignments/asg-csc10003', {
+      method: 'PATCH',
+      body: { dueAt: later },
+    });
+  });
+
+  it('Bỏ hạn gửi dueAt null; không đổi gì thì đóng hộp, không gọi API', async () => {
+    apiMock.mockResolvedValueOnce(detail({ ...open, dueAt }));
+    search = 'edit=1';
+    render(<AssignmentTracker />);
+    await screen.findByLabelText(t('rename.label'));
+    await save();
+    expect(apiMock).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('button', { name: t('edit') }));
+    await userEvent.click(
+      screen.getByRole('button', { name: tr(eDue, 'clear') }),
+    );
+    apiMock.mockResolvedValueOnce(detail({ ...open, dueAt: null }));
+    await save();
+    expect(apiMock).toHaveBeenLastCalledWith('/assignments/asg-csc10003', {
+      method: 'PATCH',
+      body: { dueAt: null },
+    });
+  });
+
+  it('bài đã đóng: hộp Sửa bài không có hạn; mở lại kèm hạn mới', async () => {
+    apiMock.mockResolvedValueOnce(detail({ dueAt, closedByDue: true }));
+    search = 'edit=1';
+    render(<AssignmentTracker />);
+    await screen.findByLabelText(t('rename.label'));
+    expect(screen.queryByLabelText(tr(eDue, 'date'))).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: tr(common, 'action.cancel') }),
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: t('reopen.action') }),
+    );
+    expect(
+      screen.getByText(t('reopen.counts', { waiting: 1, done: 1 })),
+    ).toBeInTheDocument();
+    setDate(`${year}-06-18`);
+    apiMock.mockResolvedValueOnce(detail({ ...open, dueAt: later }));
+    await userEvent.click(
+      screen
+        .getAllByRole('button', { name: t('reopen.action') })
+        .at(-1) as HTMLElement,
+    );
+    expect(apiMock).toHaveBeenLastCalledWith('/assignments/asg-csc10003', {
+      method: 'PATCH',
+      body: { status: 'OPEN', dueAt: later },
+    });
   });
 });

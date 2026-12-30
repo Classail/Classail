@@ -36,6 +36,8 @@ import {
   toast,
 } from '@classail/ui';
 import { Gate } from './Gate';
+import { DueDateField } from '../../components/DueDate';
+import { isDueUnsupported, NO_DUE, parseDue } from '../../lib/dueDate';
 import { AssignmentSettingsFields } from './AssignmentSettingsFields';
 import {
   DEFAULT_ASSIGNMENT_SETTINGS,
@@ -78,6 +80,7 @@ export default function SubjectDetail() {
   const [existingClassId, setExistingClassId] = useState('');
   const [selectedQuiz, setSelectedQuiz] = useState('');
   const [selectedClass, setSelectedClass] = useState('');
+  const [due, setDue] = useState(NO_DUE);
   const [assignSettings, setAssignSettings] = useState(
     DEFAULT_ASSIGNMENT_SETTINGS,
   );
@@ -152,6 +155,7 @@ export default function SubjectDetail() {
           ?.id ?? '',
       );
       setAssignSettings(DEFAULT_ASSIGNMENT_SETTINGS);
+      setDue(NO_DUE);
       setShowAssignErrors(false);
     }
   };
@@ -291,7 +295,8 @@ export default function SubjectDetail() {
       ...assignSettings,
       antiCheatOn: assignSettings.antiCheatOn && antiCheatAllowed,
     });
-    if (!settings) {
+    const parsedDue = parseDue(due);
+    if (!settings || 'error' in parsedDue) {
       setShowAssignErrors(true);
       return;
     }
@@ -301,6 +306,7 @@ export default function SubjectDetail() {
         quizId: selectedQuiz,
         classId: selectedClass,
         ...settings,
+        ...(parsedDue.dueAt ? { dueAt: parsedDue.dueAt } : {}),
       };
       const assignment = await api<AssignmentDetail>('/assignments', {
         method: 'POST',
@@ -309,7 +315,8 @@ export default function SubjectDetail() {
       toast(t('detail.assigned'));
       nav(P.assignment(assignment.id));
     } catch (cause) {
-      setError(errorMessage(cause, t('detail.assignFailed')));
+      if (isDueUnsupported(cause)) toast(tc('inDevelopment'), 'info');
+      else setError(errorMessage(cause, t('detail.assignFailed')));
     } finally {
       setBusy(false);
     }
@@ -837,8 +844,14 @@ export default function SubjectDetail() {
             onChange={(event) => setSelectedQuiz(event.target.value)}
           />
           {dialog === 'assign' && (
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: 16, display: 'grid', gap: 16 }}>
+              <DueDateField
+                value={due}
+                onChange={setDue}
+                showError={showAssignErrors}
+              />
               <AssignmentSettingsFields
+                dueSet={!!due.date}
                 value={assignSettings}
                 onChange={setAssignSettings}
                 antiCheatAllowed={antiCheatAllowed}

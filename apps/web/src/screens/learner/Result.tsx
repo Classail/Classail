@@ -289,9 +289,11 @@ export function Result() {
           </span>
           <StatusBadge
             kind={
-              res.status === 'AUTO_CLOSED'
-                ? 'attempt-auto-closed'
-                : 'attempt-submitted'
+              res.status !== 'AUTO_CLOSED'
+                ? 'attempt-submitted'
+                : res.closeReason === 'DUE_DATE'
+                  ? 'attempt-due-closed'
+                  : 'attempt-auto-closed'
             }
           />
         </div>
@@ -323,7 +325,14 @@ export function Result() {
           </span>
         </div>
         {res.status === 'AUTO_CLOSED' && (
-          <Notice tone="warning" title={t('result.autoClosedTitle')}>
+          <Notice
+            tone="warning"
+            title={t(
+              res.closeReason === 'DUE_DATE'
+                ? 'result.dueClosedTitle'
+                : 'result.autoClosedTitle',
+            )}
+          >
             {t('result.autoClosedText')}
           </Notice>
         )}

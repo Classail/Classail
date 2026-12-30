@@ -7,6 +7,8 @@ import { useApiQuery } from '@classail/web-core/query';
 import { useMe } from '@classail/web-core/session';
 import { useT } from '@classail/web-core/i18n';
 import { P } from '../../routes';
+import { dueListText, useNow } from '../../lib/dueDate';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { GroupRow } from '../groups/GroupRow';
 import { isTodo, loadGroups, type GroupItem } from '../groups/data';
@@ -30,6 +32,10 @@ const hasWork = (g: GroupItem) => g.open > 0 || g.pending > 0;
 export function HomeWork() {
   const me = useMe();
   const t = useT(eGroups);
+  const td = useT(eDue);
+  const now = useNow();
+  const dueHint = (dueAt: string | null | undefined) =>
+    dueAt ? [td('inline', { text: dueListText(Date.parse(dueAt), now) })] : [];
   const q = useApiQuery(
     ['home-work', me?.id],
     async () => {
@@ -99,6 +105,7 @@ export function HomeWork() {
                             total: r.questionCount,
                           })
                         : t('home.notStarted', { total: r.questionCount }),
+                      ...dueHint(r.dueAt),
                     ].join(', ')}
                     to={P.attempt(r.id)}
                     action={t(doing ? 'home.resume' : 'home.start')}
@@ -150,6 +157,7 @@ export function HomeWork() {
                       done: a.submittedCount,
                       total: a.recipientCount,
                     }),
+                    ...dueHint(a.dueAt),
                   ].join(', ')}
                   to={P.assignment(a.id)}
                   action={t('home.track')}

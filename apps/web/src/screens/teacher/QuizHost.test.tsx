@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MeResponse, QuizDetail } from '@classail/contracts';
-import { tr, type MessageKey } from '@classail/web-core/i18n';
+import { ApiError } from '@classail/web-core/api';
+import { Toaster } from '@classail/ui';
+import { common, tr, type MessageKey } from '@classail/web-core/i18n';
 import { dQuizHost } from '../../lib/i18n/messages/d-quiz-host';
+import { eDue } from '../../lib/i18n/messages/e-due';
 import { dAssignmentSettings } from '../../lib/i18n/messages/d-assignment-settings';
 import { usePlanDialog } from '../../lib/plan';
 import { plan } from '../../test/plan';
@@ -295,5 +298,74 @@ describe('QuizHost: giao bài kèm giới hạn thời gian và chống gian l�
       ),
     ).toBeInTheDocument();
     expect(apiMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('QuizHost: hạn nộp khi giao bài (RB-153)', () => {
+  const assign = () =>
+    screen.findByRole('button', { name: tr(dQuizHost, 'assign') });
+  const dateField = () => screen.findByLabelText(tr(eDue, 'date'));
+  const nextYear = new Date().getFullYear() + 1;
+
+  beforeEach(() => {
+    me = { canTeachClasses: true };
+    search = new URLSearchParams('mode=assign');
+    classesFn.mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 100, total: 0 },
+    });
+  });
+
+  it('chọn ngày thì giờ tự điền 23:59, gửi dueAt; Bỏ hạn thì không gửi trường này', async () => {
+    const user = userEvent.setup();
+    render(<QuizHost />);
+    fireEvent.change(await dateField(), {
+      target: { value: `${nextYear}-06-15` },
+    });
+    expect(screen.getByLabelText(tr(eDue, 'time'))).toHaveValue('23:59');
+    await user.click(await assign());
+    expect(apiMock.mock.calls[0][1].body.dueAt).toBe(
+      new Date(nextYear, 5, 15, 23, 59).toISOString(),
+    );
+
+    await user.click(screen.getByRole('button', { name: tr(eDue, 'clear') }));
+    await user.click(await assign());
+    expect(apiMock.mock.calls[1][1].body).not.toHaveProperty('dueAt');
+  });
+
+  it('hạn đã qua thì báo lỗi ở ô hạn, không gọi API', async () => {
+    const user = userEvent.setup();
+    render(<QuizHost />);
+    fireEvent.change(await dateField(), { target: { value: '2026-01-01' } });
+    await user.click(await assign());
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      tr(eDue, 'error.tooSoon', { min: 5 }),
+    );
+    expect(await dateField()).toBeInvalid();
+    expect(apiMock).not.toHaveBeenCalled();
+  });
+
+  it('máy chủ chưa có hạn nộp: báo đang phát triển, giữ hạn đang nhập, không giao bài thiếu hạn', async () => {
+    apiMock.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_FAILED', 'Dữ liệu không hợp lệ.', [
+        { field: 'dueAt', message: 'Trường này không được phép gửi lên.' },
+      ]),
+    );
+    const user = userEvent.setup();
+    render(
+      <>
+        <QuizHost />
+        <Toaster />
+      </>,
+    );
+    fireEvent.change(await dateField(), {
+      target: { value: `${nextYear}-06-15` },
+    });
+    await user.click(await assign());
+    expect(
+      await screen.findByText(tr(common, 'inDevelopment')),
+    ).toBeInTheDocument();
+    expect(await dateField()).toHaveValue(`${nextYear}-06-15`);
+    expect(apiMock).toHaveBeenCalledTimes(1);
   });
 });
