@@ -76,6 +76,14 @@ const questionRows = (questions: EssayQuestionData[]) =>
     answerLines: q.answerLines,
   }));
 
+/** Bài không có lượt chấm AI nào giữ. */
+const releasedLease = { gradingLease: null, gradingLeaseUntil: null };
+
+/** Điều kiện nhận được lượt chấm: chưa ai giữ hoặc lượt giữ đã hết hạn. */
+const leaseFree = (now: Date) => ({
+  OR: [{ gradingLeaseUntil: null }, { gradingLeaseUntil: { lt: now } }],
+});
+
 @Injectable()
 export class EssayExamsPrismaRepository implements EssayExamsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -248,8 +256,14 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
       where: { id: scriptId },
       data:
         status === 'APPROVED'
-          ? { status }
-          : { status, grade10: null, approvedBy: null, approvedAt: null },
+          ? { status, ...releasedLease }
+          : {
+              status,
+              grade10: null,
+              approvedBy: null,
+              approvedAt: null,
+              ...releasedLease,
+            },
     });
   }
 
@@ -353,12 +367,70 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
     return r._sum.costUsd ?? 0;
   }
 
-  async listScriptIdsByStatus(status: EssayScriptStatus): Promise<string[]> {
+  async listScriptsToGrade(now: Date): Promise<string[]> {
     const rows = await this.prisma.db.essayScript.findMany({
-      where: { status },
+      where: { status: 'AI_PENDING', ...leaseFree(now) },
       select: { id: true },
+      orderBy: { createdAt: 'asc' },
     });
     return rows.map((r) => r.id);
+  }
+
+  async claimScript(
+    scriptId: string,
+    lease: string,
+    now: Date,
+    until: Date,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.db.essayScript.updateMany({
+      where: { id: scriptId, status: 'AI_PENDING', ...leaseFree(now) },
+      data: { gradingLease: lease, gradingLeaseUntil: until },
+    });
+    return count === 1;
+  }
+
+  async renewScript(
+    scriptId: string,
+    lease: string,
+    until: Date,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.db.essayScript.updateMany({
+      where: { id: scriptId, status: 'AI_PENDING', gradingLease: lease },
+      data: { gradingLeaseUntil: until },
+    });
+    return count === 1;
+  }
+
+  async finishGrading(scriptId: string, lease: string): Promise<void> {
+    const mine = {
+      id: scriptId,
+      status: 'AI_PENDING' as const,
+      gradingLease: lease,
+    };
+    const { count } = await this.prisma.db.essayScript.updateMany({
+      where: {
+        ...mine,
+        answers: {
+          none: {
+            regionPath: { not: null },
+            transcript: null,
+            needsManual: false,
+          },
+        },
+      },
+      data: {
+        status: 'NEEDS_REVIEW',
+        grade10: null,
+        approvedBy: null,
+        approvedAt: null,
+        ...releasedLease,
+      },
+    });
+    if (count === 0)
+      await this.prisma.db.essayScript.updateMany({
+        where: mine,
+        data: releasedLease,
+      });
   }
 
   async resetSuggestions(examId: string): Promise<string[]> {
@@ -383,7 +455,7 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
       });
       await tx.essayScript.updateMany({
         where: { id: { in: ids } },
-        data: { status: 'AI_PENDING' },
+        data: { status: 'AI_PENDING', ...releasedLease },
       });
       return ids;
     });

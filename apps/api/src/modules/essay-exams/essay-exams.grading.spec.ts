@@ -104,13 +104,15 @@ function setup(
   const repo = {
     findScriptForGrading: jest.fn(),
     markManual: jest.fn(),
-    setScriptStatus: jest.fn(),
+    claimScript: jest.fn().mockResolvedValue(true),
+    renewScript: jest.fn().mockResolvedValue(true),
+    finishGrading: jest.fn(),
     saveSuggestion: jest.fn(),
     recordAiCall: jest.fn(),
     sumAiCost: jest.fn().mockResolvedValue(opts.spent ?? 0),
     sumAiCostSince: jest.fn().mockResolvedValue(opts.spentMonth ?? 0),
     markBudgetNotified: jest.fn(),
-    listScriptIdsByStatus: jest.fn().mockResolvedValue([]),
+    listScriptsToGrade: jest.fn().mockResolvedValue([]),
     listExamsToPurge: jest.fn().mockResolvedValue([]),
     listImagePaths: jest.fn(),
     markImagesPurged: jest.fn(),
@@ -174,7 +176,7 @@ describe('EssayGradingQueue.gradeScript', () => {
       latencyMs: 900,
       at: NOW,
     });
-    expect(repo.setScriptStatus).toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
+    expect(repo.finishGrading).toHaveBeenCalledWith('s1', expect.any(String));
   });
 
   it('độ tin cậy dưới ngưỡng hoặc không đọc được chữ thì cần chấm tay (RB-79)', async () => {
@@ -210,7 +212,10 @@ describe('EssayGradingQueue.gradeScript', () => {
         ['a0', 'a1'],
         'AI_DISABLED',
       );
-      expect(s.repo.setScriptStatus).toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
+      expect(s.repo.finishGrading).toHaveBeenCalledWith(
+        's1',
+        expect.any(String),
+      );
     }
   });
 
@@ -276,7 +281,7 @@ describe('EssayGradingQueue.gradeScript', () => {
     await queue.gradeScript('s1');
     expect(grader.suggest).not.toHaveBeenCalled();
     expect(repo.markManual).toHaveBeenCalledWith(['a0', 'a1'], 'BUDGET');
-    expect(repo.setScriptStatus).toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
+    expect(repo.finishGrading).toHaveBeenCalledWith('s1', expect.any(String));
   });
 
   it('bỏ qua bài không còn ở AI_PENDING và câu đã có gợi ý', async () => {
@@ -305,7 +310,7 @@ describe('EssayGradingQueue.gradeScript', () => {
 
   it('khởi động lại thì nhặt lại các bài đang chờ gợi ý', async () => {
     const { queue, repo, grader } = setup();
-    repo.listScriptIdsByStatus.mockResolvedValue(['s1']);
+    repo.listScriptsToGrade.mockResolvedValue(['s1']);
     repo.findScriptForGrading.mockResolvedValue(script());
     grader.suggest.mockResolvedValue(suggestion());
     await queue.onModuleInit();
@@ -389,7 +394,6 @@ describe('EssayGradingQueue, SCRUM-181', () => {
     await queue.gradeScript('s1');
     const savedIds = repo.saveSuggestion.mock.calls.map((c) => c[0]);
     expect(savedIds).not.toContain('a0');
-    expect(repo.setScriptStatus).not.toHaveBeenCalledWith('s1', 'NEEDS_REVIEW');
   });
 });
 
@@ -521,5 +525,160 @@ describe('describeError: log khi gọi AI lỗi', () => {
       'REFUSAL',
     );
     expect(describeError(new Error('x'))).toBe('INTERNAL');
+  });
+});
+
+describe('EssayGradingQueue: hai bản API chạy cùng lúc (SCRUM-290)', () => {
+  const flush = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  };
+
+  /** Database giả dùng chung giữa các bản API: một bài làm hai câu, có lượt chấm (lease) như essay_scripts. */
+  function sharedDb() {
+    const row = {
+      status: 'AI_PENDING',
+      lease: null as string | null,
+      until: null as Date | null,
+      answers: ['a0', 'a1'].map((id, questionIndex) => ({
+        id,
+        questionIndex,
+        regionPath: `exam/${id}.jpg`,
+        transcript: null as string | null,
+        needsManual: false,
+      })),
+    };
+    const clock = { now: NOW };
+    const held = (lease: string) =>
+      row.lease === lease && row.status === 'AI_PENDING';
+    const repo = {
+      findScriptForGrading: jest.fn(async () =>
+        script({
+          status: row.status as never,
+          answers: row.answers.map((a) => ({ ...a })) as never,
+        }),
+      ),
+      claimScript: jest.fn(
+        async (_id: string, lease: string, now: Date, until: Date) => {
+          if (row.status !== 'AI_PENDING') return false;
+          if (row.until && row.until >= now) return false;
+          Object.assign(row, { lease, until });
+          return true;
+        },
+      ),
+      renewScript: jest.fn(async (_id: string, lease: string, until: Date) => {
+        if (!held(lease)) return false;
+        row.until = until;
+        return true;
+      }),
+      finishGrading: jest.fn(async (_id: string, lease: string) => {
+        if (!held(lease)) return;
+        if (row.answers.every((a) => a.transcript !== null || a.needsManual))
+          row.status = 'NEEDS_REVIEW';
+        Object.assign(row, { lease: null, until: null });
+      }),
+      saveSuggestion: jest.fn(async (id: string, d: { transcript: string }) => {
+        const a = row.answers.find((x) => x.id === id);
+        if (a) a.transcript = d.transcript;
+      }),
+      markManual: jest.fn(async (ids: string[]) => {
+        for (const a of row.answers)
+          if (ids.includes(a.id)) a.needsManual = true;
+      }),
+      recordAiCall: jest.fn(),
+      sumAiCost: jest.fn().mockResolvedValue(0),
+      sumAiCostSince: jest.fn().mockResolvedValue(0),
+      listScriptsToGrade: jest.fn(async (now: Date) =>
+        row.status === 'AI_PENDING' && !(row.until && row.until >= now)
+          ? ['s1']
+          : [],
+      ),
+      listExamsToPurge: jest.fn().mockResolvedValue([]),
+    };
+    const grader = { configured: true, suggest: jest.fn() };
+    const instance = () =>
+      new EssayGradingQueue(
+        repo as never,
+        grader as never,
+        { get: jest.fn().mockResolvedValue(Buffer.from('vung')) } as never,
+        { now: () => clock.now } as never,
+        { get: jest.fn().mockReturnValue(undefined) } as never,
+        { aiGradingAccess: jest.fn().mockResolvedValue('OK') } as never,
+      );
+    /** Như resetSuggestions khi giảng viên sửa rubric: xoá gợi ý, thu hồi lượt chấm. */
+    const resetSuggestions = () => {
+      for (const a of row.answers)
+        Object.assign(a, { transcript: null, needsManual: false });
+      Object.assign(row, { status: 'AI_PENDING', lease: null, until: null });
+    };
+    return { row, clock, repo, grader, instance, resetSuggestions };
+  }
+
+  it('hai bản cùng nhặt một bài: mỗi câu chỉ gọi AI một lần', async () => {
+    const { row, grader, instance } = sharedDb();
+    grader.suggest.mockImplementation(async () => {
+      await new Promise((r) => setImmediate(r));
+      return suggestion();
+    });
+    await Promise.all([
+      instance().gradeScript('s1'),
+      instance().gradeScript('s1'),
+    ]);
+    expect(grader.suggest).toHaveBeenCalledTimes(2);
+    expect(row).toMatchObject({ status: 'NEEDS_REVIEW', lease: null });
+  });
+
+  it('rubric đổi khi đang chấm câu sau: bài vẫn chờ gợi ý, lượt sau chấm lại cả câu đã xoá gợi ý', async () => {
+    const { row, grader, instance, resetSuggestions } = sharedDb();
+    grader.suggest
+      .mockResolvedValueOnce(suggestion())
+      .mockImplementationOnce(async () => {
+        resetSuggestions();
+        return suggestion();
+      })
+      .mockResolvedValue(suggestion());
+    const queue = instance();
+    await queue.gradeScript('s1');
+    expect(row.status).toBe('AI_PENDING');
+    expect(row.answers.map((a) => a.transcript)).toEqual([null, null]);
+    await queue.gradeScript('s1');
+    expect(row.status).toBe('NEEDS_REVIEW');
+    expect(row.answers.every((a) => a.transcript !== null)).toBe(true);
+  });
+
+  it('lượt chấm bị thu hồi khi AI báo lỗi: không đánh dấu chấm tay lên câu bản khác đang chấm', async () => {
+    const { repo, grader, instance, resetSuggestions } = sharedDb();
+    grader.suggest.mockImplementationOnce(async () => {
+      resetSuggestions();
+      throw new EssayGraderError('API_ERROR', '503');
+    });
+    await instance().gradeScript('s1');
+    expect(grader.suggest).toHaveBeenCalledTimes(1);
+    expect(repo.recordAiCall).toHaveBeenCalledTimes(1);
+    expect(repo.markManual).not.toHaveBeenCalled();
+  });
+
+  it('bản cũ tắt giữa chừng: bản mới chờ lượt chấm hết hạn rồi nhặt lại bài', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    try {
+      const { row, clock, grader, instance } = sharedDb();
+      Object.assign(row, {
+        lease: 'ban-cu',
+        until: new Date(NOW.getTime() + 60_000),
+      });
+      grader.suggest.mockResolvedValue(suggestion());
+      const queue = instance();
+      await queue.onModuleInit();
+      await flush();
+      expect(grader.suggest).not.toHaveBeenCalled();
+
+      clock.now = new Date(NOW.getTime() + 61_000);
+      jest.advanceTimersByTime(60_000);
+      await flush();
+      expect(grader.suggest).toHaveBeenCalledTimes(2);
+      expect(row.status).toBe('NEEDS_REVIEW');
+      queue.onModuleDestroy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

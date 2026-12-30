@@ -1201,17 +1201,21 @@ model EssayQuestion {
 
 /// Bài làm của một sinh viên trong một bài tự luận (DR-21).
 model EssayScript {
-  id         String            @id @default(uuid()) @db.Uuid
-  examId     String            @map("exam_id") @db.Uuid
+  id                String            @id @default(uuid()) @db.Uuid
+  examId            String            @map("exam_id") @db.Uuid
   /// MSSV đọc từ QR hoặc lưới tô, hoặc giảng viên sửa.
-  studentId  String?           @map("student_id")
-  accountId  String?           @map("account_id") @db.Uuid
-  status     EssayScriptStatus @default(INCOMPLETE)
+  studentId         String?           @map("student_id")
+  accountId         String?           @map("account_id") @db.Uuid
+  status            EssayScriptStatus @default(INCOMPLETE)
   /// Tổng điểm đã duyệt, thang 10 (RB-82).
-  grade10    Float?
-  approvedBy String?           @map("approved_by") @db.Uuid
-  approvedAt DateTime?         @map("approved_at") @db.Timestamptz(3)
-  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  grade10           Float?
+  approvedBy        String?           @map("approved_by") @db.Uuid
+  approvedAt        DateTime?         @map("approved_at") @db.Timestamptz(3)
+  /// Lượt chấm AI đang giữ bài (hàng đợi EssayGradingQueue): mỗi lúc chỉ một bản API chấm một bài. Null khi không ai
+  /// giữ; quá `gradingLeaseUntil` thì bản khác nhặt lại được.
+  gradingLease      String?           @map("grading_lease") @db.Uuid
+  gradingLeaseUntil DateTime?         @map("grading_lease_until") @db.Timestamptz(3)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
   exam        EssayExam         @relation(fields: [examId], references: [id], onDelete: Cascade)
   account     Account?          @relation("EssayScriptStudent", fields: [accountId], references: [id], onDelete: SetNull)
