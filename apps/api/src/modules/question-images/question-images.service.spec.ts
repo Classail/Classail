@@ -10,6 +10,7 @@ import {
   CLEANUP_MAX_BATCHES,
   QuestionImagesService,
   SIGN_FAILURE_MEMO_MS,
+  RENEW_TIMEOUT_MS,
   SIGN_TIMEOUT_MS,
 } from './question-images.service';
 
@@ -269,6 +270,31 @@ describe('QuestionImagesService.resolve: kho hay database lỗi (RB-156, TC-13, 
       await jest.advanceTimersByTimeAsync(0);
       expect((await service.resolve([A])).get(A)?.url).toBe('ve-muon');
       expect(store.signedUrls).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('kho treo mà URL cũ còn hạn: chỉ chờ nửa giây rồi trả URL cũ, không giữ phòng live 3 giây', async () => {
+    jest.useFakeTimers();
+    try {
+      const { service, store, time } = setup();
+      const before = (await service.resolve([A])).get(A)?.url;
+      time.now += 2 * HOUR + 1000;
+      store.signedUrls.mockImplementation(() => new Promise(() => undefined));
+      let done: string | undefined;
+      void service.resolve([A]).then((map) => (done = map.get(A)?.url));
+      await jest.advanceTimersByTimeAsync(RENEW_TIMEOUT_MS - 1);
+      expect(done).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(done).toBe(before);
+      // Ảnh chưa có URL nào thì vẫn chờ đủ SIGN_TIMEOUT_MS.
+      let bare: string | undefined;
+      void service.resolve([B]).then((map) => (bare = map.get(B)?.url));
+      await jest.advanceTimersByTimeAsync(RENEW_TIMEOUT_MS);
+      expect(bare).toBeUndefined();
+      await jest.advanceTimersByTimeAsync(SIGN_TIMEOUT_MS);
+      expect(bare).toBe(address('b.webp'));
     } finally {
       jest.useRealTimers();
     }

@@ -536,8 +536,11 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
   async delete(id: string): Promise<void> {
     try {
       const deleted = await this.prisma.db.$transaction(async (tx) => {
-        // Khoá quiz trước ảnh, cùng thứ tự với saveDraft. Làm mới ảnh trước khi khoá ngoại gỡ liên kết quiz_id.
-        await tx.$executeRaw`SELECT id FROM quizzes WHERE id = ${id}::uuid FOR UPDATE`;
+        // Khoá bản sửa, quiz gốc rồi mới tới ảnh, cùng thứ tự với saveDraft và applyRevision: xoá quiz gốc xoá luôn bản
+        // sửa, khoá sau ảnh thì deadlock với lượt đang lưu bản sửa. Làm mới ảnh trước khi khoá ngoại gỡ liên kết quiz_id.
+        await tx.$executeRaw`
+          SELECT id FROM quizzes WHERE id = ${id}::uuid OR revision_of_id = ${id}::uuid
+          ORDER BY revision_of_id NULLS LAST FOR UPDATE`;
         await touchQuizImages(tx, id);
         return tx.quiz.deleteMany({
           where: { id, assignments: { none: {} }, liveSessions: { none: {} } },

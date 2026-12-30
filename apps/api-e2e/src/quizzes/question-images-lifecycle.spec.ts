@@ -716,4 +716,44 @@ describeDb('Vòng đời ảnh trong câu hỏi (SCRUM-178)', () => {
       expect(await exists(used.id)).toBe(true);
     });
   });
+
+  describe('xoá quiz gốc đồng thời với bản sửa', () => {
+    it.each(['lưu', 'xoá', 'xuất bản'])(
+      '%s bản sửa trong lúc quiz gốc đang bị xoá: chờ rồi báo lỗi nghiệp vụ, không deadlock',
+      async (action) => {
+        const quiz = await newQuiz();
+        const image = await addImage(quiz.id);
+        await published(quiz, [withImage(image.id)]);
+        const revision = await revisionOf(quiz.id, [withImage(image.id)]);
+        await makeOld(image.id);
+        await whilePaused(
+          'after',
+          'update',
+          'question_images',
+          async (gate) => {
+            const deleting = as('ha').delete(`/quizzes/${quiz.id}`);
+            await gate.paused();
+            const changing =
+              action === 'lưu'
+                ? save(revision, [withImage(image.id, 'Mới')])
+                : action === 'xoá'
+                  ? as('ha').delete(`/quizzes/${revision.id}`)
+                  : publishRevision(quiz.id);
+            await until('thao tác trên bản sửa chờ khoá', async () =>
+              Boolean(
+                await count(
+                  `pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'
+                 and wait_event in ('transactionid', 'tuple')`,
+                ),
+              ),
+            );
+            await gate.release();
+            expectStatus(await deleting, [204], 'xoá quiz gốc');
+            expectStatus(await changing, [404, 409], `${action} bản sửa`);
+          },
+        );
+        expect(await exists(image.id)).toBe(true);
+      },
+    );
+  });
 });

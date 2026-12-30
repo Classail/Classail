@@ -32,6 +32,8 @@ import {
 
 /** Chờ kho ký tối đa bấy nhiêu, để kho treo không làm treo nút chuyển câu của phòng live. */
 export const SIGN_TIMEOUT_MS = 3_000;
+/** Hạn chờ khi URL cũ trong đệm còn dùng được: kho treo thì trả URL cũ sớm. */
+export const RENEW_TIMEOUT_MS = 500;
 /** Ký lỗi thì không gọi lại kho trong bấy nhiêu. */
 export const SIGN_FAILURE_MEMO_MS = 5_000;
 /** Số mục tối đa của mỗi đệm (khoảng 1 MB URL). */
@@ -152,7 +154,7 @@ export class QuestionImagesService implements OnModuleInit, OnModuleDestroy {
    * Đổi imageId thành URL ký kèm kích thước. Map luôn có đủ mọi id đã hỏi và hàm không bao giờ ném lỗi: ảnh hỏng không
    * được chặn việc làm bài, chuyển câu live hay mở trình soạn (RB-156).
    * - URL ký còn hạn ít nhất QUESTION_IMAGE_URL_MIN_SECONDS.
-   * - Ký lỗi hay quá SIGN_TIMEOUT_MS: URL cũ trong đệm nếu chưa hết hạn; không có thì địa chỉ thật của tệp không chữ ký,
+   * - Ký lỗi hay quá SIGN_TIMEOUT_MS (RENEW_TIMEOUT_MS khi còn URL cũ dùng được): URL cũ trong đệm nếu chưa hết hạn; không có thì địa chỉ thật của tệp không chữ ký,
    *   urlExpiresAt là mốc quá khứ để web tự xin lại. Phần trước `?` không đổi nên web nhận ra cùng một ảnh.
    * - Không còn dòng trong database (hay đọc database lỗi): UNAVAILABLE_QUESTION_IMAGE. Vẫn có trong Map để câu giữ
    *   imageId, alt: chủ quiz thấy ô ảnh hỏng thay vì mất ảnh khi lưu lại, người làm vẫn đọc được mô tả ảnh.
@@ -222,13 +224,22 @@ export class QuestionImagesService implements OnModuleInit, OnModuleDestroy {
     const fresh = (path: string) =>
       (cached.get(path)?.expiresAt.getTime() ?? 0) - now >=
       QUESTION_IMAGE_URL_MIN_SECONDS * 1000;
-    const signed = await joinPending(
-      this.signing,
-      paths.filter(
-        (path) => !fresh(path) && (this.failedUntil.get(path) ?? 0) <= now,
-      ),
-      (stale) => this.sign(stale),
+    const usable = (path: string) =>
+      (cached.get(path)?.expiresAt.getTime() ?? 0) > now;
+    const stale = paths.filter(
+      (path) => !fresh(path) && (this.failedUntil.get(path) ?? 0) <= now,
     );
+    const batches = await Promise.all([
+      joinPending(this.signing, stale.filter(usable), (batch) =>
+        this.sign(batch, RENEW_TIMEOUT_MS),
+      ),
+      joinPending(
+        this.signing,
+        stale.filter((path) => !usable(path)),
+        (batch) => this.sign(batch, SIGN_TIMEOUT_MS),
+      ),
+    ]);
+    const signed = new Map(batches.flatMap((batch) => [...batch]));
     return new Map(
       paths.flatMap((path) => {
         const old = cached.get(path);
@@ -243,6 +254,7 @@ export class QuestionImagesService implements OnModuleInit, OnModuleDestroy {
   /** Ký một lượt, có hạn chờ. Lượt ký về sau hạn chờ vẫn vào đệm cho lần hỏi sau. */
   private async sign(
     paths: string[],
+    timeoutMs: number,
   ): Promise<Map<string, SignedQuestionImage>> {
     let timer: NodeJS.Timeout | undefined;
     let signed = new Map<string, SignedQuestionImage>();
@@ -258,8 +270,8 @@ export class QuestionImagesService implements OnModuleInit, OnModuleDestroy {
         work,
         new Promise<never>((_, reject) => {
           timer = setTimeout(
-            () => reject(new Error(`quá ${SIGN_TIMEOUT_MS} ms`)),
-            SIGN_TIMEOUT_MS,
+            () => reject(new Error(`quá ${timeoutMs} ms`)),
+            timeoutMs,
           );
         }),
       ]);

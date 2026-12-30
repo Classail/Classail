@@ -221,6 +221,8 @@ Workflow chỉ dừng chờ duyệt ở job `deploy`; từ chối (**Reject**) t
 
 Quay API về bản cũ không đụng database. Bản cũ cần schema cũ thì phải viết migration hoàn tác trước, vì bản mới có thể đã ghi dữ liệu theo schema mới.
 
+Quay về bản API trước khi có ảnh trong câu hỏi (cột `questions.media`) thì bài đã giao và phiên live vẫn giữ ảnh, nhưng quiz được lưu, nhân bản hay xuất bản bản sửa trên bản cũ sẽ **mất ảnh ở câu hỏi** mà không báo lỗi. Báo giảng viên tạm không sửa quiz có ảnh cho tới khi lên lại bản mới.
+
 ## 4. Giới hạn hiện tại
 
 - Workflow chưa đợi Vercel build xong; xem trạng thái ở trang Deployments của `classail-web-prod`.
