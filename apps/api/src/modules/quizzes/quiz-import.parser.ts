@@ -242,7 +242,10 @@ export class QuestionImportParser {
 
 function normalizeDefaults(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-  const q = value as Record<string, unknown>;
+  const q = { ...(value as Record<string, unknown>) };
+  // Tệp nhập không kèm ảnh (RB-155): imageId trong tệp có thể là ảnh của quiz người khác.
+  delete q.image;
+  delete q.optionImages;
   return {
     ...(q.type === 'FILL_IN'
       ? {

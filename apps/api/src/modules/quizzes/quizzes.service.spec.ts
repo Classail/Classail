@@ -8,6 +8,7 @@ import type { AnyQuestionInput, QuizIssue } from '@classail/contracts';
 import {
   QUESTION_TYPES,
   QUESTION_IMPORT_COLUMNS,
+  QUESTION_IMAGE_MAX_BYTES,
   QUIZ_COVER_MAX_BYTES,
   QUIZ_MAX_QUESTIONS,
 } from '@classail/contracts';
@@ -41,6 +42,8 @@ import {
 } from './quizzes.repository';
 import { toQuizSummary, validateQuestionInput } from './quizzes.mapper';
 import { QuizzesService } from './quizzes.service';
+import { QuestionImageStore } from '../question-images/question-images.image-store';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import { QUIZ_MODERATOR, QuizModeratorError } from './quiz-moderator';
 import {
   BucketQuizCoverImageStore,
@@ -93,6 +96,7 @@ const question = (
   position: 0,
   type: 'SINGLE_CHOICE',
   details: null,
+  media: null,
   text: 'Độ phức tạp tìm kiếm trên cây AVL?',
   options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
   correctIndex: 1,
@@ -106,6 +110,15 @@ const ADMIN: AuthUser = {
     { orgId: '55555555-5555-4555-8555-555555555555', role: 'ADMIN' },
   ],
 };
+
+const IMAGE_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const IMAGE_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const signedQuestionImage = (imageId: string) => ({
+  url: `https://storage.test/question-images/tep-${imageId.slice(0, 4)}.webp?token=t`,
+  urlExpiresAt: '2026-11-07T12:00:00.000Z',
+  width: 1600,
+  height: 900,
+});
 
 async function setup() {
   const repo: jest.Mocked<QuizzesRepository> = {
@@ -151,6 +164,14 @@ async function setup() {
       latencyMs: 640,
     }),
   };
+  // Ảnh câu hỏi giả (RB-155): ký được mọi ảnh.
+  const images = {
+    resolve: jest.fn(
+      async (ids: string[]) =>
+        new Map(ids.map((id) => [id, signedQuestionImage(id)])),
+    ),
+    upload: jest.fn(),
+  };
   const events = { emit: jest.fn() };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -161,10 +182,12 @@ async function setup() {
       { provide: ClockService, useValue: { now: () => NOW } },
       { provide: QUIZ_MODERATOR, useValue: moderator },
       { provide: QUIZ_COVER_IMAGE_STORE, useValue: covers },
+      { provide: QuestionImagesService, useValue: images },
     ],
   }).compile();
   return {
     service: moduleRef.get(QuizzesService),
+    images,
     repo,
     moderator,
     events,
@@ -333,6 +356,7 @@ describe('QuizzesService', () => {
               position: 0,
               type: 'SINGLE_CHOICE',
               details: null,
+              media: null,
               text: '',
               options: ['', '', '', ''],
               correctIndex: null,
@@ -351,6 +375,7 @@ describe('QuizzesService', () => {
           {
             type: 'SINGLE_CHOICE',
             details: null,
+            media: null,
             text: '',
             options: ['', '', '', ''],
             correctIndex: null,
@@ -432,6 +457,7 @@ describe('QuizzesService', () => {
           ...q,
           type: 'SINGLE_CHOICE',
           details: null,
+          media: null,
         })),
       });
       expect(result).toMatchObject({ status: 'DRAFT', title: '', version: 4 });
@@ -519,6 +545,7 @@ describe('QuizzesService', () => {
           ...q,
           type: 'SINGLE_CHOICE',
           details: null,
+          media: null,
         })),
       });
       expect(result).toMatchObject({
@@ -1196,6 +1223,7 @@ describe('QuizzesService', () => {
           {
             type: 'SINGLE_CHOICE',
             details: null,
+            media: null,
             text: 'Độ phức tạp tìm kiếm trên cây AVL?',
             options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
             correctIndex: 1,
@@ -1344,6 +1372,7 @@ describe('QuizzesService', () => {
           {
             type: 'SINGLE_CHOICE',
             details: null,
+            media: null,
             text: 'Độ phức tạp tìm kiếm trên cây AVL?',
             options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
             correctIndex: 1,
@@ -1352,6 +1381,7 @@ describe('QuizzesService', () => {
           {
             type: 'SINGLE_CHOICE',
             details: null,
+            media: null,
             text: 'Tính chất nút gốc của cây đỏ-đen?',
             options: ['Luôn đỏ', 'Tùy chiều cao', 'Không có màu', 'Luôn đen'],
             correctIndex: 3,
@@ -1556,6 +1586,7 @@ describe('QuizzesService', () => {
             {
               type: 'SINGLE_CHOICE',
               details: null,
+              media: null,
               text: 'Độ phức tạp tìm kiếm trên cây AVL?',
               options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
               correctIndex: 1,
@@ -2229,6 +2260,7 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
       ],
     });
     const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(0),
       quiz: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUnique: jest.fn().mockResolvedValue(revision),
@@ -2286,6 +2318,7 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
           position: 0,
           type: 'SINGLE_CHOICE',
           details: Prisma.DbNull,
+          media: Prisma.DbNull,
           text: 'Độ phức tạp tìm kiếm trên cây AVL?',
           options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
           correctIndex: 1,
@@ -2296,6 +2329,7 @@ describe('QuizzesPrismaRepository.applyRevision', () => {
           position: 1,
           type: 'SINGLE_CHOICE',
           details: Prisma.DbNull,
+          media: Prisma.DbNull,
           text: 'Câu thứ hai',
           options: ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
           correctIndex: 3,
@@ -3614,6 +3648,7 @@ describe('HTTP multipart ảnh bìa và nhập câu hỏi (RB-61, RB-101, AC-40)
         createSignedUrl: jest.Mock;
         remove: jest.Mock;
       };
+      questionImages: { create: jest.Mock };
     }) => Promise<void>,
   ) {
     const repo: jest.Mocked<QuizzesRepository> = {
@@ -3652,6 +3687,10 @@ describe('HTTP multipart ảnh bìa và nhập câu hỏi (RB-61, RB-101, AC-40)
     const r2 = { isConfigured: false } as unknown as R2StorageService;
     const clock = { now: () => NOW } as ClockService;
     const coverStore = new BucketQuizCoverImageStore(supabase, r2, clock);
+    const questionImages = {
+      create: jest.fn().mockResolvedValue({ id: IMAGE_A }),
+      findFiles: jest.fn().mockResolvedValue(new Map()),
+    };
 
     const moduleRef = await Test.createTestingModule({
       controllers: [QuizImportController, QuizzesController],
@@ -3669,6 +3708,14 @@ describe('HTTP multipart ảnh bìa và nhập câu hỏi (RB-61, RB-101, AC-40)
           useValue: { configured: false, check: jest.fn() },
         },
         { provide: QUIZ_COVER_IMAGE_STORE, useValue: coverStore },
+        {
+          provide: QuestionImagesService,
+          useValue: new QuestionImagesService(
+            questionImages,
+            new QuestionImageStore(supabase, r2, clock),
+            clock,
+          ),
+        },
       ],
     }).compile();
 
@@ -3690,7 +3737,12 @@ describe('HTTP multipart ảnh bìa và nhập câu hỏi (RB-61, RB-101, AC-40)
     );
     await app.listen(0, '127.0.0.1');
     try {
-      await run({ api: `${await app.getUrl()}/api/v1`, repo, bucket });
+      await run({
+        api: `${await app.getUrl()}/api/v1`,
+        repo,
+        bucket,
+        questionImages,
+      });
     } finally {
       await app.close();
     }
@@ -3827,6 +3879,55 @@ describe('HTTP multipart ảnh bìa và nhập câu hỏi (RB-61, RB-101, AC-40)
 
       expect(bucket.upload).not.toHaveBeenCalled();
       expect(repo.setCoverImagePath).not.toHaveBeenCalled();
+    });
+  });
+
+  it('POST /quizzes/:id/images: nhận ảnh đúng 2 MB trả 201; quá cỡ, đổi đuôi, thiếu tệp trả 422 QUESTION_IMAGE_INVALID (RB-155)', async () => {
+    await withUploadApp(async ({ api, repo, bucket, questionImages }) => {
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      const url = `${api}/quizzes/${quiz().id}/images`;
+      const send = async (file?: Buffer) => {
+        const form = new FormData();
+        if (file)
+          form.append(
+            'file',
+            new Blob([new Uint8Array(file)], { type: 'image/jpeg' }),
+            'cau-3-dap-an-dung.jpg',
+          );
+        return sendMultipart(url, 'POST', form);
+      };
+      const jpeg = await makeSampleImage().jpeg().toBuffer();
+      const saved = await send(
+        padJpegToExactSize(jpeg, QUESTION_IMAGE_MAX_BYTES),
+      );
+      expect(saved.status).toBe(201);
+      expect(saved.body).toMatchObject({
+        imageId: IMAGE_A,
+        width: 16,
+        height: 16,
+        alt: '',
+      });
+      expect(JSON.stringify(saved.body)).not.toContain('dap-an');
+      expect(questionImages.create).toHaveBeenCalledWith(
+        quiz().id,
+        expect.objectContaining({ width: 16, height: 16 }),
+      );
+
+      bucket.upload.mockClear();
+      for (const bad of [
+        padJpegToExactSize(jpeg, QUESTION_IMAGE_MAX_BYTES + 5),
+        await makeSampleImage().gif().toBuffer(),
+        undefined,
+      ])
+        expect(await send(bad)).toMatchObject({
+          status: 422,
+          body: {
+            code: 'QUESTION_IMAGE_INVALID',
+            detail: 'Ảnh câu hỏi phải là JPEG, PNG hoặc WebP, tối đa 2 MB.',
+          },
+        });
+      expect(bucket.upload).not.toHaveBeenCalled();
+      expect(questionImages.create).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -3993,5 +4094,370 @@ describe('Địa chỉ trang tự chơi theo tên quiz (RB-152)', () => {
     const tx = setupTx({ title: 'Tên mới', slug: 'cay-avl' });
     await expect(nextPublicSlug(tx, 'q')).resolves.toEqual({});
     expect(tx.quiz.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('QuizzesService ảnh trong câu hỏi (RB-155 đến RB-157)', () => {
+  const ROOT = quiz().id;
+  const REVISION_ID = '66666666-6666-4666-8666-666666666666';
+  const media = {
+    image: { imageId: IMAGE_A, alt: 'Đề bài' },
+    optionImages: [null, null, { imageId: IMAGE_B, alt: 'Cây C' }, null],
+  };
+  const row = question({ media, options: ['Cây A', 'Cây B', '', 'Cây D'] });
+  const owned = {
+    image: { ...media.image, ...signedQuestionImage(IMAGE_A) },
+    optionImages: [
+      null,
+      null,
+      { ...media.optionImages[2], ...signedQuestionImage(IMAGE_B) },
+      null,
+    ],
+  };
+  const file = { buffer: Buffer.from('x'), mimetype: 'image/png', size: 1 };
+
+  describe('uploadImage (TC-03)', () => {
+    it('chỉ chủ quiz, tài khoản thường, quiz còn nháp; sai thì không lưu ảnh', async () => {
+      const { service, repo, images } = await setup();
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      await expect(
+        service.uploadImage(OTHER, ROOT, file),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      await expect(
+        service.uploadImage(ADMIN, ROOT, file),
+      ).rejects.toMatchObject({ code: 'REGULAR_ACCOUNT_ONLY' });
+      repo.findById.mockResolvedValue(quiz({ status: 'PUBLISHED' }));
+      await expect(service.uploadImage(HA, ROOT, file)).rejects.toMatchObject({
+        code: 'VERSION_CONFLICT',
+        status: 409,
+      });
+      expect(images.upload).not.toHaveBeenCalled();
+    });
+
+    it('ghi ảnh theo quiz gốc, không ghi gì vào quiz', async () => {
+      const { service, repo, images } = await setup();
+      const view = { ...owned.image, alt: '' };
+      images.upload.mockResolvedValue(view);
+      repo.findById.mockResolvedValue(quiz({ status: 'DRAFT' }));
+      await expect(service.uploadImage(HA, ROOT, file)).resolves.toBe(view);
+      repo.findById.mockResolvedValue(
+        quiz({ id: REVISION_ID, status: 'DRAFT', revisionOfId: ROOT }),
+      );
+      await service.uploadImage(HA, REVISION_ID, file);
+      expect(images.upload.mock.calls).toEqual([
+        [ROOT, file],
+        [ROOT, file],
+      ]);
+      expect(repo.saveDraft).not.toHaveBeenCalled();
+    });
+  });
+
+  it('mọi thao tác trả QuizDetail đều kèm ảnh có imageId và URL ký', async () => {
+    const { service, repo, covers } = await setup();
+    const draft = quiz({ status: 'DRAFT', questions: [row] });
+    const published = quiz({ questions: [row], coverImagePath: 'cu.webp' });
+    const revision = quiz({
+      id: REVISION_ID,
+      status: 'DRAFT',
+      revisionOfId: ROOT,
+      questions: [row],
+    });
+    covers.signedUrl.mockResolvedValue({ url: 'bia', expiresAt: NOW });
+    covers.put.mockResolvedValue('moi.webp');
+    repo.saveDraft.mockResolvedValue(draft);
+    repo.createDraft.mockResolvedValue(revision);
+
+    repo.findById.mockResolvedValue(draft);
+    const results = [
+      await service.get(HA, ROOT),
+      await service.save(HA, ROOT, {
+        title: '',
+        description: '',
+        version: 1,
+        questions: [],
+      }),
+      await service.publish(HA, ROOT, { visibility: 'PRIVATE' }),
+      await service.updateVisibility(HA, ROOT, { visibility: 'PRIVATE' }),
+    ];
+    repo.findById.mockResolvedValue(published);
+    results.push(await service.putCover(HA, ROOT, file));
+    results.push(await service.removeCover(HA, ROOT));
+    repo.findRevisionOf.mockResolvedValue(null);
+    results.push(await service.createRevision(HA, ROOT));
+    repo.findRevisionOf.mockResolvedValue(revision);
+    results.push(await service.createRevision(HA, ROOT));
+    results.push(await service.getRevision(HA, ROOT));
+    results.push(await service.publishRevision(HA, ROOT));
+    expect(results).toHaveLength(10);
+    for (const result of results)
+      expect(result.questions[0]).toMatchObject(owned);
+  });
+
+  it('kho ký lỗi: chi tiết quiz vẫn có imageId, alt (TC-13)', async () => {
+    const { service, repo, images } = await setup();
+    images.resolve.mockResolvedValue(new Map());
+    repo.findById.mockResolvedValue(quiz({ questions: [row] }));
+    const [first] = (await service.get(HA, ROOT)).questions;
+    expect(first.image).toMatchObject(media.image);
+    expect(first.optionImages?.[2]).toMatchObject(media.optionImages[2] ?? {});
+  });
+
+  it('câu không có ảnh: response không có thêm trường (TC-16)', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(quiz({ questions: [question()] }));
+    const [first] = (await service.get(HA, ROOT)).questions;
+    expect(Object.keys(first).sort()).toEqual([
+      'correctIndex',
+      'explanation',
+      'id',
+      'options',
+      'text',
+      'type',
+    ]);
+  });
+
+  it('save gửi lại nguyên câu của QuizDetail: chỉ lưu imageId, alt', async () => {
+    const { service, repo } = await setup();
+    const draft = quiz({ status: 'DRAFT', questions: [row] });
+    repo.findById.mockResolvedValue(draft);
+    repo.saveDraft.mockResolvedValue(draft);
+    const { questions } = await service.get(HA, ROOT);
+    await service.save(HA, ROOT, {
+      title: '',
+      description: '',
+      version: 1,
+      questions,
+    });
+    expect(repo.saveDraft.mock.calls[0][2].questions[0].media).toEqual(media);
+  });
+
+  it('tạo bản sửa giữ nguyên ảnh cùng imageId; nhân bản không mang ảnh của quiz khác (TC-07)', async () => {
+    const { service, repo } = await setup();
+    repo.findById.mockResolvedValue(quiz({ questions: [row] }));
+    repo.findRevisionOf.mockResolvedValue(null);
+    repo.createDraft.mockResolvedValue(quiz({ status: 'DRAFT' }));
+    await service.createRevision(HA, ROOT);
+    expect(repo.createDraft.mock.calls[0][1].questions[0].media).toEqual(media);
+    await service.duplicate(HA, ROOT, {});
+    expect(repo.createDraft.mock.calls[1][1].questions[0].media).toBeNull();
+  });
+
+  describe('điều kiện xuất bản (TC-06)', () => {
+    it('lựa chọn trống chữ mà có ảnh thì xuất bản được', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        quiz({
+          status: 'DRAFT',
+          questions: [
+            row,
+            question({
+              ...row,
+              type: 'MULTIPLE_CHOICE',
+              correctIndex: null,
+              details: { correctIndexes: [0, 2] },
+            }),
+          ],
+        }),
+      );
+      await expect(service.validate(HA, ROOT)).resolves.toEqual({
+        valid: true,
+        issues: [],
+      });
+      await service.publish(HA, ROOT, { visibility: 'PRIVATE' });
+      expect(repo.publish).toHaveBeenCalled();
+    });
+
+    it('lựa chọn trống không có ảnh vẫn lỗi, kể cả khi câu và lựa chọn khác có ảnh', async () => {
+      const { service, repo } = await setup();
+      for (const bad of [
+        question({ ...row, options: ['Cây A', '', '', 'Cây D'] }),
+        question({
+          media: { image: media.image },
+          options: ['Cây A', 'Cây B', '', 'Cây D'],
+        }),
+      ]) {
+        repo.findById.mockResolvedValue(
+          quiz({ status: 'DRAFT', questions: [bad] }),
+        );
+        expect((await service.validate(HA, ROOT)).issues).toEqual([
+          expect.objectContaining({ questionIndex: 0, field: 'options' }),
+        ]);
+      }
+    });
+
+    it('ảnh nằm trong chính câu được kiểm tra (tệp nhập) không giúp qua', () => {
+      const input = {
+        text: 'Cây nào là AVL?',
+        options: ['A', 'B', '', 'D'],
+        correctIndex: 0,
+        optionImages: media.optionImages,
+      };
+      expect(validateQuestionInput(input, 0)).toHaveLength(1);
+      expect(validateQuestionInput(input, 0, media)).toEqual([]);
+    });
+  });
+
+  it('AI kiểm duyệt không nhận imageId hay mô tả ảnh (RB-99, TC-10)', async () => {
+    const { service, repo, moderator } = await setup();
+    repo.findById.mockResolvedValue(quiz({ questions: [row] }));
+    await service.updateVisibility(HA, ROOT, { visibility: 'PUBLIC' });
+    const sent = JSON.stringify(moderator.check.mock.calls);
+    expect(sent).toContain('Cây A');
+    expect(sent).not.toMatch(/imageId|Đề bài|Cây C/);
+    expect(sent).not.toContain(IMAGE_A);
+    expect(sent).not.toContain(IMAGE_B);
+  });
+
+  describe('nhập câu hỏi từ tệp (TC-09)', () => {
+    const upload = (value: unknown) => {
+      const buffer = Buffer.from(JSON.stringify(value));
+      return {
+        buffer,
+        size: buffer.length,
+        mimetype: 'application/json',
+        originalname: 'CSC10004.json',
+      };
+    };
+    const inFile = {
+      text: 'Cây nào là AVL?',
+      options: ['A', 'B', 'C', 'D'],
+      correctIndex: 0,
+    };
+    async function importInto(questions: QuizWithQuestions['questions']) {
+      const { service, repo } = await setup();
+      const draft = quiz({ status: 'DRAFT', questions });
+      repo.findById.mockResolvedValue(draft);
+      repo.saveDraft.mockResolvedValue(draft);
+      const imports = new QuizImportService(
+        new QuestionImportParser(),
+        service,
+        new QuizzesPolicy(),
+      );
+      await imports.importIntoQuiz(
+        HA,
+        ROOT,
+        1,
+        upload([
+          { ...inFile, ...media },
+          { ...inFile, media },
+        ]),
+      );
+      return repo.saveDraft.mock.calls[0][2].questions;
+    }
+
+    it('bỏ image, optionImages trong tệp; câu đang có giữ ảnh, không lưu URL', async () => {
+      const saved = await importInto([row]);
+      expect(saved.map((q) => q.media)).toEqual([media, null, null]);
+    });
+
+    it('lựa chọn trống trong tệp vẫn báo lỗi dù tệp ghi ảnh cho lựa chọn đó', async () => {
+      const preview = await new QuestionImportParser().parse(
+        upload([{ ...inFile, ...media, options: ['A', 'B', '', 'D'] }]).buffer,
+        'json',
+      );
+      expect(preview.questions).toEqual([]);
+      expect(preview.issues).toEqual([
+        expect.objectContaining({ row: 1, field: 'options' }),
+      ]);
+    });
+
+    it('câu trống mặc định đã gắn ảnh không bị thay; chưa gắn thì vẫn thay', async () => {
+      const blank = { text: '', options: ['', '', '', ''], correctIndex: null };
+      expect(
+        await importInto([
+          question({ ...blank, media: { image: media.image } }),
+        ]),
+      ).toHaveLength(3);
+      expect(await importInto([question(blank)])).toHaveLength(2);
+    });
+  });
+
+  describe('SaveQuizDto (TC-05)', () => {
+    const errorsOf = async (patch: object) => {
+      const body = {
+        title: '',
+        description: '',
+        version: 1,
+        questions: [
+          { text: '', options: ['', '', '', ''], correctIndex: null, ...patch },
+        ],
+      };
+      try {
+        const dto: SaveQuizDto = await createValidationPipe().transform(body, {
+          type: 'body',
+          metatype: SaveQuizDto,
+        });
+        return dto.questions[0];
+      } catch (error) {
+        expect(error).toMatchObject({ code: 'VALIDATION_FAILED', status: 400 });
+        return (error as AppError).fieldErrors?.map((e) => e.field);
+      }
+    };
+    const ref = { imageId: IMAGE_A, alt: '' };
+    const poll = { type: 'POLL', options: ['CSC10001', 'CSC10004'] };
+
+    it.each([
+      ['3 phần tử', { optionImages: [null, null, null] }, 'optionImages'],
+      ['5 phần tử', { optionImages: Array(5).fill(null) }, 'optionImages'],
+      [
+        'sai dạng câu',
+        { ...poll, optionImages: [ref, null, null, null] },
+        'optionImages',
+      ],
+      ['không phải mảng', { optionImages: ref }, 'optionImages'],
+      [
+        'phần tử là chuỗi',
+        { optionImages: [IMAGE_A, null, null, null] },
+        'optionImages[0]',
+      ],
+      [
+        'mảng lồng nhau',
+        { optionImages: [[], null, null, null] },
+        'optionImages',
+      ],
+      ['image là mảng', { image: [] }, 'image'],
+      ['image là chuỗi', { image: IMAGE_A }, 'image'],
+      ['thiếu alt', { image: { imageId: IMAGE_A } }, 'image.alt'],
+      ['id sai dạng', { image: { imageId: 'x', alt: '' } }, 'image.imageId'],
+      [
+        'alt 201 ký tự',
+        { image: { ...ref, alt: 'a'.repeat(201) } },
+        'image.alt',
+      ],
+      [
+        'alt lựa chọn 201 ký tự',
+        { optionImages: [null, { ...ref, alt: 'a'.repeat(201) }, null, null] },
+        'optionImages[1].alt',
+      ],
+      [
+        'gửi kèm URL',
+        { image: { ...ref, url: 'https://storage.test/a.webp' } },
+        'image.url',
+      ],
+    ])('%s: 400 đúng trường', async (_label, patch, field) => {
+      expect(await errorsOf(patch)).toContain(`questions[0].${field}`);
+    });
+
+    it('nhận alt 200 ký tự kèm khoảng trắng, phần tử null, và null ở mọi dạng câu', async () => {
+      const alt = 'a'.repeat(200);
+      expect(
+        await errorsOf({
+          image: { ...ref, alt: `  ${alt}  ` },
+          optionImages: [null, ref, null, null],
+        }),
+      ).toMatchObject({
+        image: { ...ref, alt },
+        optionImages: [undefined, ref, undefined, undefined],
+      });
+      for (const type of QUESTION_TYPES)
+        expect(
+          await errorsOf({
+            type,
+            ...(type === 'POLL' ? poll : {}),
+            image: type === 'POLL' ? ref : null,
+            optionImages: null,
+          }),
+        ).toMatchObject({ type, optionImages: null });
+    });
   });
 });

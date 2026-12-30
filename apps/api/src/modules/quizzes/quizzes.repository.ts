@@ -100,7 +100,8 @@ export interface QuizzesRepository {
 
   /**
    * Ghi đè nội dung nháp nếu version trên database bằng `expectedVersion`, rồi tăng version.
-   * Trả null khi version đã đổi (người khác hoặc tab khác vừa lưu).
+   * Trả null khi version đã đổi (người khác hoặc tab khác vừa lưu). Trong cùng giao dịch: làm mới last_used_at của mọi
+   * ảnh thuộc quiz gốc, rồi kiểm ảnh trong `content` thuộc quiz gốc; sai thì QUESTION_IMAGE_NOT_FOUND, không đổi gì.
    */
   saveDraft(
     id: string,
@@ -142,9 +143,10 @@ export interface QuizzesRepository {
    */
   publish(id: string, visibility: QuizVisibility, at: Date): Promise<void>;
 
-  /** Trong một giao dịch: chép nội dung bản sửa vào quiz gốc rồi xoá bản sửa (RB-04). */
+  /** Trong một giao dịch: chép nội dung (kèm ảnh) bản sửa vào quiz gốc rồi xoá bản sửa (RB-04), làm mới last_used_at. */
   applyRevision(revisionId: string, targetId: string, at: Date): Promise<void>;
 
+  /** Ảnh câu hỏi của quiz không bị xoá theo: liên kết về null, last_used_at làm mới, tệp chờ việc dọn ảnh. */
   delete(id: string): Promise<void>;
 
   /**

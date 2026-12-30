@@ -50,6 +50,7 @@ const question = (patch: Partial<Question> = {}): Question => ({
   position: 0,
   type: 'SINGLE_CHOICE',
   details: null,
+  media: null,
   text: 'Chiều cao của cây AVL có n nút là?',
   options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
   correctIndex: 1,

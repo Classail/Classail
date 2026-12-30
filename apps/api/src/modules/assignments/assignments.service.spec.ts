@@ -430,6 +430,7 @@ describe('AssignmentsService', () => {
           position: 0,
           type: 'SINGLE_CHOICE',
           details: null,
+          media: null,
           text: SNAPSHOT[0].text,
           options: SNAPSHOT[0].options,
           correctIndex: 0,

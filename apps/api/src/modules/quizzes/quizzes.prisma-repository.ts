@@ -6,7 +6,12 @@ import {
   type QuizVisibility,
 } from '../../generated/prisma/client';
 import { AppError } from '../../common/errors/app-error';
+import { questionImageIds } from '../../common/questions';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import {
+  assertImagesOfQuiz,
+  touchQuizImages,
+} from '../question-images/question-images.prisma-repository';
 import { foldVietnamese } from '../public-quizzes/public-quizzes.prisma-repository';
 import type {
   ModerationAiCall,
@@ -161,6 +166,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
             create: content.questions.map((question, position) => ({
               type: question.type,
               details: question.details ?? Prisma.DbNull,
+              media: question.media ?? Prisma.DbNull,
               text: question.text,
               options: [...question.options],
               correctIndex: question.correctIndex,
@@ -224,6 +230,9 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
         },
       });
       if (updated.count === 0) return null;
+      // Làm mới (giữ khoá dòng) trước, rồi mới kiểm imageId: việc dọn ảnh không xoá chen vào giữa.
+      await touchQuizImages(tx, id);
+      await assertImagesOfQuiz(tx, id, questionImageIds(content.questions));
       await tx.question.deleteMany({ where: { quizId: id } });
       await tx.question.createMany({
         data: content.questions.map((question, position) => ({
@@ -231,6 +240,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           position,
           type: question.type,
           details: question.details ?? Prisma.DbNull,
+          media: question.media ?? Prisma.DbNull,
           text: question.text,
           options: [...question.options],
           correctIndex: question.correctIndex,
@@ -423,6 +433,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           throw new AppError('QUIZ_NOT_PUBLISHED', 'Quiz gốc chưa xuất bản.');
         throw new AppError('VERSION_CONFLICT', 'Bản sửa không khớp quiz gốc.');
       }
+      await touchQuizImages(tx, targetId);
       await tx.question.deleteMany({ where: { quizId: targetId } });
       await tx.question.createMany({
         data: revision.questions.map((question, position) => ({
@@ -430,6 +441,7 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
           position,
           type: question.type,
           details: question.details ?? Prisma.DbNull,
+          media: question.media ?? Prisma.DbNull,
           text: question.text,
           options: [...question.options],
           correctIndex: question.correctIndex,
@@ -448,8 +460,13 @@ export class QuizzesPrismaRepository implements QuizzesRepository {
 
   async delete(id: string): Promise<void> {
     try {
-      const deleted = await this.prisma.db.quiz.deleteMany({
-        where: { id, assignments: { none: {} }, liveSessions: { none: {} } },
+      const deleted = await this.prisma.db.$transaction(async (tx) => {
+        // Khoá quiz trước ảnh, cùng thứ tự với saveDraft. Làm mới ảnh trước khi khoá ngoại gỡ liên kết quiz_id.
+        await tx.$executeRaw`SELECT id FROM quizzes WHERE id = ${id}::uuid FOR UPDATE`;
+        await touchQuizImages(tx, id);
+        return tx.quiz.deleteMany({
+          where: { id, assignments: { none: {} }, liveSessions: { none: {} } },
+        });
       });
       if (deleted.count === 0) {
         const quiz = await this.prisma.db.quiz.findUnique({

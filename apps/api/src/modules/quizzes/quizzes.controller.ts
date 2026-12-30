@@ -22,8 +22,11 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { catchError, throwError } from 'rxjs';
 import {
+  QUESTION_IMAGE_MAX_BYTES,
   QUIZ_COVER_MAX_BYTES,
+  type ErrorCode,
   type Paginated,
+  type QuestionImageOwnerView,
   type QuizDetail,
   type QuizSummary,
   type QuizValidation,
@@ -33,6 +36,8 @@ import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AppError } from '../../common/errors/app-error';
 import { CreatedLocation } from '../../common/http/paginated';
 import { RateLimit } from '../../common/http/rate-limit';
+import { QUESTION_IMAGE_INVALID_MESSAGE } from '../question-images/question-images.image-store';
+import type { UploadedQuestionImage } from '../question-images/question-images.service';
 import { QUIZ_COVER_INVALID_MESSAGE } from './quiz-cover.image-store';
 import {
   DuplicateQuizDto,
@@ -45,11 +50,15 @@ import {
 import { QuizzesService } from './quizzes.service';
 
 // Chặn sớm ngay mốc 2 MB (multer cho qua <= QUIZ_COVER_MAX_BYTES, cắt ngay khi vượt để không nạp tệp lớn vào RAM)
-// và đổi PayloadTooLargeException của multer thành 422 QUIZ_COVER_INVALID bằng tiếng Việt (RB-101, AC-40).
+// và đổi PayloadTooLargeException của multer thành 422 QUIZ_COVER_INVALID bằng tiếng Việt (RB-101, AC-40). Ảnh câu hỏi
+// chặn cùng cách với QUESTION_IMAGE_INVALID (RB-155).
 const coverUpload = FileInterceptor('file', {
   limits: { fileSize: QUIZ_COVER_MAX_BYTES, files: 1 },
 });
-const coverTooLarge: NestInterceptor = {
+const questionImageUpload = FileInterceptor('file', {
+  limits: { fileSize: QUESTION_IMAGE_MAX_BYTES, files: 1 },
+});
+const tooLargeAs = (code: ErrorCode, message: string): NestInterceptor => ({
   intercept(_context: ExecutionContext, next: CallHandler) {
     return next
       .handle()
@@ -57,13 +66,21 @@ const coverTooLarge: NestInterceptor = {
         catchError((error: unknown) =>
           throwError(() =>
             error instanceof PayloadTooLargeException
-              ? new AppError('QUIZ_COVER_INVALID', QUIZ_COVER_INVALID_MESSAGE)
+              ? new AppError(code, message)
               : error,
           ),
         ),
       );
   },
-};
+});
+const coverTooLarge = tooLargeAs(
+  'QUIZ_COVER_INVALID',
+  QUIZ_COVER_INVALID_MESSAGE,
+);
+const questionImageTooLarge = tooLargeAs(
+  'QUESTION_IMAGE_INVALID',
+  QUESTION_IMAGE_INVALID_MESSAGE,
+);
 
 /**
  * Controller chỉ khai báo route, nhận DTO đã kiểm tra, lấy người dùng và gọi đúng một hàm service.
@@ -232,5 +249,34 @@ export class QuizzesController {
     @Param('quizId', ParseUUIDPipe) quizId: string,
   ): Promise<QuizDetail> {
     return this.quizzes.removeCover(user, quizId);
+  }
+
+  @RateLimit('uploadQuestionImage')
+  @Post(':quizId/images')
+  @UseInterceptors(questionImageTooLarge, questionImageUpload)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'JPEG, PNG hoặc WebP, tối đa 2 MB',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary:
+      'Tải một ảnh cho câu hỏi của quiz nháp; ảnh vào câu khi lưu quiz (RB-155)',
+  })
+  uploadImage(
+    @CurrentUser() user: AuthUser,
+    @Param('quizId', ParseUUIDPipe) quizId: string,
+    @UploadedFile() file: UploadedQuestionImage | undefined,
+  ): Promise<QuestionImageOwnerView> {
+    return this.quizzes.uploadImage(user, quizId, file);
   }
 }

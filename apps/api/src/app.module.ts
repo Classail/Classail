@@ -17,6 +17,7 @@ import { ClockModule } from './infrastructure/clock/clock.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
 import { AuditModule } from './infrastructure/audit/audit.module';
 import { HealthModule } from './modules/health/health.module';
+import { QuestionImagesModule } from './modules/question-images/question-images.module';
 import { QuizzesModule } from './modules/quizzes/quizzes.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -56,6 +57,7 @@ import { LtiModule } from './modules/lti/lti.module';
     RedisModule,
     AuditModule,
     HealthModule,
+    QuestionImagesModule,
     QuizzesModule,
     AccountsModule,
     NotificationsModule,

@@ -4,6 +4,7 @@ import {
   QUESTION_LIMITS,
   displayRatingAverage,
   parseNumericAnswer,
+  type QuestionMediaInput,
   type QuestionType,
 } from '@classail/contracts';
 import type {
@@ -11,7 +12,11 @@ import type {
   QuizModerationOwnerView,
   QuizSummary,
 } from '@classail/contracts';
-import { toQuestionInput } from '../../common/questions';
+import {
+  toOwnerMedia,
+  toQuestionInput,
+  type QuestionImageMap,
+} from '../../common/questions';
 import type { QuizModeration } from '../../generated/prisma/client';
 import type { QuizModerationInput } from './quiz-moderator';
 import type { QuizListItem, QuizWithQuestions } from './quizzes.repository';
@@ -66,13 +71,15 @@ function rejectedReason(item: QuizListItem): string | null {
 
 /**
  * Mẫu đã làm. Chỉ dùng cho chủ sở hữu vì có đáp án đúng và giải thích (RB-16, RB-103). `cover` bỏ trống thì URL ảnh
- * bìa null; `openActivityCount` bỏ trống thì 0 (QuizzesService.get đếm hoạt động đang mở, RB-45).
+ * bìa null; `openActivityCount` bỏ trống thì 0 (QuizzesService.get đếm hoạt động đang mở, RB-45). `images` là kết quả
+ * QuestionImagesService.resolve cho ảnh của mọi câu (RB-155).
  */
 export function toQuizDetail(
   quiz: QuizWithQuestions,
   moderation: QuizModeration | null = null,
   cover: CoverUrl | null = null,
   openActivityCount = 0,
+  images: QuestionImageMap = new Map(),
 ): QuizDetail {
   return {
     id: quiz.id,
@@ -86,6 +93,7 @@ export function toQuizDetail(
     questions: quiz.questions.map((q) => ({
       id: q.id,
       ...toQuestionInput(q),
+      ...toOwnerMedia(q, images),
     })),
     publishedAt: quiz.publishedAt?.toISOString() ?? null,
     updatedAt: quiz.updatedAt.toISOString(),
@@ -140,10 +148,15 @@ export function toModerationInput(
   };
 }
 
-/** Quy tắc xuất bản/nhập file dùng chung (RB-02a..h); nhận unknown để báo lỗi JSON sai cấu trúc. */
+/**
+ * Quy tắc xuất bản/nhập file dùng chung (RB-02a..h); nhận unknown để báo lỗi JSON sai cấu trúc. Lựa chọn có ảnh được để
+ * trống chữ (RB-155): ảnh truyền riêng qua `media` (mediaOf của câu đã lưu), ảnh nằm trong `input` bị bỏ qua để tệp
+ * nhập không qua được kiểm tra bằng ảnh giả.
+ */
 export function validateQuestionInput(
   input: unknown,
   questionIndex: number,
+  media: QuestionMediaInput = {},
 ): QuizIssue[] {
   const issues: QuizIssue[] = [];
   const issue = (field: QuizIssue['field'], message: string) =>
@@ -167,12 +180,16 @@ export function validateQuestionInput(
     min: number,
     max: number,
     length: number = QUESTION_LIMITS.optionMaxLength,
+    images: QuestionMediaInput['optionImages'] = [],
   ): value is string[] =>
     Array.isArray(value) &&
     value.length >= min &&
     value.length <= max &&
     value.every(
-      (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= length,
+      (v, i) =>
+        typeof v === 'string' &&
+        (v.trim().length > 0 || Boolean(images?.[i])) &&
+        v.length <= length,
     );
   const index = (n: unknown) =>
     Number.isInteger(n) &&
@@ -181,7 +198,7 @@ export function validateQuestionInput(
   switch (type) {
     case 'SINGLE_CHOICE':
     case 'MULTIPLE_CHOICE':
-      if (!strings(q.options, 4, 4))
+      if (!strings(q.options, 4, 4, undefined, media.optionImages))
         issue('options', 'Mỗi câu có đúng 4 lựa chọn không trống.');
       if (type === 'SINGLE_CHOICE' && !index(q.correctIndex))
         issue('correctIndex', 'Chọn một đáp án đúng từ 0 đến 3.');

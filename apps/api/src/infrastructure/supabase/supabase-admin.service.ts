@@ -109,6 +109,15 @@ export class SupabaseAdminService {
     return this.supabase.storage.from(name) as unknown as StorageBucket;
   }
 
+  /**
+   * Địa chỉ tệp trong bucket riêng tư, không có chữ ký nên không mở được; trùng phần trước `?` của URL ký. Tính tại
+   * chỗ, không gọi mạng.
+   */
+  unsignedUrl(bucket: string, path: string): string {
+    const { data } = this.supabase.storage.from(bucket).getPublicUrl(path);
+    return data.publicUrl.replace('/object/public/', '/object/sign/');
+  }
+
   /** Trả id người dùng Auth (trùng accounts.id). */
   async createUser(input: CreateAuthUserInput): Promise<string> {
     const { data, error } = await this.admin.createUser({

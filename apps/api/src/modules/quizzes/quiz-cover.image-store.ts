@@ -30,8 +30,39 @@ export const QUIZ_COVER_MAX_EDGE = 1600;
 export const QUIZ_COVER_INVALID_MESSAGE =
   'Ảnh bìa phải là JPEG, PNG hoặc WebP, tối đa 2 MB.';
 
-/** Định dạng ảnh thật mà sharp đọc từ nội dung tệp được phép làm ảnh bìa (RB-101). */
+/** Định dạng ảnh thật mà sharp đọc từ nội dung tệp được phép làm ảnh bìa, ảnh câu hỏi (RB-101, RB-155). */
 const QUIZ_COVER_FORMATS = new Set(['jpeg', 'png', 'webp']);
+
+/** Ảnh đã xử lý, kèm kích thước sau khi xoay và thu nhỏ. */
+export interface WebpImage {
+  data: Buffer;
+  width: number;
+  height: number;
+}
+
+/**
+ * Xoay theo EXIF, thu cạnh dài về QUIZ_COVER_MAX_EDGE, nén WebP, bỏ metadata. Dùng chung cho ảnh bìa (RB-101) và ảnh
+ * câu hỏi (RB-155). Trả null khi nội dung thật không phải JPEG, PNG, WebP; tệp hỏng thì sharp ném lỗi.
+ * `limitInputPixels`: số điểm ảnh tối đa được giải mã, bỏ trống là mức mặc định của sharp.
+ */
+export async function toWebp(
+  image: Buffer,
+  options: { limitInputPixels?: number } = {},
+): Promise<WebpImage | null> {
+  const { format } = await sharp(image, options).metadata();
+  if (!format || !QUIZ_COVER_FORMATS.has(format)) return null;
+  const { data, info } = await sharp(image, options)
+    .rotate()
+    .resize({
+      width: QUIZ_COVER_MAX_EDGE,
+      height: QUIZ_COVER_MAX_EDGE,
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
+    .webp({ quality: 80 })
+    .toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height };
+}
 
 export interface SignedCoverUrl {
   url: string;
@@ -84,21 +115,11 @@ export class BucketQuizCoverImageStore implements QuizCoverImageStore {
   }
 
   async put(quizId: string, image: Buffer): Promise<string> {
-    const { format } = await sharp(image).metadata();
-    if (!format || !QUIZ_COVER_FORMATS.has(format))
+    const webp = await toWebp(image);
+    if (!webp)
       throw new AppError('QUIZ_COVER_INVALID', QUIZ_COVER_INVALID_MESSAGE);
-    const webp = await sharp(image)
-      .rotate()
-      .resize({
-        width: QUIZ_COVER_MAX_EDGE,
-        height: QUIZ_COVER_MAX_EDGE,
-        fit: 'inside',
-        withoutEnlargement: true,
-      })
-      .webp({ quality: 80 })
-      .toBuffer();
     const path = `${quizId}/${randomUUID()}.webp`;
-    const { error } = await this.bucket().upload(path, webp, {
+    const { error } = await this.bucket().upload(path, webp.data, {
       contentType: 'image/webp',
       upsert: false,
     });

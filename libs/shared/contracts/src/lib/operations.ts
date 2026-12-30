@@ -127,6 +127,8 @@ export const RATE_LIMITS = {
   reportQuiz: { limit: 10, windowSeconds: 3600, by: 'account' },
   /** Tải ảnh đại diện lên (RB-151): mỗi lần máy chủ xử lý một ảnh. */
   uploadAvatar: { limit: 20, windowSeconds: 3600, by: 'account' },
+  /** Tải ảnh của câu hỏi lên (RB-155): đủ cho một quiz nhiều ảnh, mỗi lần máy chủ xử lý một ảnh. */
+  uploadQuestionImage: { limit: 200, windowSeconds: 3600, by: 'account' },
   exportData: { limit: 3, windowSeconds: 3600, by: 'account' },
   /** Xuất PDF buổi thi (RB-90, RB-91): dựng PDF chạy trong tiến trình API. */
   exportSeatingPdf: { limit: 30, windowSeconds: 600, by: 'account' },

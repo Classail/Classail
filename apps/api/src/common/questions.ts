@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import {
+  OPTION_IMAGE_QUESTION_TYPES,
   QUESTION_LIMITS,
   normalizeFillIn,
   parseNumericAnswer,
@@ -9,6 +10,13 @@ import {
   type AnyQuestionSnapshot,
   type FillInMatching,
   type MatchingPair,
+  type QuestionDraft,
+  type QuestionImage,
+  type QuestionImageOwnerView,
+  type QuestionImageRef,
+  type QuestionMediaInput,
+  type QuestionMediaOwnerView,
+  type QuestionMediaView,
   type QuestionType,
 } from '@classail/contracts';
 import { AppError } from './errors/app-error';
@@ -22,13 +30,13 @@ type FillInQuestionSnapshot = Extract<AnyQuestionSnapshot, { type: 'FILL_IN' }>;
 
 /**
  * Hàng của bảng questions mà các hàm dưới cần.
- * `explanation` là tuỳ chọn để các bản chụp JSON cũ không có trường này vẫn đọc được.
+ * `explanation` là tuỳ chọn để các bản chụp JSON cũ không có trường này vẫn đọc được; thiếu `media` là không có ảnh.
  */
 export type QuestionRow = Pick<
   Question,
   'type' | 'text' | 'options' | 'correctIndex' | 'details'
 > &
-  Partial<Pick<Question, 'explanation'>>;
+  Partial<Pick<Question, 'explanation' | 'media'>>;
 
 /**
  * Dữ liệu ghi xuống bảng questions (thiếu quizId, position: repository tự thêm).
@@ -40,6 +48,8 @@ export interface QuestionData {
   correctIndex: number | null;
   details: Prisma.InputJsonValue | null;
   explanation?: string | null;
+  /** Ảnh của câu, chỉ `imageId` và `alt` (DR-42); null khi không có ảnh. */
+  media: Prisma.InputJsonValue | null;
 }
 
 /** Nội dung cột details theo dạng. SINGLE_CHOICE và POLL không dùng details (null). */
@@ -87,14 +97,147 @@ const hasExplanation = (value: object) =>
 const explanationOf = (row: QuestionRow): string | null | undefined =>
   hasExplanation(row) ? (row.explanation ?? null) : undefined;
 
+// ---------- Ảnh của câu (RB-155 đến RB-157) ----------
+
+/** Nơi có ảnh: hàng bảng questions, QuestionData (`media`) hoặc bản chụp (`image`, `optionImages` nằm ngay trong câu). */
+export type QuestionMediaSource = { media?: unknown } | QuestionMediaInput;
+
+/** Ảnh đã đổi từ imageId sang URL ký (QuestionImagesService.resolve); mô tả ảnh nằm ở câu nên không có ở đây. */
+export type ResolvedQuestionImage = Omit<QuestionImage, 'alt'>;
+export type QuestionImageMap = ReadonlyMap<string, ResolvedQuestionImage>;
+
 /**
- * Nội dung soạn → dữ liệu ghi bảng questions. Không kiểm tra hợp lệ: việc của validateQuestion (F18).
+ * Ảnh không tìm được tệp (không còn dòng trong question_images). Trình duyệt báo lỗi tải ngay nên người xem vẫn thấy mô
+ * tả ảnh; kích thước chỉ để giữ chỗ.
  */
-export function toQuestionData(input: AnyQuestionInput): QuestionData {
+export const UNAVAILABLE_QUESTION_IMAGE: ResolvedQuestionImage = {
+  url: 'about:invalid',
+  urlExpiresAt: new Date(0).toISOString(),
+  width: 800,
+  height: 600,
+};
+
+/** Chỉ giữ imageId, alt; id viết thường như Postgres trả về để so khớp được. */
+function imageRefOf(value: unknown): QuestionImageRef | null {
+  if (!value || typeof value !== 'object') return null;
+  const { imageId, alt } = value as Record<string, unknown>;
+  if (typeof imageId !== 'string' || !imageId) return null;
+  return {
+    imageId: imageId.toLowerCase(),
+    alt: typeof alt === 'string' ? alt.trim() : '',
+  };
+}
+
+/** Bỏ mọi trường ngoài imageId, alt; không có ảnh nào thì trả đối tượng rỗng. */
+function readMedia(value: unknown): QuestionMediaInput {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  const image = imageRefOf(raw.image);
+  const optionImages = Array.isArray(raw.optionImages)
+    ? raw.optionImages.map(imageRefOf)
+    : [];
+  return {
+    ...(image ? { image } : {}),
+    ...(optionImages.some(Boolean) ? { optionImages } : {}),
+  };
+}
+
+/**
+ * Ảnh của câu từ hàng bảng questions hoặc bản chụp; chỉ có khoá `image`, `optionImages` khi thật sự có ảnh. Có imageId
+ * nên không gửi thẳng cho người làm (RB-16): dùng toPlayerMedia.
+ */
+export function mediaOf(source: QuestionMediaSource): QuestionMediaInput {
+  return readMedia('media' in source ? source.media : source);
+}
+
+/** Mọi imageId trong danh sách câu hoặc bản chụp, không trùng; truyền cho QuestionImagesService.resolve. */
+export function questionImageIds(
+  sources: readonly QuestionMediaSource[],
+): string[] {
+  const refs = sources.flatMap((source) => {
+    const media = mediaOf(source);
+    return [media.image, ...(media.optionImages ?? [])];
+  });
+  return [...new Set(refs.flatMap((ref) => (ref ? [ref.imageId] : [])))];
+}
+
+function mapMedia<T>(
+  source: QuestionMediaSource,
+  view: (ref: QuestionImageRef) => T,
+): { image?: T; optionImages?: (T | null)[] } {
+  const { image, optionImages } = mediaOf(source);
+  return {
+    ...(image ? { image: view(image) } : {}),
+    ...(optionImages
+      ? { optionImages: optionImages.map((ref) => (ref ? view(ref) : null)) }
+      : {}),
+  };
+}
+
+const imageView = (
+  ref: QuestionImageRef,
+  images: QuestionImageMap,
+): QuestionImage => {
+  // Chép từng trường: không để lọt trường nội bộ (đường dẫn tệp) ra phản hồi.
+  const { url, urlExpiresAt, width, height } =
+    images.get(ref.imageId) ?? UNAVAILABLE_QUESTION_IMAGE;
+  return { url, urlExpiresAt, width, height, alt: ref.alt };
+};
+
+/**
+ * Ảnh gửi cho người làm, người xem kết quả, báo cáo: không có imageId (RB-16, RB-157). Câu không có ảnh trả đối tượng
+ * rỗng nên phản hồi giữ dạng cũ.
+ */
+export function toPlayerMedia(
+  source: QuestionMediaSource,
+  images: QuestionImageMap,
+): QuestionMediaView {
+  return mapMedia(source, (ref) => imageView(ref, images));
+}
+
+/** Một ảnh cho chủ quiz, có imageId để gửi lại khi lưu. */
+export function toOwnerImage(
+  ref: QuestionImageRef,
+  images: QuestionImageMap,
+): QuestionImageOwnerView {
+  return { imageId: ref.imageId, ...imageView(ref, images) };
+}
+
+/** Ảnh gửi cho chủ quiz và quản trị nền tảng (QuizDetail). */
+export function toOwnerMedia(
+  source: QuestionMediaSource,
+  images: QuestionImageMap,
+): QuestionMediaOwnerView {
+  return mapMedia(source, (ref) => toOwnerImage(ref, images));
+}
+
+/** Cột media: optionImages chỉ ở dạng có ảnh lựa chọn, đủ một phần tử mỗi lựa chọn. */
+function mediaData(input: QuestionDraft): Prisma.InputJsonValue | null {
+  const { image, optionImages } = readMedia(input);
+  const options = OPTION_IMAGE_QUESTION_TYPES.includes(questionTypeOf(input))
+    ? Array.from(
+        { length: QUESTION_LIMITS.choiceOptionCount },
+        (_, i) => optionImages?.[i] ?? null,
+      )
+    : [];
+  const media: QuestionMediaInput = {
+    ...(image ? { image } : {}),
+    ...(options.some(Boolean) ? { optionImages: options } : {}),
+  };
+  return Object.keys(media).length > 0
+    ? (media as Prisma.InputJsonObject)
+    : null;
+}
+
+/**
+ * Nội dung soạn → dữ liệu ghi bảng questions. Không kiểm tra hợp lệ: việc của validateQuestion (F18). Ảnh chỉ giữ
+ * imageId, alt nên truyền thẳng câu của QuizDetail cũng không lưu URL.
+ */
+export function toQuestionData(input: QuestionDraft): QuestionData {
   const base = {
     text: input.text,
     correctIndex: null,
     details: null,
+    media: mediaData(input),
     ...(hasExplanation(input)
       ? { explanation: normalizedExplanation(input.explanation) }
       : {}),
@@ -165,6 +308,7 @@ export function toQuestionData(input: AnyQuestionInput): QuestionData {
 
 /**
  * Hàng bảng questions → nội dung soạn cho chủ sở hữu (có đáp án). Câu cũ không có type trả SINGLE_CHOICE.
+ * Không có ảnh: nội dung này còn gửi AI kiểm duyệt (RB-99), nơi nào cần ảnh thì gọi mediaOf.
  */
 export function toQuestionInput(row: QuestionRow): AnyQuestionInput {
   const explanation = explanationOf(row);
@@ -238,52 +382,63 @@ export function toQuestionInput(row: QuestionRow): AnyQuestionInput {
   }
 }
 
+/** Hàng bảng questions → nội dung soạn kèm ảnh, để chép câu sang quiz khác cùng quiz gốc (bản sửa). */
+export function toQuestionDraft(row: QuestionRow): QuestionDraft {
+  return { ...toQuestionInput(row), ...mediaOf(row) };
+}
+
 /**
  * Hàng bảng questions (đã hợp lệ, quiz đã xuất bản) → bản chụp lưu vào hoạt động (RB-04). ORDERING và MATCHING
  * trộn thứ tự hiện một lần ở đây; mọi người làm cùng hoạt động thấy cùng thứ tự. SINGLE_CHOICE giữ đúng dạng
  * QuestionSnapshot cũ (không thêm type) để code đang đọc bản chụp không đổi.
  * `explanation` được chép khi khác null để bản chụp câu không có giải thích giữ nguyên dạng cũ.
- * toQuestionForPlayer không bao giờ chép trường này (RB-16).
+ * Ảnh chép theo imageId, alt để đổi ảnh ở quiz không đổi hoạt động đã mở (RB-157); câu không ảnh giữ nguyên dạng cũ.
+ * toQuestionForPlayer không bao giờ chép hai phần này (RB-16).
  */
 export function toQuestionSnapshot(
   row: QuestionRow,
   random = randomInt,
 ): AnyQuestionSnapshot {
   const input = toQuestionInput(row);
-  const withExplanation = <T extends object>(snapshot: T): T =>
-    input.explanation
-      ? { ...snapshot, explanation: input.explanation }
-      : snapshot;
+  const media = mediaOf(row);
+  const withExtras = <T extends object>(snapshot: T): T => ({
+    ...snapshot,
+    ...(input.explanation ? { explanation: input.explanation } : {}),
+    ...media,
+  });
   switch (input.type) {
     case undefined:
     case 'SINGLE_CHOICE':
-      return withExplanation({
+      return withExtras({
         text: input.text,
         options: input.options,
         correctIndex: input.correctIndex ?? 0,
       });
     case 'TRUE_FALSE':
-      return withExplanation({
+      return withExtras({
         type: input.type,
         text: input.text,
         correct: input.correct ?? true,
       });
     case 'ORDERING':
-      return withExplanation({
+      return withExtras({
         ...input,
         displayOrder: shuffledIndexes(input.items.length, random),
       });
     case 'MATCHING':
-      return withExplanation({
+      return withExtras({
         ...input,
         rightOrder: shuffledIndexes(input.pairs.length, random),
       });
     default:
-      return withExplanation(input);
+      return withExtras(input);
   }
 }
 
-/** Bản chụp → câu gửi cho người làm: bỏ đáp án, đặt thứ tự hiện (RB-16). */
+/**
+ * Bản chụp → câu gửi cho người làm: bỏ đáp án, đặt thứ tự hiện (RB-16). Không có ảnh vì hàm này không ký URL; nơi gọi
+ * ghép thêm toPlayerMedia.
+ */
 export function toQuestionForPlayer(
   snapshot: AnyQuestionSnapshot,
   index: number,

@@ -55,6 +55,15 @@ export class R2StorageService implements OnModuleDestroy {
     return new R2PrefixBucket(this.s3, this.bucketName, prefix, this.clock);
   }
 
+  /** Địa chỉ tệp không có chữ ký nên không mở được; trùng phần trước `?` của URL ký. */
+  unsignedUrl(prefix: string, path: string): string {
+    return `${this.endpoint}/${this.bucketName}/${encodeKey(`${prefix}/${path}`)}`;
+  }
+
+  private get endpoint(): string {
+    return `https://${this.config.get('R2_ACCOUNT_ID', { infer: true })}.r2.cloudflarestorage.com`;
+  }
+
   private get bucketName(): string {
     return this.config.get('R2_BUCKET', { infer: true }) ?? '';
   }
@@ -66,10 +75,9 @@ export class R2StorageService implements OnModuleDestroy {
           'FILE_STORAGE_UNAVAILABLE',
           'Thiếu cấu hình R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET) trong apps/api/.env.',
         );
-      const accountId = this.config.get('R2_ACCOUNT_ID', { infer: true });
       this.client = new S3Client({
         region: 'auto',
-        endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+        endpoint: this.endpoint,
         forcePathStyle: true,
         credentials: {
           accessKeyId:
