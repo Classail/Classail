@@ -645,7 +645,7 @@ Cho giảng viên hướng dẫn và nhà trường:
 
 10. Đơn vị nào của HCMUS chạy Moodle, phiên bản nào? Có bản sandbox để thử, và ai là quản trị có quyền đăng ký tool?
 11. Moodle của trường có chia sẻ tên, email người dùng với tool không? Trường `ID number` của sinh viên có phải MSSV không?
-12. Gửi điểm và danh tính sinh viên giữa Moodle của trường và Classail cần văn bản đồng ý hay thoả thuận xử lý dữ liệu không? Bên nào là bên kiểm soát dữ liệu theo quy định bảo vệ dữ liệu cá nhân (ví dụ Nghị định 13/2023/NĐ-CP)?
+12. Gửi điểm và danh tính sinh viên giữa Moodle của trường và Classail cần văn bản đồng ý hay thoả thuận xử lý dữ liệu không? Bên nào là bên kiểm soát dữ liệu theo quy định bảo vệ dữ liệu cá nhân (Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, thay Nghị định 13/2023/NĐ-CP từ 01/01/2026)?
 13. Có yêu cầu chứng nhận LTI Advantage của 1EdTech, hay chạy được với Moodle của trường là đủ cho đồ án?
 14. Khi sao chép khoá học sang học kỳ mới, giảng viên muốn bài Classail tạo mới theo khoá học mới (đề xuất) hay giữ chung?
 

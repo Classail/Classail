@@ -1,5 +1,7 @@
 # Bản dựng Design v2 trên Claude Design (canvas)
 
+> **Tài liệu lịch sử, không cập nhật nữa.** Mô tả canvas ở bản Design v2 (04/11/2026, 228 artboard). Canvas hiện chia trang theo Web và Mobile và đã đổi hướng hình ảnh sang v3.0 "Biển". Quy tắc hiện hành: [`DESIGN.md`](../../DESIGN.md). Cách thêm màn hình: [README](README.md).
+
 Ngày dựng: 04/11/2026. Canvas Claude Design là nơi dựng design duy nhất của dự án (nhóm không dùng Figma nữa từ 06/11/2026): mỗi màn hình là một artboard HTML, chia sẻ qua link, chỉnh trực tiếp trên canvas hoặc nhờ Claude sửa.
 
 Link canvas: https://claude.ai/artifact/4K2dvcH2knZaUCUCm4wo1J (riêng tư; chủ canvas chia sẻ qua menu Share để nhóm xem và comment).

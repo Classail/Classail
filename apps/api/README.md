@@ -73,7 +73,7 @@ apps/api/
       <m>.module.ts        nối các phần trên
 ```
 
-17 mô-đun: `accounts`, `notifications`, `organizations`, `classes`, `subjects`, `quizzes`, `public-quizzes`, `assignments`, `gradebook`, `live`, `reports`, `paper-exams`, `essay-exams`, `exam-rooms`, `games`, `platform-admin`, `health`. Endpoint của từng mô-đun và task tương ứng: `docs/backend/rest-api.md`.
+20 mô-đun; mô-đun nào giữ dữ liệu gì, phát và nghe sự kiện nào: `docs/architecture/ban-do-mo-dun.md`. Endpoint: `docs/backend/rest-api.md`.
 
 ## Làm một task
 

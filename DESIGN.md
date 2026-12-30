@@ -1,16 +1,22 @@
 # DESIGN.md — Classail (IAP)
 
-Trạng thái: **v3.0 "Biển", đã chốt** ngày 30/11/2026, chủ sản phẩm Đinh Hoàng Nam duyệt (SCRUM-228). Hướng hình ảnh: **Biển** cho khu làm việc (nền cát trắng, chữ mực biển, nhiều tầng xanh, nút nổi cho hành động chính; theme "Sóng biển & cát trắng" chốt 01/12/2026, §2b) và **Sân khấu biển đêm** cho màn chiếu và lúc chơi live. Không gradient. Lịch sử: v0.1 kiểu shadcn/ui trung tính; v1.0 Chibi / Playful 3D-Tactile chốt 10/11/2026; v2.0 Đất sét + Sân khấu chốt 17/11/2026; v3.0 thay v2.0 ngày 30/11/2026 vì tên Classail gắn với biển (aqua, biển kiến thức) và chủ dự án muốn màu chính là xanh dương (quyết định ở §11).
+Trạng thái: **v3.0 "Biển", đã chốt** ngày 30/11/2026, chủ sản phẩm Đinh Hoàng Nam duyệt (SCRUM-228). Hướng hình ảnh: **Biển** cho khu làm việc (nền cát trắng, chữ mực biển, nhiều tầng xanh, nút nổi cho hành động chính; §2b) và **Sân khấu biển đêm** cho màn chiếu và lúc chơi live. Không gradient.
 
-Nguồn thiết kế là canvas Claude Design "Aquora Design" (https://claude.ai/artifact/4K2dvcH2knZaUCUCm4wo1J, bản 77; bản xem chỉ đọc các màn Web, Mobile ở https://design.classail.live/): 275 artboard ở 8 page (Chung, Giáo viên, Phòng Live, Người học, Quản trị tổ chức, Quản trị nền tảng, Dạng câu hỏi, Thương hiệu), đã vẽ khớp code ngày 30/11/2026. Page Thương hiệu (dọn ngày 09/12/2026, canvas bản 132) chỉ còn các bản chốt 09/12/2026: chữ, nền, logo (từ 23/12/2026 là buồm bốn ô, artboard `Logo-Sail-2312`, canvas bản 188), dải sóng hình học, thuyền gấp phẳng (`Doodle-Boat-0912`), bộ hình minh hoạ khối phẳng (từ 23/12/2026, artboard `Ill-Flat-2312`, canvas bản 192) và mẫu nút (`Buttons-0912`). Các bảng cũ `Brand`, `Buttons` và sáu bảng vẽ tay `Doodle-*` đã gỡ, còn trong lịch sử phiên bản canvas (bản 130, 131). Đây là nguồn sự thật dùng chung cho canvas, code và mọi agent AI sinh UI trong repo. Mọi thay đổi design đi theo thứ tự: sửa trên canvas → cập nhật file này → sửa code. CON-04 (BRD Q10): không sao chép tài sản nhận diện của sản phẩm khác, nhân vật và hình vẽ tự vẽ được phép.
+Tệp này là quy tắc hiện hành của giao diện, dùng chung cho canvas, code và mọi agent AI. Ba tài liệu đi kèm:
+
+- [`docs/design/components.md`](docs/design/components.md): danh mục component của `@classail/ui`, chọn cái nào cho việc gì.
+- [`docs/design/nhat-ky-quyet-dinh.md`](docs/design/nhat-ky-quyet-dinh.md): vì sao có quy tắc này, ai chốt, ngày nào, thay cho bản nào.
+- [`docs/design/README.md`](docs/design/README.md): quy trình thêm một màn hình.
+
+Nguồn hình là canvas Claude Design (https://claude.ai/artifact/4K2dvcH2knZaUCUCm4wo1J, riêng tư). Bản chỉ đọc các màn Web và Mobile: https://design.classail.live/. Mọi thay đổi design đi theo thứ tự: sửa trên canvas → cập nhật tệp này → sửa code. Giá trị màu, cỡ, bóng trong code nằm ở `libs/shared/ui/src/styles/tokens.css`; bảng ở §2 phải khớp tệp đó (đối chiếu lần cuối 30/12/2026, khớp hết). CON-04 (BRD Q10): không sao chép tài sản nhận diện của sản phẩm khác, nhân vật và hình vẽ tự vẽ được phép.
 
 ## 1. Sản phẩm và không khí
 
-Classail là nền tảng quiz cho lớp học Việt Nam: giảng viên soạn quiz rồi tổ chức **trực tiếp** (PIN, timer, bảng xếp hạng cuối phiên) hoặc **giao bài** cho lớp làm tự do. Bề mặt: khu làm việc giảng viên và quản trị (desktop), người học (mobile 360 và desktop), khách live (mobile 360 và desktop, không đăng nhập), màn chiếu của host, email hệ thống (640).
+Classail là nền tảng quiz cho lớp học Việt Nam: một người soạn quiz rồi tổ chức **trực tiếp** (PIN, timer, bảng xếp hạng cuối phiên) hoặc **giao bài** cho nhóm làm tự do. Tài khoản thường có một giao diện (RB-149); trang của một nhóm hiện khác nhau theo vai trò trong nhóm đó. Bề mặt: trang năm tab cho mọi tài khoản thường (mobile 360 và desktop), khách live (mobile 360 và desktop, không đăng nhập), màn chiếu của host, quản trị tổ chức và trang quản trị nền tảng (desktop), email hệ thống (640).
 
 Hai không khí, một hệ token:
 
-- **Biển** cho chỗ làm việc hằng ngày (soạn quiz, theo dõi bài, làm bài tự do, trang chung, quản trị). Nền cát trắng, chữ mực xanh biển rất đậm, nhiều tầng xanh cho từng việc: xanh sóng cho nút chính, xanh trời cho tiến độ, nước nông cho nhãn và dải thông tin; mục đang chọn ở thanh bên là viên trắng viền cát. Thẻ trắng viền cát, bóng cứng lệch màu cát; ba màn chính có dải sóng ở đầu trang (§2b). Hành động chính của màn là **nút nổi** (viền mực, bóng đặc phía dưới, bấm thì lún), nhiều nhất một nút mỗi màn; nút phụ là nút phẳng viền cát.
+- **Biển** cho chỗ làm việc hằng ngày (soạn quiz, theo dõi bài, làm bài tự do, trang chung, quản trị). Nền cát trắng, chữ mực xanh biển rất đậm, nhiều tầng xanh cho từng việc: xanh sóng cho nút chính, xanh trời cho tiến độ, nước nông cho nhãn và dải thông tin; mục đang chọn ở thanh bên là viên trắng viền cát. Thẻ trắng viền cát, bóng cứng lệch màu cát; Trang chủ có dải sóng ở đầu trang (§2b). Hành động chính của màn là **nút nổi** (viền mực, bóng đặc phía dưới, bấm thì lún), nhiều nhất một nút mỗi màn; nút phụ là nút phẳng viền cát.
 - **Sân khấu biển đêm** cho lúc chơi live và màn chiếu (host T-05 đến T-07; khách G-01 đến G-07; người học khi vào live lớp). Nền gần đen, thẻ xanh đậm, chữ kem, số rất to. Bốn đáp án là bốn khối màu đặc.
 
 Giữ kỷ luật của lớp học: một điểm nhấn mỗi màn, con số đang chạy (PIN, timer, số người) là thứ lớn nhất, nội dung câu hỏi luôn rõ hơn trang trí.
@@ -163,7 +169,7 @@ Không có chữ nào dưới 12px (kể cả chữ trong ô sơ đồ phòng th
 
 Web dùng bộ component của Classail (React, ở `libs/shared/ui` (`@classail/ui`, dùng chung cho web và trang quản trị), class dùng chung ở `libs/shared/ui/src/styles/clay.css`, token ở `tokens.css`) và icon **Lucide** (`lucide-react`, 16–20px). Tailwind có sẵn cho tiện ích bố cục; không dùng shadcn/ui làm lớp hình ảnh.
 
-**Lớp hành vi (ADR-0011):** component có tương tác phức tạp dựng trên `react-aria-components`: thư viện lo bàn phím, focus, vai trò ARIA; hình vẫn là class của Classail (thư viện không kèm CSS), trạng thái đọc qua `data-*` của thư viện (`data-selected`, `data-focus-visible`, `data-disabled`). Màn hình chỉ import từ `@classail/ui`, không import thẳng thư viện (lint `@nx/enforce-module-boundaries` chặn ở dự án `type:app`). Đã có: `Menu` (`MenuButton`, `MenuItem`, `MenuSeparator`, `SubMenu`), `Tabs`, `Segmented`; tiếp theo Select, ComboBox, Dialog, Table, rồi kéo thả và chọn ngày. Chuỗi dựng sẵn của thư viện (nhãn cho trình đọc màn hình) lấy từ i18n (`a-aria.ts`), ngày và số theo ngôn ngữ đang chọn qua `AriaProvider`.
+**Lớp hành vi (ADR-0011):** component có tương tác phức tạp dựng trên `react-aria-components`: thư viện lo bàn phím, focus, vai trò ARIA; hình vẫn là class của Classail (thư viện không kèm CSS), trạng thái đọc qua `data-*` của thư viện (`data-selected`, `data-focus-visible`, `data-disabled`). Màn hình chỉ import từ `@classail/ui`, không import thẳng thư viện (lint `@nx/enforce-module-boundaries` chặn ở dự án `type:app`). Đã có: `Menu` (`MenuButton`, `MenuItem`, `MenuSeparator`, `SubMenu`), `Tabs`, `Segmented`; `Drawer`, `PopoverPanel`, `InfoTip`. Chưa chuyển: Select, ComboBox, Dialog, Table, kéo thả, chọn ngày. Chuỗi dựng sẵn của thư viện (nhãn cho trình đọc màn hình) lấy từ i18n (`a-aria.ts`), ngày và số theo ngôn ngữ đang chọn qua `AriaProvider`.
 
 - **Nút** (`Button`, class `.btn`; mẫu và mọi trạng thái ở artboard `Buttons-0912`, page Thương hiệu, chốt 09/12/2026). Mỗi màn có nhiều nhất **một nút nổi**, là hành động chính của màn; mỗi hộp thoại cũng nhiều nhất một (nút xác nhận). Mọi nút khác là **nút phẳng**. Hai loại cùng cỡ để bố cục không xê dịch: cao 44 (desktop) / 52 (mobile, chữ 16), nhỏ `sm` 36 / 44 (mobile), lớn `lg` 54 / 56 (mobile), nút ở đầu trang mobile giữ 44; bo 12 (sm 10, lg 14); chữ 15/20 weight 600. Focus mọi nút là viền đặc `primary` 3px cách nút 4px (đạt 3:1 trên cả ba nền; `ring` trong suốt không đủ tương phản). Lựa chọn A–D cũng dùng viền này, cách 3px, nên không bị màu khối Sân khấu che.
 
@@ -203,7 +209,7 @@ Web dùng bộ component của Classail (React, ở `libs/shared/ui` (`@classail
 - **Trang Thông báo** (`/notifications`, artboard `N01-desktop`, `N01`): khung trang năm tab ở mọi tài khoản, không thanh bên, nội dung rộng 840. Điện thoại: số mới thay chuông ở đầu trang, hai nút dính ở đáy (`PageShell` `phoneFooter`).
 - **Khung trang năm tab** (`PageShell`, `.page-main`): một cột tối đa 1280, đệm 36 40 56, các khối cách 24 (mobile 16). Đầu khối: đường dẫn trang cha nếu có, `h1`, một dòng mô tả; nút bên phải, nút chính đứng cuối. Điện thoại: tiêu đề ở đầu trang, nút trải hết ngang xếp dọc, nút chính trên cùng. Trang của một bài, một môn (`name`): đầu trang điện thoại ghi loại trang, tên riêng là `h1` cỡ `h2` hiện đủ ở đầu nội dung. Nút chốt của biểu mẫu (`footer`) ở cuối nội dung, trên điện thoại dính ở đáy. Bảng danh sách (`table-stack`) trên điện thoại xếp mỗi dòng thành khối tên, thông tin, nút, không phải cuộn ngang mới thấy nút.
 - **Hoạt động** (`/activities`, artboard `NH-17` đến `NH-20`): hai tab Tôi tổ chức và Tôi tham gia (`?tab=joined`, thay trang Lịch sử), ô lọc Tất cả, Trực tiếp, Giao bài cùng hàng với tab. Máy tính là bảng; điện thoại hai tab chia đôi bề ngang cao 44, ô lọc xuống hàng dưới, mỗi hoạt động là một dòng: tên 16/24 đậm 600 và nhãn trạng thái bên phải, hình thức và thời gian, kết quả 14/20 đậm 500; cả dòng là liên kết. Một nút nổi: Tổ chức quiz.
-- **Nhóm** (artboard `NH-01` đến `NH-16`, trang canvas "Web · Nhóm" và "Mobile · Nhóm", duyệt 25/12/2026; BRD mục 7.12, làm theo bốn đợt; đợt 1 là đầu trang, Trang chủ, danh sách nhóm, tạo nhóm, Quiz và trang một nhóm; đợt 2 là vai trò Admin; đợt 3 là Cộng đồng, Công khai và Riêng tư, duyệt người xin vào; Bảng tin chưa làm):
+- **Nhóm** (artboard `NH-01` đến `NH-16`, trang canvas "Web · Nhóm" và "Mobile · Nhóm", duyệt 25/12/2026; BRD mục 7.12, giao diện đã dựng đủ, vài phần còn chờ API, xem [kế hoạch Sprint 3](docs/plan/sprint-3.md)):
   - **Trang chủ đã đăng nhập** (`HomeWork`): dưới ô PIN là Bài cần làm và Việc bạn quản lý thành hai cột, rồi Nhóm của bạn; mỗi khối là các dòng ngăn bằng vạch `border` (`.rows`, `.row`), không đóng khung thẻ. Điện thoại thay ô PIN bằng nút nổi Nhập mã PIN. Khách thấy khối Quiz công khai. Người xin vào nhóm đứng đầu Việc bạn quản lý.
   - **Danh sách nhóm**: Bạn quản lý (kèm hạn mức gói) và Bạn tham gia; máy tính là thẻ tối thiểu 340, điện thoại là dòng. Vai trò là nhãn: Chủ nhóm nền nước nông, Thành viên chỉ có viền.
   - **Cờ hiệu** là ảnh của nhóm: hình vuông bo 22%, vẽ phẳng theo cờ hàng hải, 9 mẫu, màu lấy trong `#0B5471`, `#40C2FB`, `#CDEFF8`, `#FFC94D`, `#F0705A`. Hệ thống chọn mẫu theo mã nhóm nên một nhóm luôn cùng cờ ở mọi màn. Cỡ 44 ở danh sách, 52 ở thẻ (mobile 48), 60 ở đầu trang nhóm mobile. Chỉ trang trí, `aria-hidden`.
@@ -323,14 +329,14 @@ Nhân vật là SVG tự vẽ, hệ toạ độ 200 × 200, viền 4px màu `#2B
 
 Mọi vòng đời hiển thị bằng **nhãn chữ** đúng thuật ngữ BRD §2.3, qua `StatusBadge`:
 
-| Đối tượng  | Nhãn hiển thị                                       |
-| ---------- | --------------------------------------------------- |
-| Quiz       | Nháp · Đã xuất bản                                  |
-| Phiên live | Đang chờ · Đang chạy · Đã kết thúc                  |
-| Bài giao   | Đang mở · Đã đóng                                   |
-| Lượt làm   | Chưa bắt đầu · Đang làm · Đã nộp · Bị chốt khi đóng |
-| Lưu        | Đã lưu · Đang lưu… · Chưa lưu được (có nút Thử lại) |
-| Kết nối    | Mất kết nối. Đang kết nối lại… · Đã đồng bộ         |
+| Đối tượng  | Nhãn hiển thị                                                             |
+| ---------- | ------------------------------------------------------------------------- |
+| Quiz       | Nháp · Đã xuất bản                                                        |
+| Phiên live | Đang chờ · Đang chạy · Đã kết thúc                                        |
+| Bài giao   | Đang mở · Đã đóng                                                         |
+| Lượt làm   | Chưa bắt đầu · Đang làm · Đã nộp · Bị chốt khi đóng · Bị chốt khi tới hạn |
+| Lưu        | Đã lưu · Đang lưu… · Chưa lưu được (có nút Thử lại)                       |
+| Kết nối    | Mất kết nối. Đang kết nối lại… · Đã đồng bộ                               |
 
 Mỗi màn có dữ liệu máy chủ phải có đủ: rỗng (hình minh hoạ + lời mời), đang tải (skeleton; cả trang dùng giọt nước), lỗi (chuyện gì + làm gì tiếp), và nếu áp dụng: mất kết nối, đã khoá, không có quyền.
 
@@ -369,79 +375,31 @@ Không nên: gradient; bóng mềm mờ kiểu bộ thẻ SaaS; eyebrow viết h
 
 ## 10. Hướng dẫn cho agent
 
-`apps/web` chạy v3.0 từ SCRUM-228: token ở `libs/shared/ui/src/styles/tokens.css` (Biển ở `:root`, Biển tối ở `data-theme='dark'`, Sân khấu ở `theme-stage`), thành phần ở `clay.css`, bố cục bổ sung ở `app.css`, font Be Vietnam Pro và Bricolage Grotesque. Cuối `tokens.css` còn bí danh cho tên biến cũ (`--foreground`, `--muted-foreground`, `--accent`, `--host-*`, `--sidebar`…) để màn cũ nhận màu mới; màn mới dùng tên token ở §2. `HostShell` và `GuestShell` đặt `theme-stage`; màn khác không tự đổi nền.
+`apps/web` chạy v3.0 từ SCRUM-228: token ở `libs/shared/ui/src/styles/tokens.css` (Biển ở `:root`, Biển tối ở `data-theme='dark'`, Sân khấu ở `theme-stage`), thành phần ở `clay.css`, bố cục bổ sung ở `app.css`, font Be Vietnam Pro và Bricolage Grotesque. Cuối `tokens.css` còn bí danh cho tên biến cũ (`--foreground`, `--muted-foreground`, `--accent`, `--host-*`, `--sidebar`…) để màn cũ nhận màu mới; màn mới dùng tên token ở §2 và không dùng bí danh. `HostShell` và `GuestShell` đặt `theme-stage`; màn khác không tự đổi nền.
 
 Khi sinh UI cho Classail (màn hình mới, sửa màn hình có sẵn):
 
 1. Đọc file này, `apps/web/README.md` và `docs/design/06-ai-screen-guide.md`. Tìm màn tương tự trong `apps/web/src/screens/**` và artboard cùng nhóm trên canvas làm mẫu.
-2. Dùng tên token (không hex), thành phần ở `libs/shared/ui` (`@classail/ui`: Button, Form, Badge, Feedback, Layout, Character, Toast, Brand, Illustrations) và khung ở `apps/web/src/shells`. Không vẽ lại nút, thẻ, ô nhập; không dùng shadcn/ui làm lớp hình ảnh.
+2. Dùng tên token (không hex), thành phần ở `libs/shared/ui` (`@classail/ui`, danh mục ở `docs/design/components.md`) và khung ở `apps/web/src/shells`. Không vẽ lại nút, thẻ, ô nhập; không dùng shadcn/ui làm lớp hình ảnh.
 3. Đường dẫn khai báo ở `apps/web/src/routes.ts`; màn hình ở `apps/web/src/screens/<nhóm>/`, gắn route bằng `page.tsx` trong `apps/web/src/app/`. URL viết tiếng Anh, chữ hiển thị qua i18n.
 4. Mỗi màn có dữ liệu máy chủ kèm trạng thái rỗng (`EmptyState` + hình `Ill*` theo bảng §3d), đang tải (`Skel*`), lỗi (`ErrorState`).
 5. Kiểm tra ở 360px và 1280px, ở Sáng và Tối; thuật ngữ và giọng văn theo §8; không thêm tính năng ngoài BRD.
-6. Thêm mã màn hình, artboard theo quy trình "Thêm một màn hình mới" ở `docs/design/README.md`.
+6. Thêm mã màn hình, artboard theo quy trình "Thêm một màn hình" ở `docs/design/README.md`.
 
 ## 11. Quyết định đã chốt
 
-Chủ sản phẩm xác nhận ngày 30/11/2026 khi chốt v3.0:
+Các quyết định đang có hiệu lực, mỗi dòng một câu. Lý do, ngày chốt và bản đã bị thay ở [nhật ký quyết định](docs/design/nhat-ky-quyet-dinh.md).
 
-- **Màu chính xanh dương, chủ đề biển:** tên Classail (aqua) gợi đại dương và biển kiến thức. Bảng màu theo bảng tham khảo của chủ dự án: xám `#797C82`, kem `#F6F0E7`, xanh thép `#85B7D6`, xanh biển `#0B5471` và các dải của chúng.
-- **Giữ kiểu nút nổi** (viền mực, bóng đặc, bấm lún) của các bản trước nhưng dùng nhiều tầng xanh: năm nút Sóng, Bọt, Trời, Khơi, San hô (artboard `Buttons` 30/11, đã gỡ khỏi canvas ngày 09/12/2026). Thay ngày 09/12/2026: chỉ nút chính là nút nổi, Bọt và Trời thành nút phẳng (xem dưới, artboard `Buttons-0912`).
-- **Thanh bên có lằn ranh** phân biệt với vùng nội dung (chủ dự án thấy thanh bên cùng nền, không lằn ranh thì khó quan sát). Từ 01/12/2026 thanh bên nền cát `#F7EFDF` trơn trên nền trang cát trắng (§2b); bản thử có hạt chấm cát bị bỏ.
-- **Mục đang chọn ở thanh bên là viên trắng viền cát** (chủ dự án chốt 27/12/2026, canvas bản `1798352146-4518`): thay nền nước nông và vạch trái 3px, vì vạch bị uốn theo góc bo và màu xanh lạc tông trên nền cát. Áp cho thanh bên, drawer (web, trang quản trị) và cột mục hộp Cài đặt; gạch đáy của tab đầu trang và tab trang nhóm giữ nguyên (§2b).
-- **Vai trò không còn màu riêng:** cả web dùng một bảng xanh; nhãn vai trò bằng chữ và icon. (Thay ngày 01/12/2026: vai trò bằng màu + biểu tượng ở ảnh đại diện và ô tròn, xem §2.)
-- **Phòng Live dùng Sân khấu** cho cả màn host lẫn màn khách và người học khi chơi live; từ 24/12/2026 màu và icon nền đổi theo chủ đề của phiên (§2c), Biển đêm là một trong các chủ đề.
-- **Chữ:** Be Vietnam Pro thay Lexend; Bricolage Grotesque thay Unbounded cho tiêu đề và số lớn. Thay ngày 09/12/2026: tiêu đề chuyển sang Be Vietnam Pro, Bricolage chỉ còn cho số lớn và chữ cái A–D (xem dưới).
-- **Logo Giọt hỏi** và bộ vẽ tay 33 chỗ dùng theo kế hoạch asset duyệt 30/11 (19 hình đổi màu, 12 hình vẽ mới, 2 hình dùng lại). Ngày 01/12 logo đổi sang Thuyền giấy và chữ "Classail" vẽ tay; ngày 09/12 đổi tiếp sang thuyền gấp phẳng và chữ gõ; ngày 23/12 đổi sang buồm bốn ô (§3d).
-- **Logo, chữ thương hiệu và dải sóng hình học (09/12/2026):** chủ dự án yêu cầu làm lại logo và chữ thương hiệu không dùng nét vẽ tay. Trong ba hướng (A thuyền gấp phẳng, B chữ q đuôi sóng, C chữ A gạch ngang là sóng), chủ dự án chọn B rồi đổi sang A cùng ngày: A giữ ý thuyền giấy người dùng đã quen từ 01/12, ô đặc rõ ở 16px, một bộ tệp dùng cho mọi chỗ. Chữ "Classail" gõ Be Vietnam Pro 700. Cùng ngày, dải sóng đổi sang cung tròn lặp đều (sóng Bézier kéo giãn bị dẹt ở màn rộng) và thuyền ở ba hình vẽ tay đổi sang thuyền gấp phẳng, để logo, dải sóng và hình minh hoạ dùng chung một chiếc thuyền. Đồ vật lớp học trong bộ vẽ tay vẫn giữ nét tay (§2b, §3d).
-- **Logo buồm bốn ô, chấm chữ i hình buồm (23/12/2026):** chủ dự án nhờ làm lại logo theo skill logo-design. Trong ba hướng (A thuyền gọn lại, B buồm bốn ô, C chữ C ôm buồm), chủ dự án chọn B: cánh buồm phần tư hình tròn chia 2×2 nối logo với lưới bốn đáp án của Phòng Live, bỏ sóng và tông thứ ba nên ô gọn hơn ở cỡ nhỏ; chấm chữ i trong "Classail" thành cánh buồm nhỏ để chữ mang dấu riêng (artboard `Logo-Sail-2312`, canvas bản 188; `Logo-New-0912` đổi tên thành bản cũ). Thuyền trôi trên dải sóng, thuyền trong ba hình vẽ tay và thuyền trôi ở đầu email vẫn là thuyền gấp phẳng 09/12; đổi những chỗ đó là việc khác, chưa chốt.
-- **Hình minh hoạ khối phẳng (23/12/2026):** chủ dự án thấy hình "đã gửi email" xấu và chìm trên nền tối, nhờ vẽ lại bộ hình theo logo buồm bốn ô. Phiên tổng vẽ thử 10 hình cạnh bản cũ; chủ dự án duyệt "Duyệt, vẽ đủ 34" (artboard `Ill-Flat-2312`, canvas bản 192). Bộ khối phẳng thay bộ nét vẽ tay v3.0 "Biển": bỏ nét mực mảnh, khối nhạt và bóng lệch màu hồng, vàng; mỗi hình một khối chính đậm, tối đa hai màu nhấn, bảng màu riêng cho Sáng, Tối, Sân khấu nên không còn chìm trên nền tối. Thuyền gấp phẳng 09/12 vẫn giữ trong `IllPaperBoat`, `IllBoatAshore` (§3d).
-- **Không dùng shadcn/ui làm lớp hình ảnh:** hướng shadcn thử sáng 30/11 bị thay bằng bảng màu biển và nút nổi; component vẫn là bộ của Classail.
+- Màu chính là xanh dương, chủ đề biển; nền sáng là cát trắng (§2, §2b).
+- Nút nổi chỉ dành cho hành động chính, nhiều nhất một nút mỗi màn và mỗi hộp thoại (§3b).
+- Tiêu đề và chữ dùng Be Vietnam Pro; Bricolage chỉ cho số lớn và chữ cái A–D (§3).
+- Một giao diện cho mọi tài khoản thường, đầu trang năm tab, không thanh bên; mobile không có thanh tab dưới (§3b, §5).
+- Phòng Live dùng Sân khấu; màu đổi theo chủ đề của phiên (§2c).
+- Logo buồm bốn ô; hình minh hoạ khối phẳng; ảnh nhóm là cờ hiệu do hệ thống chọn (§3d, §3b).
+- Không dùng shadcn/ui làm lớp hình ảnh; hành vi phức tạp dựng trên React Aria (§3b, ADR-0011).
+- Một chuẩn kích thước cho mọi màn dưới 768px; hộp thoại trên điện thoại mở từ đáy màn (§3b, §5).
+- Không có bản tablet riêng cho việc dạy: soạn quiz và theo dõi bài tối ưu từ 1024px (NFR-05, Q13).
+- Nhân vật không xuất hiện ở màn đang trả lời; người dẫn ẩn được nhân vật trên màn chiếu (RB-42, Q11).
+- Hạn liên kết trong email: lời mời và kích hoạt 7 ngày (RB-32), xác minh email 24 giờ, đặt lại mật khẩu 30 phút.
 
-Chủ dự án chốt ngày 09/12/2026 sau đợt soát "AI-slop" (canvas bản 116, artboard `Buttons-0912` ở page Thương hiệu):
-
-- **Nút nổi chỉ cho nút chính:** mỗi màn và mỗi hộp thoại có nhiều nhất một nút nổi (Sóng, Khơi hoặc San hô); Bọt, Trời, Lặng và nút mở hộp phá huỷ là nút phẳng (§3b). Nút nổi ở mọi chỗ làm mọi nút to như nhau, người dùng không thấy ngay đâu là bước chính; giữ nút nổi cho đúng một hành động vẫn giữ bản sắc Classail.
-- **Đóng bài dùng nút Sóng:** Đóng bài là bước bình thường (RB-15, RB-16) và mở lại được (RB-12, RB-105), nên không dùng San hô; San hô chỉ cho thao tác phá huỷ.
-- **Một họ chữ cho màn làm việc** (SCRUM-330, artboard `Brand-Type-0912`, hướng 3 trong ba hướng chữ): mọi tiêu đề dùng Be Vietnam Pro (`h1` 28 / 36 đậm 700 chữ khít −2%, `h2` 20 / 28 đậm 600 −1%); Bricolage chỉ cho số lớn (PIN, timer, điểm, số người, hạng) và chữ cái A–D (§3). Hai họ chữ cạnh nhau ở mọi màn là một dấu hiệu AI-slop trong báo cáo soát 08/12; dồn cá tính Bricolage vào thứ phải đọc từ xa trên màn chiếu.
-- **PIN ở sảnh chữ kem (`ink`)**, không dùng `live`: máy chiếu lớp học làm nhạt và ám màu, chữ kem cho tương phản cao nhất.
-
-Bổ sung ngày 09/12/2026 (SCRUM-344):
-
-- **Âm thanh cho quiz live:** màn chiếu mặc định bật, máy người học mặc định tắt; nút bật tắt ở header host và khách, thanh âm lượng của trình duyệt trên Sân khấu; `prefers-reduced-motion` tắt cả âm thanh mặc định; tiếng tự tổng hợp, không chép của app khác (§3e).
-
-Chủ dự án chốt ngày 09/12/2026 (SCRUM-346, canvas bản 147, thay quyết định thanh tab 3 mục cùng ngày):
-
-- **Mobile không có thanh tab dưới, mọi mục vào drawer ☰:** bỏ thanh nổi 5 mục; drawer dùng lại thanh bên Web của người học, không làm bản riêng (§3b, §5). Thay ngày 28/12/2026: drawer theo năm mục của đầu trang.
-- **Thanh bên người học thêm Lớp của tôi**, icon Điểm của tôi là `award`; nhãn nút nhập mã là "Nhập mã PIN tham gia" ở cả drawer và Trang chính. Thay ngày 28/12/2026: người học không còn thanh bên (§3b).
-- **Đầu trang mobile của người học không có ô vai trò** (chốt 12/12/2026): chỉ còn ☰, tiêu đề (logo ở Trang chính) và chuông, ở mọi màn người học kể cả màn không có ☰; vai trò chỉ hiện ở huy hiệu ảnh đại diện trong drawer (§3b).
-
-Chủ dự án chốt ngày 12/12/2026 (canvas bản 159, C-02 và C-04 web):
-
-- **Đăng nhập, đăng ký chia đôi toàn màn trên desktop:** minh hoạ trái 50%, form phải 50%, thay bố cục tấm minh hoạ và thẻ 440px lọt giữa trang (màn rộng để trống nhiều). Không có thanh đầu trang; logo ở đầu form thay chỗ đó (§5).
-- **Nền bốn mùa** (canvas bản 163, 164): nền trắng một màu trông đơn điệu, nên thêm icon chìm đổi theo mùa: 12 icon đặt sẵn quanh form đăng nhập, đăng ký trên desktop, và ô hoạ tiết lặp ở mọi trang nền trắng khác ("chỉ những trang có nền trắng, không bao gồm email") (§5).
-- **Vào trang đăng nhập, đăng ký cả khung trượt xuống một khối** (canvas bản 162, thay bản 161 có rèm khối xanh và từng dòng form hiện dần): chủ dự án muốn nguyên khung cửa sổ trượt xuống chứ không tải từ từ (§7).
-
-Chủ dự án chốt ngày 14/12/2026 (đồng bộ mobile; duyệt canvas 16/12, ghi chú "Chốt 14/12: đồng bộ mobile" ở trang Mobile · Chung):
-
-- **Một chuẩn kích thước cho mọi màn dưới 768px:** nút 52 chữ 16, nút nhỏ 44, nút lớn 56, ô nhập 52 chữ 16 (iPhone không tự phóng to), chữ thường 16/24, mọi thứ chạm được tối thiểu 44×44 (§4, §5). Trước đó chuẩn này chỉ có ở khung mang lớp `.m`, còn nút Đóng hộp thoại 32, Thử kết nối lại 30, ô lọc 40 trên canvas.
-- **Đầu trang mobile không còn ô tròn vai trò, kể cả khách Phòng Live:** khách còn logo, tên quiz, nhãn trạng thái; giảng viên, desktop không đổi. (Từ 24/12/2026 màn chủ phòng cũng bỏ ô vai trò và nhãn trạng thái, §5.)
-- **Hộp thoại trên điện thoại mở từ đáy màn** (bottom sheet, §3b): gần ngón cái, nút trải ngang dễ bấm; desktop giữ hộp ở giữa.
-- **Tiêu đề màn trạng thái Phòng Live 26px**, tiêu đề câu hỏi 22px; chân trang pháp lý mobile chữ 14, liên kết cao 44.
-
-Chủ dự án xác nhận ngày 25/12/2026 khi duyệt 27 màn Nhóm:
-
-- **Một giao diện cho mọi vai trò:** bỏ hai khu Giảng viên và Người học; tab và nút của trang nhóm hiện theo vai trò trong nhóm đó (§3b, mục Nhóm).
-- **Ảnh nhóm là cờ hiệu do hệ thống chọn, không tải ảnh lên**, nên không phải kiểm duyệt ảnh.
-- **Live không có tab riêng trong nhóm**; thành viên thường không thấy danh sách thành viên, chỉ thấy người quản lý.
-
-Chủ dự án chốt ngày 28/12/2026 (canvas bản `1798429460-4234`):
-
-- **Bấm chuông xổ danh sách tại chỗ**, chỉ "Xem tất cả thông báo" mới chuyển sang trang Thông báo; trang này không có thanh bên (§3b).
-- **Màn đồng ý điều khoản có sẵn toàn văn** (artboard `C09-web`, `C09-web-end`, `C09-mobile`, `C09-mobile-end`): Điều khoản rồi Chính sách trong một khung cuộn, không phải mở trang khác rồi quay lại. Nút "Tôi đã đọc và đồng ý" luôn thấy ở đáy nhưng bị khoá tới khi cuộn hết văn bản, câu bên cạnh nói rõ vì sao. Đầu trang có Đăng xuất cho người chưa muốn đồng ý.
-
-Vẫn giữ từ các bản trước:
-
-- **Hạn liên kết trong email:** lời mời và liên kết kích hoạt 7 ngày (RB-32), xác minh email 24 giờ, đặt lại mật khẩu 30 phút.
-- **Giá và thanh toán Enterprise:** thẻ gói ở A-01 dùng dữ liệu mẫu, chưa có bước thanh toán.
-- **Không có bản tablet cho giảng viên:** giao diện giảng viên dùng máy tính từ 1024px (NFR-05, Q13).
-- **Nhân vật trên màn chiếu:** giảng viên có công tắc ẩn nhân vật ở T-05 (RB-42, Q11); nhân vật không xuất hiện ở màn đang trả lời.
-- Nhãn A–D bằng chữ cái, nhãn trạng thái bằng chữ, một vùng live mỗi màn, nhân vật tự vẽ, giọng văn và thuật ngữ.
+Chốt thêm hay thay một quyết định: sửa mục có quy tắc, sửa dòng tương ứng ở đây, và thêm một mục vào nhật ký.

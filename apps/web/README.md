@@ -63,7 +63,7 @@ Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (k
 ## Quy ước
 
 - URL viết tiếng Anh, chữ thường, nối bằng gạch ngang (`/learn/join-class`), kể cả tham số truy vấn (`?code=`, `?reason=`). Chữ hiển thị qua i18n (tiếng Việt mặc định, tiếng Anh).
-- Màn hình nằm ở `src/screens/<nhóm>/`, dòng đầu `'use client'`. `page.tsx` trong `src/app` chỉ import màn hình và render, ví dụ `import Classes from '@/screens/teacher/Classes'; export default function Page() { return <Classes />; }`.
+- Màn hình nằm ở `src/screens/<nhóm>/`, dòng đầu `'use client'`. `page.tsx` trong `src/app` chỉ import màn hình và render, ví dụ `import Groups from '@/screens/groups/Groups'; export default function Page() { return <Groups />; }`.
 - Điều hướng import từ `@classail/web-core/router`, không import trực tiếp `next/navigation`; tham số động trong tên thư mục (`[classId]`) phải khớp tên màn hình đọc qua `useParams`.
 - **Tiêu đề trang (SCRUM-445):** thẻ trình duyệt hiện "Tên trang · Classail" theo ngôn ngữ đang chọn, do `components/DocumentTitle.tsx` đặt. Thêm trang thì thêm một dòng vào `ROUTE_TITLES` (`lib/pageTitle.ts`) và tên hai ngôn ngữ ở `messages/page-titles.ts`; trang không công khai thì thêm đầu địa chỉ vào `PRIVATE_PATHS` (`lib/siteMetadata.ts`). Test báo đỏ nếu thiếu. Trang của một quiz, nhóm, bài gọi `usePageName(tên)` sau khi tải xong.
 - **Xem trước khi chia sẻ link (SCRUM-445):** máy chủ web dựng thẻ `og:*` cho `/practice/[slug]` (`lib/quizPreview.ts`): tên quiz, số câu, ảnh bìa. Chỉ gọi API công khai như một khách, không gửi token, chờ tối đa 1,5 giây; bỏ qua khi chuyển trang hay tải trước trong app; quiz không công khai hay API lỗi thì chỉ hiện thông tin chung.
@@ -75,6 +75,6 @@ Vai trò chỉ có nghĩa trong một tổ chức, nên sau khi đăng nhập (k
 - Kiểu request/response, mã lỗi và hằng số dùng chung với backend import từ `@classail/contracts` (`libs/shared/contracts`), không định nghĩa lại. Điểm, hạng, tỷ lệ lấy từ API, web không tự tính lại.
 - Phiên đăng nhập nằm ở trình duyệt nên `components/Providers.tsx` chỉ dựng giao diện sau khi trình duyệt đã gắn (tránh lệch SSR), rồi tải `GET /me`.
 
-## Thêm màn hình mới (cho thành viên dùng AI)
+## Thêm một màn hình
 
-Làm theo quy trình "Thêm một màn hình mới" ở `docs/design/README.md` (đặt mã, sinh bằng AI, thêm artboard, cập nhật số liệu, review). Hướng dẫn cho AI: `docs/design/06-ai-screen-guide.md` (prompt mẫu, khuôn màn hình, danh sách kiểm tra) và `DESIGN.md` §10.
+Làm theo quy trình "Thêm một màn hình" ở `docs/design/README.md`. Chọn component ở `docs/design/components.md`. Dùng AI thì đưa thêm `docs/design/06-ai-screen-guide.md`.

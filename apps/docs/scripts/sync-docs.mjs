@@ -115,6 +115,7 @@ const DOC_DIRS = [
   'patterns',
   'backend',
   'adr',
+  'plan',
   'research',
   'design',
   'testing',
@@ -128,6 +129,23 @@ const OVERRIDES = {
   'docs/backend/databases.md': { order: 2 },
   'docs/backend/supabase.md': { order: 3 },
   'docs/backend/question-types.md': { order: 4 },
+  // Mục Giao diện: tài liệu đang dùng lên trước, tài liệu cũ xuống cuối.
+  'docs/design/README.md': { order: 1 },
+  'docs/design/components.md': { order: 3 },
+  'docs/design/06-ai-screen-guide.md': { order: 4 },
+  'docs/design/nhat-ky-quyet-dinh.md': { order: 5 },
+  'docs/design/02-mvp-design-restructure.md': {
+    title: 'Kế hoạch tái cấu trúc design cho MVP (lưu trữ)',
+    order: 10,
+  },
+  'docs/design/05-claude-design-v2.md': {
+    title: 'Bản dựng Design v2 trên canvas (lưu trữ)',
+    order: 11,
+  },
+  'docs/design/07-design-v2-review.md': {
+    title: 'Review và chốt Design v2 (lưu trữ)',
+    order: 12,
+  },
   // Hướng dẫn dùng app giảng viên nằm ở mục Mobile thay vì Vận hành.
   'docs/operations/huong-dan-app-giang-vien.md': {
     dest: 'mobile/huong-dan-app-giang-vien.md',

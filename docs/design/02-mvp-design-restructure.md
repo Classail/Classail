@@ -1,5 +1,7 @@
 # Kế hoạch tái cấu trúc design cho MVP
 
+> **Tài liệu lịch sử, không cập nhật nữa.** Mô tả cấu trúc màn hình của bản MVP tháng 11/2026 (thanh bên theo vai trò, hai khu Giảng viên và Người học). Từ 25/12/2026 tài khoản thường có một giao diện với đầu trang năm tab. Bảng mã màn hình ở mục 4 còn dùng để tra mã C, T, S, A, I, G, E, N của các màn cũ. Quy tắc hiện hành: [`DESIGN.md`](../../DESIGN.md). Cách thêm màn hình: [README](README.md).
+
 Tài liệu này là "khung xương" cho design v2 của Classail, xây từ BRD v0.3, cập nhật theo v0.4 và v0.5 (bản hiện hành là `docs/brd/IAP_BRD_MVP_v0.6.md`, chỉ chốt Q01–Q13 và giữ nguyên mọi mã, nên các mã BR/RB/AC/Q trong tài liệu này vẫn đúng). Mục đích: trước khi vẽ lại bất kỳ màn hình nào, nhóm thống nhất kiến trúc thông tin, danh sách màn hình, trạng thái bắt buộc và foundations. Mỗi màn hình đều trỏ về mã yêu cầu (BR/RB/NFR) để truy ngược được, đúng tinh thần BRD §4.3.
 
 Cập nhật 06/11/2026: design dựng trên canvas Claude Design (tài liệu `05`); nhóm không dùng Figma nữa. Bản demo cũ là đặc tả lại Wayground, không có foundations/component dùng lại được và luồng live vi phạm RB-16/RB-28, nên Design v2 dựng mới theo tài liệu này; bản nháp foundations đã ghi ở `DESIGN.md` gốc repo (§6 dưới đây chỉ còn là tóm tắt).
