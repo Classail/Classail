@@ -15,7 +15,11 @@ import type {
   AnyQuestionSnapshot,
   LiveForm,
 } from '@classail/contracts';
-import { toQuestionForPlayer as toPlayerQuestion } from '../../common/questions';
+import {
+  toPlayerMedia,
+  toQuestionForPlayer as toPlayerQuestion,
+  type QuestionImageMap,
+} from '../../common/questions';
 import type { AnswerValue } from '@classail/contracts';
 import type {
   LiveParticipant,
@@ -46,17 +50,24 @@ export function readAvatar(
   return participant.avatar as unknown as AvatarInput;
 }
 
-/** Mẫu đã làm: câu hỏi cho người chơi, bỏ correctIndex (RB-16). */
+/**
+ * Câu hỏi cho người chơi, bỏ correctIndex (RB-16), kèm ảnh không có imageId (RB-157). `images` là kết quả
+ * QuestionImagesService.resolve do service lấy trước; bắt buộc truyền để không chỗ nào quên ảnh.
+ */
 export function toQuestionForPlayer(
   snapshot: AnyQuestionSnapshot,
   index: number,
+  images: QuestionImageMap,
 ): AnyQuestionForPlayer {
-  return toPlayerQuestion(snapshot, index);
+  return {
+    ...toPlayerQuestion(snapshot, index),
+    ...toPlayerMedia(snapshot, images),
+  };
 }
 
 /**
  * Phần trạng thái chung gửi kèm tín hiệu khi câu `index` vừa mở cho cả phòng lúc `openedAt` (ADR-0016): câu hỏi dạng
- * người chơi qua toQuestionForPlayer (không có đáp án, RB-16) và mốc khoá câu openedAt + questionDuration (RB-26),
+ * người chơi qua toQuestionForPlayer (không có đáp án, RB-16; có ảnh, không có imageId) và mốc khoá câu openedAt + questionDuration (RB-26),
  * đúng như GET …/participants/me sẽ trả cho mọi người trong phòng. undefined khi bản chụp không có câu đó: tín hiệu
  * đi không kèm trạng thái và máy khách gọi lại REST.
  */
@@ -64,12 +75,13 @@ export function toOpenedSignalState(
   session: Pick<LiveSession, 'questions' | 'questionDuration'>,
   index: number,
   openedAt: Date,
+  images: QuestionImageMap,
 ): LiveSignalState | undefined {
   const snapshot = readSnapshot(session)[index];
   if (!snapshot) return undefined;
   return {
     status: 'RUNNING',
-    question: toQuestionForPlayer(snapshot, index),
+    question: toQuestionForPlayer(snapshot, index, images),
     questionEndsAt: new Date(
       openedAt.getTime() + session.questionDuration * 1000,
     ).toISOString(),
@@ -141,6 +153,7 @@ export function toLiveHostView(
   session: LiveSessionWithQuiz,
   stats: HostViewStats,
   serverTime: Date,
+  images: QuestionImageMap,
 ): LiveHostView {
   const questions = readSnapshot(session);
   const current =
@@ -166,7 +179,7 @@ export function toLiveHostView(
     currentQuestion:
       current && session.currentIndex !== null
         ? {
-            ...toQuestionForPlayer(current, session.currentIndex),
+            ...toQuestionForPlayer(current, session.currentIndex, images),
             correctIndex:
               stats.revealAnswer && 'correctIndex' in current
                 ? current.correctIndex
@@ -226,6 +239,7 @@ export function toParticipantState(
   progress: ProgressView,
   current: PlayerQuestion | null,
   serverTime: Date,
+  images: QuestionImageMap,
   revealResult = false,
 ): ParticipantStateView {
   const snapshot = current ? readSnapshot(session)[current.index] : undefined;
@@ -236,7 +250,9 @@ export function toParticipantState(
     participant: toParticipantView(participant, progress),
     questionCount: readSnapshot(session).length,
     question:
-      snapshot && current ? toQuestionForPlayer(snapshot, current.index) : null,
+      snapshot && current
+        ? toQuestionForPlayer(snapshot, current.index, images)
+        : null,
     questionEndsAt: current?.endsAt.toISOString() ?? null,
     myChoice: current
       ? (participant.answers.find((a) => a.questionIndex === current.index)
