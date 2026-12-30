@@ -621,6 +621,100 @@
     }
   }
 
+  /* Hạn nộp (RB-153): ngày, giờ cạnh nhau, nút Bỏ hạn bên phải; điện thoại thì nút xuống dưới dòng gợi ý. */
+  .due-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title title title'
+      'date time clear'
+      'msg msg msg';
+    gap: 6px 12px;
+    align-items: end;
+    max-width: 540px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .due-field > legend {
+    padding: 0;
+    margin-bottom: 6px;
+  }
+  .due-date {
+    grid-area: date;
+  }
+  .due-time {
+    grid-area: time;
+  }
+  .due-field .input {
+    min-width: 0;
+  }
+  .due-field .input[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  .due-hint {
+    grid-area: msg;
+    max-width: 440px;
+    margin: 0;
+  }
+  .due-clear {
+    grid-area: clear;
+  }
+  .due-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted-foreground);
+  }
+  .due-soon {
+    color: var(--warning);
+    font-weight: 600;
+  }
+  .due-text svg {
+    flex: none;
+  }
+  @media (max-width: 767.98px) {
+    .due-field {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-areas:
+        'title title'
+        'date time'
+        'msg msg'
+        'clear clear';
+    }
+    .due-clear {
+      justify-self: start;
+      padding-inline: 0;
+    }
+  }
+
+  /* Bảng thông tin trước khi làm bài (HN-09): tên bên trái, giá trị bên phải, kẻ giữa các dòng. */
+  .facts {
+    margin: 0;
+  }
+  .facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+  .facts > div:last-child {
+    padding-bottom: 0;
+  }
+  .facts dt {
+    color: var(--muted-foreground);
+  }
+  .facts dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+  }
+  .facts .due-text:not(.due-soon) {
+    color: inherit;
+  }
+
   /* Dòng danh sách ở Trang chủ (việc cần làm, việc đang quản lý, nhóm của bạn): kẻ trên, chữ co giãn, nút hoặc nhãn bên phải. */
   .home-grid {
     display: grid;
@@ -787,7 +881,7 @@
     gap: 12px;
   }
   .gform {
-    max-width: 640px;
+    max-width: 760px;
     align-items: flex-start;
   }
   .gform > .field {
@@ -797,6 +891,369 @@
     display: flex;
     flex-direction: column;
     gap: 40px;
+  }
+  .gform > fieldset {
+    width: 100%;
+  }
+  /* Một cài đặt có hiệu lực ngay: chữ bên trái, công tắc hay nút bên phải. */
+  .setting-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    max-width: 760px;
+  }
+  .setting-row > :first-child {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+  .gsettings > .setting-row:last-child {
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .setting-offer {
+    padding: 12px 16px;
+    border-radius: var(--radius-lg);
+    background: var(--info-bg);
+  }
+  .setting-offer > p {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .setting-fact {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding: 10px 0;
+    border-block: 1px solid var(--border);
+  }
+  /* Người ngoài thấy gì, không thấy gì khi nhóm Công khai. */
+  .exposure {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 16px;
+  }
+  .exposure h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .exposure ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0 0 0 26px;
+    list-style: none;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .exposure ul + h3 {
+    margin-top: 10px;
+  }
+  .group-people {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+  .request-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .request-note {
+    overflow-wrap: anywhere;
+  }
+  .request-table td:first-child {
+    width: 38%;
+  }
+  .request-table td:nth-child(3) {
+    white-space: nowrap;
+  }
+  .request-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .request-list > li {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+  }
+  .request-list .request-actions > * {
+    flex: 1;
+  }
+  .load-more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .gdesc {
+    max-width: 72ch;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  /* Thẻ nhóm ở Cộng đồng: liên kết ở tên phủ cả thẻ, nút hành động nằm trên lớp đó. */
+  ul.group-grid {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .community-card {
+    position: relative;
+    height: 100%;
+    justify-content: flex-start;
+  }
+  .community-card .card-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .community-card .card-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .community-card .group-card-end {
+    margin-top: auto;
+    min-height: 36px;
+  }
+  /* Chỉ nút: hộp thoại mở từ nút nằm cùng chỗ và phải giữ vị trí cố định của nó. */
+  .community-card .group-card-end > :is(a, button) {
+    position: relative;
+  }
+  .community-desc {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .community-lock {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .community-lock h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .community-side {
+    gap: 28px;
+  }
+  .gside > section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .report-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+  }
+  /* Chữ của nút thẳng hàng với các mục khác trong cột. */
+  .report-group > button {
+    margin-left: -12px;
+  }
+  .user-text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  /* Ô viết thông báo: nút trông như ô nhập, bấm thì mở hộp thoại. */
+  .composer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 7px 14px 7px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: var(--input-bg);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .composer:hover {
+    border-color: var(--primary);
+  }
+  .post-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .post-top > .btn {
+    margin-block: -8px;
+  }
+  .post-text a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .post-attach > .row-text {
+    flex: 1 1 200px;
+  }
+  .gside .link-button {
+    align-self: flex-start;
+    text-align: left;
+  }
+  .posts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .composer + .posts {
+    margin-top: 20px;
+  }
+  /* Bài sắp xoá, nhắc lại trong hộp hỏi. */
+  .post-quote {
+    max-height: 160px;
+    overflow-y: auto;
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--muted) 35%, var(--surface));
+    font-size: 14px;
+    line-height: 21px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .side-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .side-list > li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+  }
+  .side-list > li:first-child {
+    border-top: 0;
+  }
+  .side-list a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* Bảng tin nhóm: mỗi mục một dòng kẻ, hoạt động gắn kèm nằm trong khung riêng. */
+  .post {
+    display: flex;
+    gap: 14px;
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+  }
+  .post:first-child {
+    border-top: 0;
+    padding-top: 4px;
+  }
+  .post-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .post-who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .post-text {
+    max-width: 64ch;
+    font-size: 15px;
+    line-height: 23px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .post-attach {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--muted) 35%, var(--surface));
+  }
+  /* Hàng tab dài hơn màn hẹp thì cuộn ngang trong khung, không đẩy cả trang. */
+  .tabs-scroll .tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+  .tabs-scroll .tab {
+    flex-shrink: 0;
+  }
+  /* Trang quản trị xem nhóm bị báo cáo. */
+  .review {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    max-width: 1120px;
+  }
+  .review section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .review-side {
+    gap: 32px;
+  }
+  .review-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .review-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+  }
+  .staff-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .staff-list > li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .staff-list > li > .md {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .join-code {
     font-size: 32px;
@@ -1061,8 +1518,18 @@
     .gcols > .gside {
       order: -1;
     }
+    .gcols > .community-side {
+      order: 0;
+    }
+    .gdesc {
+      margin-top: 12px;
+    }
   }
   @media (max-width: 767.98px) {
+    /* Nút xuống dòng riêng: chữ của nút không khung thẳng hàng với tên bài. */
+    .post-attach > .btn-ghost {
+      margin-inline-start: -14px;
+    }
     .ghead {
       gap: 14px;
       align-items: flex-start;
@@ -1100,6 +1567,11 @@
     }
     .group-actions > .btn {
       flex: 1;
+    }
+    /* Rời nhóm của Admin nằm hàng riêng, dưới hai nút chính. */
+    .group-actions > .btn-ghost:not(:only-child) {
+      order: 1;
+      flex-basis: 100%;
     }
   }
   .group-card-top {
@@ -1288,17 +1760,39 @@
     padding: 12px 16px;
     border-bottom: 1px solid var(--border);
   }
-  .report-qrow > :nth-child(2) {
+  /* Câu có ảnh thêm một cột ảnh nhỏ giữa số câu và nội dung. */
+  .report-qrow-image {
+    grid-template-columns:
+      56px 108px minmax(120px, 1fr) minmax(120px, 220px)
+      130px;
+  }
+  .report-qtext {
     overflow-wrap: anywhere;
+  }
+  .report-qpictures {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+  }
+  .report-qpictures > li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
   }
   @media (max-width: 599px) {
     .report-qrow {
       grid-template-columns: 48px minmax(0, 1fr) auto;
       gap: 8px 12px;
     }
-    .report-qrow > :nth-child(3) {
+    .report-qbar {
       grid-column: 2 / -1;
       grid-row: 2;
+    }
+    .report-qimg {
+      grid-column: 2 / -1;
+      grid-row: 3;
     }
   }
 }

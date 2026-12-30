@@ -1,0 +1,292 @@
+/* Ảnh trong câu hỏi (SCRUM-435, BR-52). Nền giấy giữ nguyên ở giao diện Tối vì hình minh hoạ thường vẽ nét đậm trên
+   nền sáng; màu nằm ngoài bảng token có chủ đích. */
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: #f6f0e7;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: #043042;
+}
+
+button.frame {
+  cursor: zoom-in;
+}
+
+button.frame:focus-visible,
+.zoomButton:focus-visible,
+.close:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.waiting {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.skeleton {
+  position: absolute;
+  inset: 0;
+  background: var(--skeleton, var(--muted));
+}
+
+.badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(1, 15, 24, 0.78);
+  color: #f6f0e7;
+}
+
+/* Ảnh nhỏ ở kết quả, báo cáo: cả ô là nút phóng to, không có biểu tượng. */
+.thumb {
+  flex: none;
+  padding: 5px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px 20px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink);
+  text-align: left;
+}
+
+.failedTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.failedTitle > svg {
+  flex: none;
+}
+
+.failedAlt {
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+/* Trong ô lựa chọn: chữ tối trên nền giấy, ít lề. */
+.failedSmall {
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: #043042;
+  text-align: center;
+}
+
+/* Ô phòng live cao cố định: mô tả dài thì cắt bớt mô tả (đọc đủ ở màn phóng to), giữ tiêu đề và nút tải lại. */
+.failedSmall .failedTitle,
+.failedSmall .retrySmall {
+  flex: none;
+}
+
+.failedSmall .failedTitle {
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.failedSmall .failedTitle > svg {
+  display: none;
+}
+
+.failedSmall .failedAlt {
+  display: -webkit-box;
+  min-height: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  color: #29495a;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.retrySmall {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: #0b5471;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Ảnh nhỏ không tải được: chỉ đủ chỗ cho biểu tượng, chữ nằm trong tên của nút. */
+.failedThumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.zoomButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: zoom-in;
+}
+
+/* Màn phóng to: phủ cả màn, nền tối ở mọi giao diện. */
+.zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 32px 28px;
+  background: #010f18;
+  color: #f6f0e7;
+}
+
+.zoomHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.zoomTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #3f5f72;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.board {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #f6f0e7;
+  color: #043042;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.board:active {
+  cursor: grabbing;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  padding: 32px;
+}
+
+.canvas .img {
+  pointer-events: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  /* Chữ mờ nằm trên nền giấy sáng dù màn phóng to dùng bộ màu tối. */
+  --ink: #043042;
+  pointer-events: none;
+}
+
+.hint {
+  flex: none;
+  margin: 0;
+  color: #a9c6d8;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+@media (max-width: 767.98px) {
+  .zoom {
+    gap: 12px;
+    padding: 12px 16px 20px;
+  }
+  .zoomTitle {
+    font-size: 15px;
+  }
+  .canvas {
+    padding: 12px;
+  }
+  .hint {
+    font-size: 14px;
+  }
+}

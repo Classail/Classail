@@ -127,6 +127,38 @@ describe('HomeWork', () => {
     expect(groups.getByText('Thành viên')).toBeInTheDocument();
   });
 
+  it('người xin vào nhóm đứng đầu việc quản lý, bấm Duyệt mở tab Thành viên', async () => {
+    data = {
+      '/classes': [
+        {
+          id: 'c',
+          name: 'CSC10001 · Ôn giữa kỳ',
+          memberCount: 18,
+          archived: false,
+          createdAt: '2026-12-10T10:00:00.000Z',
+          privacy: 'PRIVATE',
+          pendingRequestCount: 3,
+          oldestPendingRequestAt: new Date(
+            Date.now() - 2 * 3_600_000,
+          ).toISOString(),
+        },
+      ],
+    };
+    render(<HomeWork />);
+    const row = (await region('Việc bạn quản lý')).getAllByRole('listitem')[0];
+    expect(row).toHaveTextContent('3 người xin vào nhóm');
+    expect(row).toHaveTextContent(
+      'CSC10001 · Ôn giữa kỳ, sớm nhất từ 2 giờ trước',
+    );
+    expect(within(row).getByRole('link')).toHaveAttribute(
+      'href',
+      '/groups/c?tab=members',
+    );
+    expect(
+      (await region('Nhóm của bạn')).getByRole('link', { name: /CSC10001/ }),
+    ).toHaveTextContent('3 người chờ duyệt');
+  });
+
   it('tài khoản mới: mỗi khối nói rõ và có lối bắt đầu', async () => {
     render(<HomeWork />);
     expect(

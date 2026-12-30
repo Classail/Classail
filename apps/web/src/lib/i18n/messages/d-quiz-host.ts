@@ -23,7 +23,7 @@ export const dQuizHost = defineMessages(
     },
     assignMode: {
       title: 'Giao bài',
-      text: 'Người học tự làm trong thời gian mở bài; kết quả công bố khi bạn đóng bài.',
+      text: 'Người học tự làm; kết quả công bố khi bài đóng.',
     },
     assignSetup: 'Thiết lập bài giao',
     assignTo: 'Giao cho',
@@ -34,9 +34,8 @@ export const dQuizHost = defineMessages(
     openLinkSub: 'Ai có link và tài khoản đều làm được.',
     classesFailedAssign:
       'Chưa tải được danh sách lớp. Bạn vẫn có thể giao bằng link.',
-    dueDate: 'Hạn nộp',
-    noDueDate: 'Không đặt hạn',
-    dueDateHint: 'Bài mở đến khi bạn bấm Đóng bài.',
+    note: 'Câu nhắn (không bắt buộc)',
+    noteHint: 'Hiện cùng bài trên bảng tin của nhóm.',
     assigning: 'Đang giao bài…',
     assign: 'Giao bài',
     questionCount: '{n} câu',
@@ -98,7 +97,7 @@ export const dQuizHost = defineMessages(
     },
     assignMode: {
       title: 'Assign',
-      text: 'Learners work on their own while the assignment is open; results are released when you close it.',
+      text: 'Learners work on their own; results are published when the assignment closes.',
     },
     assignSetup: 'Assignment settings',
     assignTo: 'Assign to',
@@ -109,9 +108,8 @@ export const dQuizHost = defineMessages(
     openLinkSub: 'Anyone with the link and an account can take it.',
     classesFailedAssign:
       "Couldn't load your classes. You can still assign by link.",
-    dueDate: 'Due date',
-    noDueDate: 'No due date',
-    dueDateHint: 'The assignment stays open until you press Close assignment.',
+    note: 'Message (optional)',
+    noteHint: "Shown with the assignment on the group's feed.",
     assigning: 'Assigning…',
     assign: 'Assign',
     questionCount: '{n, plural, one {# question} other {# questions}}',

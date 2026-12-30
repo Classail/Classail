@@ -50,6 +50,8 @@ const cls = (id: string, over = {}) => ({
   orgName: null,
   ...over,
 });
+/** Máy chủ đã có Cộng đồng của nhóm. */
+let community = false;
 const created = () =>
   apiMock.mock.calls.filter(([, o]) => o?.method === 'POST').map(([, o]) => o);
 
@@ -57,6 +59,7 @@ beforeEach(() => {
   me = { id: `acc-${Math.random()}`, plan: plan('FREE') };
   owned = [cls('1'), cls('2')];
   createError = null;
+  community = false;
   nav.mockReset();
   apiMock.mockReset();
   useSettingsDialog.setState({ section: null });
@@ -67,6 +70,8 @@ beforeEach(() => {
         return { id: 'new' };
       }
       if (path === '/me') return me;
+      if (path === '/public-classes' && !community)
+        throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy');
       return {
         data: owned,
         meta: { page: 1, pageSize: 100, total: owned.length },
@@ -93,6 +98,28 @@ describe('Tạo nhóm (RB-125, RB-127)', () => {
     await waitFor(() => expect(nav).toHaveBeenCalledWith('/groups/new'));
     expect(created()).toEqual([
       { method: 'POST', body: { name: 'CSC10004 · Nhóm 2', kind: 'CLASS' } },
+    ]);
+  });
+
+  it('máy chủ có Cộng đồng: viết mô tả và chọn Công khai (RB-144)', async () => {
+    community = true;
+    const user = userEvent.setup();
+    render(<GroupNew />);
+    await user.type(await screen.findByLabelText('Mô tả'), 'Ôn giữa kỳ ');
+    await user.click(screen.getByRole('radio', { name: /Công khai/ }));
+    await user.type(nameBox(), 'CSC10001');
+    await user.click(submit());
+    await waitFor(() => expect(nav).toHaveBeenCalledWith('/groups/new'));
+    expect(created()).toEqual([
+      {
+        method: 'POST',
+        body: {
+          name: 'CSC10001',
+          kind: 'CLASS',
+          description: 'Ôn giữa kỳ',
+          privacy: 'PUBLIC',
+        },
+      },
     ]);
   });
 

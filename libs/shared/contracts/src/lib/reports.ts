@@ -7,7 +7,12 @@ import type {
   LiveSessionStatus,
 } from './statuses';
 import type { AvatarInput } from './live';
-import type { AnswerGrade, QuestionType } from './question-types';
+import type { AssignmentDue } from './assignments';
+import type {
+  AnswerGrade,
+  QuestionImage,
+  QuestionType,
+} from './question-types';
 
 export const ACTIVITY_TYPES = ['LIVE', 'ASSIGNMENT'] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
@@ -20,8 +25,8 @@ export interface ActivityQuery {
   pageSize?: number;
 }
 
-/** GET /activities (T-10) */
-export interface ActivityView {
+/** GET /activities (T-10). Hạn nộp chỉ có ở bài giao. */
+export interface ActivityView extends AssignmentDue {
   id: Id;
   type: ActivityType;
   title: string;
@@ -36,6 +41,8 @@ export interface ActivityView {
   recipientCount: number | null;
   createdAt: IsoDate;
   endedAt: IsoDate | null;
+  /** Người giao bài hoặc mở phiên; null khi là chính người gọi (nhóm đợt 2, RB-143). */
+  assignedByName?: string | null;
 }
 
 /** Một dòng bảng xếp hạng; đồng điểm đồng hạng 1, 1, 3 (RB-28). */
@@ -74,6 +81,9 @@ export interface QuestionStat {
   answerDistribution?: { label: string; count: number; percentage: number }[];
   openEndedAnswers?: string[];
   grade?: AnswerGrade;
+  /** Ảnh của câu và của từng lựa chọn trong bản chụp (RB-155). */
+  image?: QuestionImage | null;
+  optionImages?: (QuestionImage | null)[] | null;
   /** Giải thích của câu trong bản chụp (RB-103), báo cáo chỉ dành cho chủ hoạt động; thiếu hoặc null khi không có. */
   explanation?: string | null;
 }
@@ -120,6 +130,8 @@ export interface ActivityReport {
   averageAccuracy: number;
   participants: ParticipantResultRow[];
   questions: QuestionStat[];
+  /** false: Admin xem báo cáo của người khác, không chấm lại được (nhóm đợt 2, RB-143). Thiếu thì là true. */
+  canManage?: boolean;
   createdAt: IsoDate;
   endedAt: IsoDate | null;
 }

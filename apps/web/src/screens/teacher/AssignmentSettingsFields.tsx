@@ -72,11 +72,14 @@ export function AssignmentSettingsFields({
   onChange,
   antiCheatAllowed,
   showErrors,
+  dueSet = false,
 }: {
   value: AssignmentSettingsDraft;
   onChange: (next: AssignmentSettingsDraft) => void;
   antiCheatAllowed: boolean;
   showErrors?: boolean;
+  /** Đang đặt hạn nộp: nhắc rằng bắt đầu sát hạn thì không còn đủ số phút này (RB-154). */
+  dueSet?: boolean;
 }) {
   const introduce = usePlanDialog((s) => s.open);
   const antiCheatOn = antiCheatAllowed && value.antiCheatOn;
@@ -91,7 +94,10 @@ export function AssignmentSettingsFields({
           placeholder={t('timeLimitPlaceholder')}
           value={value.timeLimit}
           onChange={(e) => onChange({ ...value, timeLimit: e.target.value })}
-          hint={t('timeLimitHint', TIME_RANGE)}
+          hint={[
+            t('timeLimitHint', TIME_RANGE),
+            ...(dueSet ? [t('timeLimitDueHint')] : []),
+          ].join(' ')}
           error={errors.timeLimit ? t('timeLimitError', TIME_RANGE) : undefined}
         />
       </div>

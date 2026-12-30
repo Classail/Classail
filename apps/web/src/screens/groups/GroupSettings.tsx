@@ -1,8 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import type { ClassDetail, LiveForm } from '@classail/contracts';
-import { validateLiveForm } from '@classail/contracts';
+import {
+  validateLiveForm,
+  type ClassDetail,
+  type ClassPrivacy,
+  type LiveForm,
+} from '@classail/contracts';
 import { Button, Dialog, TextField, toast } from '@classail/ui';
 import { api, errorMessage, fieldErrors } from '@classail/web-core/api';
 import { common, useT } from '@classail/web-core/i18n';
@@ -12,9 +16,10 @@ import { eClass } from '../../lib/i18n/messages/e-class';
 import { eGroups } from '../../lib/i18n/messages/e-groups';
 import { ePlan } from '../../lib/i18n/messages/e-plan';
 import FormEditor from '../live/FormEditor';
+import { ProfileSection } from './ProfileSection';
 import { useAction } from './useAction';
 
-type Props = {
+export type SettingsProps = {
   cls: ClassDetail;
   onChange: (next: Partial<ClassDetail>) => void;
   /** Tải lại nhóm khi thao tác lỗi, ví dụ nhóm vừa được lưu trữ ở tab khác. */
@@ -24,13 +29,25 @@ type Props = {
   onDraft: (next: SettingsDraft) => void;
 };
 
-export type SettingsDraft = { name?: string; liveForm?: LiveForm };
+export type SettingsDraft = {
+  name?: string;
+  description?: string;
+  privacy?: ClassPrivacy;
+  liveForm?: LiveForm;
+};
 
-/** Tab Cài đặt, chỉ Chủ nhóm (RB-142): tên nhóm, biểu mẫu vào live, lưu trữ. */
-export function GroupSettings(props: Props) {
+/**
+ * Tab Cài đặt, chỉ Chủ nhóm (RB-142): giới thiệu nhóm và ai vào được, biểu mẫu vào live, lưu trữ. Máy chủ chưa có nhóm
+ * Công khai (không trả `privacy`) thì phần đầu chỉ có tên.
+ */
+export function GroupSettings(props: SettingsProps) {
   return (
     <div className="gsettings">
-      <NameSection {...props} />
+      {props.cls.privacy ? (
+        <ProfileSection {...props} />
+      ) : (
+        <NameSection {...props} />
+      )}
       <LiveFormSection {...props} />
       <ArchiveSection {...props} />
     </div>
@@ -38,7 +55,7 @@ export function GroupSettings(props: Props) {
 }
 
 /** Đổi tên (PATCH /classes/{id}); lỗi của ô tên hiện ngay dưới ô, lỗi khác hiện toast. */
-function NameSection({ cls, onChange, onFail, draft, onDraft }: Props) {
+function NameSection({ cls, onChange, onFail, draft, onDraft }: SettingsProps) {
   const t = useT(eClass);
   const tg = useT(eGroups);
   const name = draft.name ?? cls.name;
@@ -98,7 +115,13 @@ function NameSection({ cls, onChange, onFail, draft, onDraft }: Props) {
 }
 
 /** Biểu mẫu vào live mặc định của nhóm; tính năng Pro (CLASS_LIVE, RB-134). */
-function LiveFormSection({ cls, onChange, onFail, draft, onDraft }: Props) {
+function LiveFormSection({
+  cls,
+  onChange,
+  onFail,
+  draft,
+  onDraft,
+}: SettingsProps) {
   const t = useT(eClass);
   const tp = useT(ePlan);
   const { allows } = usePlan();
@@ -175,7 +198,7 @@ function LiveFormSection({ cls, onChange, onFail, draft, onDraft }: Props) {
   );
 }
 
-function ArchiveSection({ cls, onChange, onFail }: Props) {
+function ArchiveSection({ cls, onChange, onFail }: SettingsProps) {
   const t = useT(eClass);
   const tc = useT(common);
   const [open, setOpen] = useState(false);
@@ -191,11 +214,13 @@ function ArchiveSection({ cls, onChange, onFail }: Props) {
       toast(t('detail.archive.done'));
     }, t('detail.archive.failed'));
   return (
-    <section className="gform" aria-labelledby="group-archive">
-      <h2 id="group-archive" className="h3">
-        {t('detail.archive.button')}
-      </h2>
-      <p className="muted">{t('detail.archive.text')}</p>
+    <section className="setting-row" aria-labelledby="group-archive">
+      <div>
+        <h2 id="group-archive" className="h3">
+          {t('detail.archive.button')}
+        </h2>
+        <p className="sm muted">{t('detail.archive.text')}</p>
+      </div>
       <Button variant="danger-flat" onClick={() => setOpen(true)}>
         {t('detail.archive.button')}
       </Button>

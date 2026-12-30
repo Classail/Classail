@@ -109,3 +109,35 @@ describe('Intro: thông tin bài giao qua link trước khi bắt đầu (SCRUM-
     expect(screen.queryByText(tr(cLearner, 'card.start'))).toBeNull();
   });
 });
+
+describe('Intro: hạn nộp (RB-154)', () => {
+  const inMinutes = (n: number) =>
+    new Date(Date.now() + n * 60_000 + 5_000).toISOString();
+
+  beforeEach(() => apiFn.mockReset());
+
+  it('hạn tới trước giới hạn thời gian: báo số phút thật còn lại', async () => {
+    serve({ ...link, dueAt: inMinutes(12) });
+    render(<Intro />);
+    expect(
+      await screen.findByText(
+        tr(cLearner, 'intro.shortTitle', { span: '12 phút' }),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(tr(cLearner, 'intro.fact.minutes', { count: 15 })),
+    ).toBeTruthy();
+  });
+
+  it('còn đủ thời gian thì không cảnh báo; bài không đặt hạn ghi rõ', async () => {
+    serve({ ...link, dueAt: inMinutes(16) });
+    const { unmount } = render(<Intro />);
+    await screen.findByText(tr(cLearner, 'intro.fact.notStarted'));
+    expect(screen.queryByText(/^Bắt đầu bây giờ/)).toBeNull();
+    unmount();
+
+    serve({ ...link, dueAt: null });
+    render(<Intro />);
+    expect(await screen.findByText('Không đặt hạn')).toBeTruthy();
+  });
+});

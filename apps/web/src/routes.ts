@@ -57,11 +57,14 @@ export const P = {
   email: (id: 'invitation' | 'activation' | 'verify' | 'reset') =>
     `/emails/${id}`, // E-01..E-04
 
+  explore: '/explore', // NH-02: Cộng đồng, danh sách nhóm
+  /** NH-04 đến NH-06: trang giới thiệu nhóm cho người ngoài, khách cũng mở được. */
+  communityGroup: (id: string) => `/explore/${id}`,
+
   // Quiz công khai (ai cũng xem và tự chơi)
-  explore: '/explore',
-  /** Cộng đồng lọc sẵn theo từ khoá (ô tìm ở trang vào); từ khoá trống thì như `explore`. */
-  exploreSearch: (q: string) =>
-    q ? `/explore?${new URLSearchParams({ q })}` : '/explore',
+  /** `q`: lọc sẵn theo từ khoá từ ô tìm ở trang vào. */
+  publicQuizzes: (q?: string) =>
+    q ? `/explore/quizzes?${new URLSearchParams({ q })}` : '/explore/quizzes',
   /** Trang tự chơi theo slug của quiz (RB-152); id vẫn mở được, trang tự đổi địa chỉ sang slug. */
   practice: (slugOrId: string) => `/practice/${slugOrId}`,
   /** Mở phòng live từ quiz công khai rồi vào sảnh chờ (BR-42, RB-129); cần đăng nhập, là returnTo sau Đăng nhập, Đăng ký. */
@@ -86,7 +89,7 @@ export const P = {
   groups: '/groups', // NH-07
   groupNew: '/groups/new', // NH-08
   /** Trang một nhóm, tab hiện theo vai trò (NH-10 đến NH-13); `tab` không hợp với vai trò thì mở tab đầu. */
-  group: (id: string, tab?: 'members' | 'grades' | 'settings') =>
+  group: (id: string, tab?: 'members' | 'grades' | 'settings' | 'mine') =>
     tab ? `/groups/${id}?tab=${tab}` : `/groups/${id}`,
   classLearner: (classId: string, accountId: string) =>
     `/groups/${classId}/learners/${accountId}`, // T-13

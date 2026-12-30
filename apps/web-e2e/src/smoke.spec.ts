@@ -6,7 +6,14 @@ import { apiAs, loginAs } from './support/fixtures';
 test('trang công khai mở được, không lỗi trong console', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  for (const path of ['/', '/login', '/join', '/explore', '/terms']) {
+  for (const path of [
+    '/',
+    '/login',
+    '/join',
+    '/explore',
+    '/explore/quizzes',
+    '/terms',
+  ]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBeLessThan(400);
     await expect(page.locator('main')).toBeVisible();

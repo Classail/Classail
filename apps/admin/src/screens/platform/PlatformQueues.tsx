@@ -15,26 +15,42 @@ import {
   SkelTable,
   Tabs,
 } from '@classail/ui';
-import { isApiError } from '@classail/web-core/api';
+import { ApiError, isApiError } from '@classail/web-core/api';
 import { useApiQuery } from '@classail/web-core/query';
 import { useLocaleTag, useT } from '@classail/web-core/i18n';
 import { platform } from '../../messages/platform';
 import { P } from '../../routes';
 import { AdminShell } from '../../components/AdminShell';
 import { platformApi } from './api';
+import { GroupReports } from './GroupReports';
 
-type Tab = 'moderation' | 'reports';
+type Tab = 'moderation' | 'reports' | 'groups';
 
-/** Hàng chờ của quản trị nền tảng (F52, RB-98): quiz chờ duyệt và quiz bị báo cáo. */
+/** null khi máy chủ chưa có báo cáo nhóm (404): không hiện tab, hai hàng chờ quiz vẫn dùng được. */
+const loadGroups = async () => {
+  try {
+    const [open, hidden] = await Promise.all([
+      platformApi.groupQueue(),
+      platformApi.groupQueue({ hidden: true }),
+    ]);
+    return { open, hidden };
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+};
+
+/** Hàng chờ của quản trị nền tảng (F52, RB-98): quiz chờ duyệt, quiz bị báo cáo, nhóm bị báo cáo (RB-148). */
 export default function PlatformQueues() {
   const t = useT(platform);
   const [tab, setTab] = useState<Tab>('moderation');
   const q = useApiQuery('platform-queues', async () => {
-    const [moderation, reports] = await Promise.all([
+    const [moderation, reports, groups] = await Promise.all([
       platformApi.moderationQueue(),
       platformApi.reportQueue(),
+      loadGroups(),
     ]);
-    return { moderation, reports };
+    return { moderation, reports, groups };
   });
 
   let body: React.ReactNode;
@@ -55,29 +71,42 @@ export default function PlatformQueues() {
       <ErrorState title={t('queue.loadFailed')} onRetry={q.retry} />
     );
   else if (q.data) {
-    const { moderation, reports } = q.data;
+    const { moderation, reports, groups } = q.data;
     body = (
-      <Tabs<Tab>
-        label={t('tabs.label')}
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          {
-            id: 'moderation',
-            label: t('tabs.moderation', { count: moderation.meta.total }),
-          },
-          {
-            id: 'reports',
-            label: t('tabs.reports', { count: reports.meta.total }),
-          },
-        ]}
-      >
-        {tab === 'moderation' ? (
-          <ModerationTable items={moderation.data} />
-        ) : (
-          <ReportTable items={reports.data} />
-        )}
-      </Tabs>
+      <div className="tabs-scroll">
+        {' '}
+        <Tabs<Tab>
+          label={t('tabs.label')}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            {
+              id: 'moderation',
+              label: t('tabs.moderation', { count: moderation.meta.total }),
+            },
+            {
+              id: 'reports',
+              label: t('tabs.reports', { count: reports.meta.total }),
+            },
+            ...(groups
+              ? [
+                  {
+                    id: 'groups' as const,
+                    label: t('tabs.groups', { count: groups.open.meta.total }),
+                  },
+                ]
+              : []),
+          ]}
+        >
+          {tab === 'moderation' ? (
+            <ModerationTable items={moderation.data} />
+          ) : tab === 'groups' && groups ? (
+            <GroupReports open={groups.open} hidden={groups.hidden} />
+          ) : (
+            <ReportTable items={reports.data} />
+          )}
+        </Tabs>
+      </div>
     );
   }
 

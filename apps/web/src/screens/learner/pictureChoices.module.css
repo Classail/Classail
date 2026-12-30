@@ -1,0 +1,116 @@
+/* Lựa chọn bằng ảnh ở bài tự làm (HA-13): hai cột ở mọi bề rộng. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.card:global(.choice) {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+}
+
+.card:has(.hit:disabled) {
+  cursor: default;
+}
+
+.card:has(.hit:focus-visible) {
+  outline: 3px solid var(--focus, var(--primary));
+  outline-offset: 3px;
+}
+
+.dim {
+  opacity: 0.55;
+}
+
+.hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hit:disabled {
+  cursor: not-allowed;
+}
+
+.hit:focus {
+  outline: none;
+}
+
+.head,
+.paper,
+.text {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.mark {
+  display: inline-flex;
+  color: var(--role-ink);
+}
+
+.zoom {
+  margin: -4px;
+  color: var(--text-muted);
+  pointer-events: auto;
+}
+
+/* Ảnh hỏng thì thẻ đã có nút Tải lại ảnh, không còn gì để phóng to. */
+.card:has([data-image-failed]) .zoom {
+  display: none;
+}
+
+.paper {
+  display: block;
+  height: 150px;
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f6f0e7;
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+/* Ảnh hỏng: thẻ cao theo mô tả để đọc hết và bấm được Tải lại ảnh. */
+.paper:has([data-image-failed]) {
+  height: auto;
+  min-height: 92px;
+}
+
+.paper [data-image-failed] > span {
+  -webkit-line-clamp: none;
+}
+
+@media (max-width: 767.98px) {
+  .grid {
+    gap: 10px;
+  }
+  .card:global(.choice) {
+    padding: 10px;
+  }
+  .paper {
+    height: 92px;
+    padding: 4px;
+  }
+}

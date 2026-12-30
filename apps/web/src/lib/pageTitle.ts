@@ -10,6 +10,8 @@ export const ROUTE_TITLES: Record<string, MessageKey<typeof pageTitles.vi>> = {
   '/auth/callback': 'signingIn',
   '/emails/[id]': 'email',
   '/explore': 'explore',
+  '/explore/[classId]': 'group',
+  '/explore/quizzes': 'publicQuizzes',
   '/forbidden': 'forbidden',
   '/forgot-password': 'forgotPassword',
   '/help': 'help',

@@ -2,6 +2,17 @@ import type { AttemptResult } from '@classail/contracts';
 
 type ResultItem = AttemptResult['items'][number];
 
+/** Chỉ số các lựa chọn trong một câu trả lời hoặc đáp án đúng; rỗng khi không phải dạng chọn. */
+export function chosenOptions(
+  answer: ResultItem['answer'] | ResultItem['correctAnswer'] | number,
+  choice?: number | null,
+): number[] {
+  if (typeof answer === 'number') return [answer];
+  if (answer && 'choice' in answer) return [answer.choice];
+  if (answer && 'choices' in answer) return answer.choices;
+  return answer || typeof choice !== 'number' ? [] : [choice];
+}
+
 const letter = (index: number) => String.fromCharCode(65 + index);
 
 /**

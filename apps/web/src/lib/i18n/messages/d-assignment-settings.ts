@@ -10,6 +10,7 @@ export const dAssignmentSettings = defineMessages(
     timeLimitPlaceholder: 'Không giới hạn',
     timeLimitHint:
       'Từ {min} đến {max} phút, tính từ lúc người học bắt đầu. Hết giờ, hệ thống tự nộp các câu đã lưu.',
+    timeLimitDueHint: 'Bắt đầu sát hạn nộp thì chỉ còn thời gian tới hạn.',
     timeLimitError: 'Nhập số phút nguyên từ {min} đến {max}, hoặc để trống.',
     antiCheat: 'Chống gian lận',
     antiCheatHint:
@@ -40,6 +41,8 @@ export const dAssignmentSettings = defineMessages(
     timeLimitPlaceholder: 'No limit',
     timeLimitHint:
       '{min} to {max} minutes, counted from when the learner starts. When time is up, saved answers are submitted automatically.',
+    timeLimitDueHint:
+      'Starting close to the due date leaves only the time until then.',
     timeLimitError:
       'Enter a whole number of minutes from {min} to {max}, or leave it blank.',
     antiCheat: 'Anti-cheating',

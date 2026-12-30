@@ -9,7 +9,7 @@ import type {
   LiveForm,
   QuizDetail,
 } from '@classail/contracts';
-import { validateLiveForm } from '@classail/contracts';
+import { CLASS_POST_MAX_LENGTH, validateLiveForm } from '@classail/contracts';
 import FormEditor from '../live/FormEditor';
 import { ClipboardList, Play } from 'lucide-react';
 import { api, errorMessage } from '@classail/web-core/api';
@@ -20,7 +20,10 @@ import {
 } from '@classail/web-core/router';
 import { canTeachClasses, useMe } from '@classail/web-core/session';
 import { PageShell } from '../../shells';
+import { useFeedReady } from '../groups/GroupFeed';
 import { ModerationNotice } from './ModerationNotice';
+import { DueDateField } from '../../components/DueDate';
+import { isDueUnsupported, NO_DUE, parseDue } from '../../lib/dueDate';
 import { AssignmentSettingsFields } from './AssignmentSettingsFields';
 import {
   DEFAULT_ASSIGNMENT_SETTINGS,
@@ -32,8 +35,8 @@ import {
   Ic,
   Notice,
   Radio,
-  SelectField,
   Switch,
+  TextArea,
   TextField,
   toast,
 } from '@classail/ui';
@@ -69,6 +72,11 @@ export default function QuizHost() {
     DEFAULT_ASSIGNMENT_SETTINGS,
   );
   const [showAssignErrors, setShowAssignErrors] = useState(false);
+  const [due, setDue] = useState(NO_DUE);
+  const [note, setNote] = useState('');
+  const canNote = useFeedReady(
+    mode === 'assign' && assignTo !== 'open' ? assignTo : null,
+  );
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   usePageName(quiz?.title);
   const [loadedClasses, setClasses] = useState<ClassSummary[] | null>(null);
@@ -178,7 +186,8 @@ export default function QuizHost() {
       ...assignSettings,
       antiCheatOn: assignSettings.antiCheatOn && antiCheatAllowed,
     });
-    if (!settings) {
+    const parsedDue = parseDue(due);
+    if (!settings || 'error' in parsedDue) {
       setShowAssignErrors(true);
       return;
     }
@@ -188,6 +197,8 @@ export default function QuizHost() {
         quizId: quiz.id,
         classId: assignTo === 'open' ? null : assignTo,
         ...settings,
+        ...(parsedDue.dueAt ? { dueAt: parsedDue.dueAt } : {}),
+        ...(canNote && note.trim() ? { note: note.trim() } : {}),
       };
       const created = await api<AssignmentDetail>('/assignments', {
         method: 'POST',
@@ -196,7 +207,8 @@ export default function QuizHost() {
       toast(tr(dQuizHost, 'assigned'));
       nav(P.assignment(created.id));
     } catch (cause) {
-      toast(errorMessage(cause, tr(dQuizHost, 'assignFailed')), 'danger');
+      if (isDueUnsupported(cause)) toast(tr(common, 'inDevelopment'), 'info');
+      else toast(errorMessage(cause, tr(dQuizHost, 'assignFailed')), 'danger');
     } finally {
       setAssigning(false);
     }
@@ -333,16 +345,24 @@ export default function QuizHost() {
                 </p>
               )}
             </div>
-            <div style={{ maxWidth: 320 }}>
-              <SelectField
-                label={t('dueDate')}
-                options={[{ value: 'none', label: t('noDueDate') }]}
-                value="none"
-                onChange={() => undefined}
-                hint={t('dueDateHint')}
+            {canNote && (
+              <TextArea
+                label={t('note')}
+                hint={t('noteHint')}
+                value={note}
+                maxLength={CLASS_POST_MAX_LENGTH}
+                counter
+                rows={3}
+                onChange={(e) => setNote(e.target.value)}
               />
-            </div>
+            )}
+            <DueDateField
+              value={due}
+              onChange={setDue}
+              showError={showAssignErrors}
+            />
             <AssignmentSettingsFields
+              dueSet={!!due.date}
               value={assignSettings}
               onChange={setAssignSettings}
               antiCheatAllowed={antiCheatAllowed}
