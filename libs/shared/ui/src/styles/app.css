@@ -1749,6 +1749,24 @@
     border-top: 1px solid var(--border);
   }
 }
+/* Màn câu hỏi của chủ phiên (HostShell `clipTitle`): tên quiz một dòng, dài thì cắt "…", để đầu trang không xuống
+   hàng và lấy mất chỗ của câu hỏi. Có `lead` (chủ phiên cầm điện thoại) thì đầu trang xếp hai hàng: tên quiz, đồng
+   hồ và nút loa ở trên; khoảng đệm thành chỗ ngắt hàng, số người và số câu ở dưới. */
+.host-shell-clip .host-shell-head > h1 {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.host-shell-clip .host-shell-head > .host-shell-gap {
+  display: none;
+}
+.host-shell-stack .host-shell-head > .host-shell-gap {
+  display: block;
+  flex: 0 0 100% !important;
+  height: 0;
+}
 /* T-09 tab Theo câu (ActivityReport.tsx): mỗi câu một hàng lưới số câu, nội dung, thanh tỷ lệ, tỷ lệ đúng. Trên điện
    thoại thanh tỷ lệ xuống hàng dưới và cột nội dung co lại, để thẻ không rộng hơn màn hình và kéo tràn ngang cả trang. */
 @layer components {

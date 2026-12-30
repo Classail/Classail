@@ -142,7 +142,7 @@ export function PracticePage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const nextRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (step !== 'intro') headingRef.current?.focus();
+    if (step !== 'intro') headingRef.current?.focus({ preventScroll: true });
   }, [step]);
   const revealedNow =
     typeof step === 'number' && answers[step]?.result ? step : null;

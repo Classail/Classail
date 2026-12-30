@@ -14,6 +14,7 @@ import { io, type Socket } from 'socket.io-client';
 import { authHeaders, isTransientError } from '@classail/web-core/api';
 import { Button, LETTERS, RoleDot, type Role } from '@classail/ui';
 import { Check, Clock, Dices, Info, Timer, User, X } from 'lucide-react';
+import { useFitText } from './useFitText';
 import {
   ACCESSORIES,
   ANIMALS,
@@ -795,6 +796,20 @@ export function useLiveSync(
   return { connected, markFresh };
 }
 
+/**
+ * Câu hỏi dài thì máy người chơi dùng chữ nhỏ hơn (CSS `.qTop[data-len]`), để đáp án vẫn nằm trong màn đầu hoặc chỉ
+ * phải cuộn ít: trên 160 ký tự là `long`, trên 320 là `xlong` (giới hạn 500).
+ */
+export const questionLength = (text: string) =>
+  text.length > 320 ? 'xlong' : text.length > 160 ? 'long' : undefined;
+
+/** Đáp án dài hơn ngần này ký tự: lưới trên màn chiếu cao hơn (52% thay cho 40% màn), máy người chơi dùng chữ nhỏ hơn. */
+const LONG_ANSWER = 120;
+
+/** Chữ của một lựa chọn; nội dung không phải chuỗi (nhãn có biểu tượng) coi như rỗng. */
+const textOf = (option: AnswerOption) =>
+  typeof option.text === 'string' ? option.text : '';
+
 /** Màu nền của ô lựa chọn thứ `index`: A–D, từ E trở đi dùng lại màu A–D. */
 const choiceColor = (index: number) =>
   ({
@@ -1032,19 +1047,42 @@ export const answerOptions = (question: AnyQuestionForPlayer): AnswerOption[] =>
 /**
  * Vùng câu hỏi ở phần trên màn: chữ căn giữa, có ảnh thì ảnh nằm bên phải chữ. Điện thoại: ảnh vuông 140 bên phải,
  * ảnh không tải được thì khung báo xuống dưới chữ.
+ *
+ * Câu hỏi dài: máy người chơi dùng chữ nhỏ hơn (`data-len`) và khối cao theo chữ. Màn chiếu truyền `fitRef` (gốc đo của
+ * useFitText): khối chữ là hộp giới hạn chiều cao, chữ co cho vừa hộp đó, ảnh đứng yên bên cạnh.
  */
 export function QuestionTop({
   question,
+  fitRef,
   children,
 }: {
   question: AnyQuestionForPlayer;
+  fitRef?: React.RefObject<HTMLDivElement | null>;
   children: React.ReactNode;
 }) {
   const t = useT(eQuestionImage);
-  if (!question.image) return <div className={styles.qTop}>{children}</div>;
+  const len = fitRef ? undefined : questionLength(question.text);
+  const box = fitRef ? '' : undefined;
+  if (!question.image)
+    return (
+      <div
+        ref={fitRef}
+        className={styles.qTop}
+        data-len={len}
+        data-fit-box={box}
+      >
+        {children}
+      </div>
+    );
   return (
-    <div className={`${styles.qTop} ${styles.qTopImage}`}>
-      <div className={styles.qTopText}>{children}</div>
+    <div
+      ref={fitRef}
+      className={`${styles.qTop} ${styles.qTopImage}`}
+      data-len={len}
+    >
+      <div className={styles.qTopText} data-fit-box={box}>
+        {children}
+      </div>
       <QuestionPicture
         image={question.image}
         title={t('questionTitle', { n: question.index + 1 })}
@@ -1079,6 +1117,11 @@ export function QuestionBelow({
  * án: dấu tích vuông), đã gửi thì ô không chọn mờ 35%. Màn chiếu: ô không bấm được, số người chọn ở góc dưới phải,
  * hết giờ thì ô đáp án đúng có dấu tích, các ô khác mờ. Câu có lựa chọn bằng ảnh thì lưới cao 54% màn; chạm ô là chọn,
  * phóng to bằng nút riêng trong ô.
+ *
+ * Đáp án dài (tới 200 ký tự): máy người chơi để ô cao theo chữ và cuộn cả vùng câu hỏi (CSS của `.qMain`), từ 768px
+ * dùng chữ nhỏ hơn khi có đáp án trên 120 ký tự (`data-ans-len`). Màn chiếu không cuộn được nên truyền `fitMin`: cả
+ * lưới co chung một cỡ chữ cho vừa ô, không dưới `fitMin`; lưới cao 52% màn khi có đáp án dài hoặc từ năm lựa chọn;
+ * tới cỡ nhỏ nhất mà vẫn tràn thì chữ trong ô cuộn được và dòng cuối mờ dần (`data-fit-overflow` của useFitText).
  */
 export function AnswerGrid({
   options,
@@ -1098,6 +1141,7 @@ export function AnswerGrid({
   verdictLabels,
   big = false,
   narrow = false,
+  fitMin,
   onPick,
 }: {
   options: AnswerOption[];
@@ -1128,16 +1172,34 @@ export function AnswerGrid({
   big?: boolean;
   /** Màn chiếu có cột người tham gia: chữ trong ô 24. */
   narrow?: boolean;
+  /** Màn chiếu: cỡ chữ nhỏ nhất (px) khi co chữ cho vừa ô. Bỏ trống (máy người chơi) thì ô cao theo chữ. */
+  fitMin?: number;
   onPick?: (index: number) => void;
 }) {
   const ti = useT(eQuestionImage);
   const rows = Math.max(1, Math.ceil(options.length / 2));
   const reveal = correct !== undefined && correct !== null;
+  const fit = fitMin !== undefined;
+  const long = options.some((option) => textOf(option).length > LONG_ANSWER);
+  const tall = fit && (rows > 2 || long);
+  const gridRef = useRef<HTMLDivElement>(null);
+  useFitText(gridRef, fit ? fitMin : null, [
+    options.map(textOf).join('\n'),
+    big,
+    narrow,
+    tall,
+    // Số người chọn hiện ra thì ô có ảnh chừa thêm lề: chữ dưới ảnh có thể xuống thêm dòng.
+    !!counts,
+  ]);
   return (
     <div
+      ref={gridRef}
       role="group"
       aria-label={label}
       aria-describedby={describedBy}
+      data-grid-fit={fit ? (tall ? 'tall' : 'normal') : undefined}
+      data-ans-len={!fit && long ? 'long' : undefined}
+      data-counts={counts ? '' : undefined}
       className={[
         styles.ansGrid,
         big && styles.ansBig,
@@ -1211,6 +1273,7 @@ export function AnswerGrid({
                 {option.text && (
                   <span
                     className={styles.ansCaption}
+                    data-fit-scroll={fit ? '' : undefined}
                     aria-hidden={interactive || undefined}
                   >
                     {option.text}
@@ -1218,7 +1281,9 @@ export function AnswerGrid({
                 )}
               </span>
             ) : (
-              <span className={styles.ansText}>{option.text}</span>
+              <span className={styles.ansText} data-fit={fit ? '' : undefined}>
+                {option.text}
+              </span>
             )}
             {counts && (
               <span
@@ -1496,9 +1561,12 @@ export function LiveAnswerEditor({
       );
     return (
       <>
+        {before && <div className={styles.qBefore}>{before}</div>}
         <main className={`${styles.qMain} ${styles.qMainFree}`}>
-          {before}
-          <div className={styles.qFree}>
+          <div
+            className={styles.qFree}
+            data-len={questionLength(question.text)}
+          >
             {heading}
             <QuestionBelow question={question} />
             {editor}
@@ -1528,8 +1596,9 @@ export function LiveAnswerEditor({
     onSubmit(multiple ? { choices: picked } : { choice: picked[0] });
   return (
     <>
+      {/* Hàng số câu và đồng hồ đứng ngoài vùng cuộn: cuộn xuống đọc đáp án dài vẫn thấy còn bao nhiêu giây. */}
+      {before && <div className={styles.qBefore}>{before}</div>}
       <main className={styles.qMain}>
-        {before}
         <QuestionTop question={question}>
           {heading}
           {hint && (

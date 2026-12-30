@@ -9,15 +9,22 @@ import { LiveBackdrop, liveStageProps } from '../lib/liveTheme';
  */
 export function HostShell({
   title,
+  lead,
   right,
   tools,
   children,
   footer,
   banner,
   fit = false,
+  clipTitle = false,
   liveTheme,
 }: {
   title: React.ReactNode;
+  /**
+   * Phần đứng cùng hàng với tên quiz khi đầu trang xếp hai hàng (chủ phiên cầm điện thoại, màn đang chạy: đồng hồ và
+   * nút loa). Có `lead` thì `right` và `tools` xuống hàng dưới; thứ tự trong DOM trùng thứ tự nhìn thấy.
+   */
+  lead?: React.ReactNode;
   right?: React.ReactNode;
   /** Nút luôn thấy ở góc phải đầu trang, ví dụ bật tắt âm thanh (SCRUM-344). */
   tools?: React.ReactNode;
@@ -25,6 +32,11 @@ export function HostShell({
   footer?: React.ReactNode;
   banner?: React.ReactNode;
   fit?: boolean;
+  /**
+   * Màn câu hỏi: tên quiz giữ một dòng, dài thì cắt "…" (tên đầy đủ ở `title`), để đầu trang không cao thêm và
+   * lấy mất chỗ của câu hỏi.
+   */
+  clipTitle?: boolean;
   /** Chủ đề của phòng (BRD mục 7.11): bộ màu và lớp icon nền. Chưa biết (đang tải, không vào được) thì Sân khấu trơn. */
   liveTheme?: LiveTheme;
 }) {
@@ -32,7 +44,7 @@ export function HostShell({
   return (
     <div
       {...live}
-      className={`aq m role-teacher theme-stage page-bg${live.className}`}
+      className={`aq m role-teacher theme-stage page-bg${clipTitle ? ' host-shell-clip' : ''}${lead ? ' host-shell-stack' : ''}${live.className}`}
       style={{
         minHeight: fit ? undefined : '100vh',
         height: fit ? '100dvh' : undefined,
@@ -56,8 +68,14 @@ export function HostShell({
           flex: 'none',
         }}
       >
-        <h1 className="h3">{title}</h1>
-        <span style={{ flex: 1 }} />
+        <h1
+          className="h3"
+          title={clipTitle && typeof title === 'string' ? title : undefined}
+        >
+          {title}
+        </h1>
+        {lead}
+        <span className="host-shell-gap" style={{ flex: 1 }} />
         <span className="md" style={{ color: 'var(--text-muted)' }}>
           {right}
         </span>
