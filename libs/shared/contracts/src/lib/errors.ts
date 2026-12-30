@@ -52,6 +52,9 @@ export const ERROR_CODES = [
   'ACCOUNT_AVATAR_INVALID',
   // Ảnh bìa và đánh giá sao quiz (RB-101, RB-102)
   'QUIZ_COVER_INVALID',
+  // Ảnh trong câu hỏi (RB-155)
+  'QUESTION_IMAGE_INVALID',
+  'QUESTION_IMAGE_NOT_FOUND',
   'QUIZ_RATING_NOT_ALLOWED',
   // Quản trị nền tảng, kiểm duyệt (RB-98, RB-99)
   'PLATFORM_ADMIN_ONLY',
@@ -98,6 +101,8 @@ export const ERROR_CODES = [
   // Bài tự làm
   'ASSIGNMENT_NOT_FOUND',
   'ASSIGNMENT_CLOSED',
+  // Hạn nộp (RB-153)
+  'ASSIGNMENT_DUE_TOO_SOON',
   'NOT_A_RECIPIENT',
   'ATTEMPT_NOT_FOUND',
   'ATTEMPT_SUBMITTED',

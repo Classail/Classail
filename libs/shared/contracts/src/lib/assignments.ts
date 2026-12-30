@@ -5,6 +5,7 @@ import type {
   AnswerValue,
   AnyQuestionForPlayer,
   CorrectAnswer,
+  QuestionImage,
   QuestionType,
 } from './question-types';
 import type {
@@ -63,8 +64,27 @@ export const COUNTED_VIOLATION_TYPES: readonly AttemptViolationType[] = [
   'SCREENSHOT_KEY',
 ];
 
-/** Lý do lượt bị chốt (AUTO_CLOSED, RB-15); khớp enum AttemptCloseReason ở schema. */
-export type AttemptCloseReason = 'ASSIGNMENT_CLOSED' | 'TIME_UP' | 'VIOLATIONS';
+/**
+ * Lý do lượt bị chốt (AUTO_CLOSED, RB-15); khớp enum AttemptCloseReason ở schema. DUE_DATE: bài tự đóng khi tới hạn nộp
+ * (RB-154), schema chưa có giá trị này.
+ */
+export type AttemptCloseReason =
+  'ASSIGNMENT_CLOSED' | 'TIME_UP' | 'VIOLATIONS' | 'DUE_DATE';
+
+// ---------- Hạn nộp (BRD v1.0 RB-153, RB-154; khung API ở docs/backend/due-date-and-question-images.md) ----------
+
+/** Hạn nộp phải sau giờ máy chủ ít nhất bấy nhiêu phút, lúc giao, sửa hay mở lại bài. */
+export const ASSIGNMENT_DUE_MIN_LEAD_MINUTES = 5;
+
+/**
+ * Hạn nộp của một bài. Các trường tuỳ chọn cho tới khi API được merge: thiếu `dueAt` nghĩa là máy chủ chưa có hạn nộp,
+ * null là bài không đặt hạn.
+ */
+export interface AssignmentDue {
+  dueAt?: IsoDate | null;
+  /** true: bài đóng vì tới hạn, không phải vì người giao bấm Đóng bài. */
+  closedByDue?: boolean;
+}
 
 /** POST /attempts/{attemptId}/violations (RB-108) */
 export interface RecordViolationRequest {
@@ -132,6 +152,8 @@ export interface CreateAssignmentRequest {
   timeLimitMinutes?: number | null;
   /** null hoặc bỏ trống: không bật biện pháp nào (RB-107). */
   antiCheat?: AntiCheatSettings | null;
+  /** Hạn nộp; null hoặc bỏ trống: mở đến khi người giao bấm Đóng bài (RB-153). */
+  dueAt?: IsoDate | null;
   /** Câu nhắn vào mục giao bài trên bảng tin nhóm, tối đa CLASS_POST_MAX_LENGTH ký tự (đợt 4, RB-147). */
   note?: string;
 }
@@ -155,13 +177,18 @@ export interface UpdateAssignmentRequest {
    * đóng lần nữa (RB-16). Đóng bài vẫn dùng POST /assignments/{id}/close.
    */
   status?: 'OPEN';
+  /**
+   * Hạn nộp mới, null là bỏ hạn (RB-153). Đổi được khi bài đang mở, hoặc gửi cùng `status: 'OPEN'` lúc mở lại. Mở lại mà
+   * không gửi thì bài không có hạn: hạn cũ đã qua.
+   */
+  dueAt?: IsoDate | null;
 }
 
 /** Độ dài tối đa của tên bài giao (bằng tên quiz). */
 export const ASSIGNMENT_TITLE_MAX_LENGTH = 120;
 
 /** GET /assignments (T-10) */
-export interface AssignmentSummary {
+export interface AssignmentSummary extends AssignmentDue {
   id: Id;
   title: string;
   classId: Id | null;
@@ -206,7 +233,7 @@ export interface AssignmentDetail extends AssignmentSummary {
 }
 
 /** GET /me/assignments (S-01), GET /me/assignments/{id} (S-03) */
-export interface MyAssignmentView {
+export interface MyAssignmentView extends AssignmentDue {
   id: Id;
   title: string;
   classId: Id | null;
@@ -219,6 +246,8 @@ export interface MyAssignmentView {
   /** Có sau khi đóng bài (RB-16). */
   correctCount: number | null;
   openedAt: IsoDate;
+  /** Lúc bài đóng; null khi đang mở. Thiếu khi máy chủ chưa có hạn nộp. */
+  closedAt?: IsoDate | null;
   /** Hiện trước khi bắt đầu lượt (RB-107, RB-109). */
   timeLimitMinutes?: number | null;
   antiCheat?: AntiCheatSettings | null;
@@ -238,8 +267,13 @@ export interface AttemptView {
   version: number;
   startedAt: IsoDate;
   submittedAt: IsoDate | null;
-  /** Hạn của lượt theo giờ máy chủ; null: không giới hạn (RB-109). */
+  /**
+   * Hạn của lượt theo giờ máy chủ, là mốc tới trước giữa giới hạn thời gian (RB-109) và hạn nộp của bài (RB-154);
+   * null: không có mốc nào.
+   */
   deadlineAt?: IsoDate | null;
+  /** Hạn nộp của bài (RB-153). Bằng `deadlineAt` khi hạn nộp là mốc tới trước. */
+  dueAt?: IsoDate | null;
   /** Giờ máy chủ lúc trả để web đếm ngược không phụ thuộc đồng hồ máy (NFR-09). */
   serverTime?: IsoDate;
   /** Có khi status = AUTO_CLOSED (RB-15). */
@@ -298,5 +332,7 @@ export interface AttemptResult {
     correctIndex?: number;
     /** Giải thích của câu trong bản chụp (RB-103); thiếu hoặc null khi không có. */
     explanation?: string | null;
+    image?: QuestionImage | null;
+    optionImages?: (QuestionImage | null)[] | null;
   }[];
 }
