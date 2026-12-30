@@ -68,6 +68,8 @@ export const ROUTE_TITLES: Record<string, MessageKey<typeof pageTitles.vi>> = {
   '/teacher/games/[gameId]': 'games',
   '/teacher/games/[gameId]/play': 'games',
   '/teacher/paper-exams/[examId]': 'paperExams',
+  '/teacher/paper-exams/[examId]/scan': 'paperScan',
+  '/teacher/paper-sheets/[sheetId]': 'paperReview',
   '/teacher/subjects': 'subjects',
   '/teacher/subjects/[subjectId]': 'subjects',
   '/tournaments': 'tournaments',

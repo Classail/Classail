@@ -142,7 +142,7 @@ Production dùng **project Vercel thứ hai**, không dùng chung project với 
    | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`              | `production`; cũng là điều kiện để `robots.txt` cho máy tìm kiếm vào trang công khai                                                          |
    | `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`              | token trong đoạn JS snippet của Cloudflare Web Analytics ([operations/cloudflare.md](operations/cloudflare.md) mục 7.2); chỉ đặt ở production |
    | `NEXT_PUBLIC_SUPPORT_EMAIL`                   | email hỗ trợ hiện ở trang Trợ giúp `/help` và khi góp ý gửi không được                                                                        |
-   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` ở v1.1 khi phát hành app giảng viên                                                              |
+   | `NEXT_PUBLIC_PAPER_EXAMS`                     | để trống ở v1.0 (ẩn bài kiểm tra giấy); `on` khi chủ dự án cho mở bài giấy                                                                    |
    | `NEXT_PUBLIC_GAMES`, `NEXT_PUBLIC_EXAM_ROOMS` | để trống ở v1.0 (ẩn Trò chơi, Phòng thi); `on` ở v1.1                                                                                         |
    | `NEXT_PUBLIC_ORGANIZATIONS`                   | để trống ở bản beta (ẩn đăng ký và chuyển tổ chức, xem ghi chú dưới bảng)                                                                     |
 

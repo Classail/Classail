@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { FEATURES } from '@/lib/features';
 
 export default function Page() {
-  // Bài kiểm tra giấy ẩn ở v1.0 (cần app giảng viên, v1.1).
+  // Bài kiểm tra giấy ẩn sau cờ NEXT_PUBLIC_PAPER_EXAMS (lib/features.ts).
   if (!FEATURES.paperExams) notFound();
   return <PaperExamEditor />;
 }

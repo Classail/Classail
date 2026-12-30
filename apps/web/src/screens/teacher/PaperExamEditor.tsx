@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -12,6 +12,8 @@ import {
   FileSpreadsheet,
   Lock,
   RefreshCw,
+  ScanLine,
+  ScanText,
   Send,
   Shuffle,
   Trash2,
@@ -37,7 +39,7 @@ import {
 } from '@classail/ui';
 import { P } from '../../routes';
 import { errorMessage } from '@classail/web-core/api';
-import { useApiQuery } from '@classail/web-core/query';
+import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { Gate } from './Gate';
 import {
   deletePaperExam,
@@ -56,6 +58,12 @@ import {
 import { PAPER_EXAM_STATUS, VERSION_OPTIONS } from './PaperExams';
 import { common, tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { fPaper } from '@/lib/i18n/messages/f-paper';
+import { fPaperScan } from '@/lib/i18n/messages/f-paper-scan';
+import { paperScanQueue, usePaperScanQueue } from '@/lib/paperScan/uploads';
+import { PaperSheets } from './PaperSheets';
+
+/** Gộp nhiều phiếu vừa gửi xong vào một lần tải lại. */
+const REFRESH_MS = 4_000;
 
 /** Bỏ kiểu mặc định của <button> để ô đáp án trông như thẻ chọn mà vẫn bấm được bằng bàn phím. */
 const OPTION_BUTTON_RESET: React.CSSProperties = {
@@ -69,6 +77,7 @@ export default function PaperExamEditor() {
   const { examId = '' } = useParams<{ examId: string }>();
   const navigate = useNavigate();
   const t = useT(fPaper);
+  const ts = useT(fPaperScan);
   const tc = useT(common);
   const localeTag = useLocaleTag();
 
@@ -77,10 +86,10 @@ export default function PaperExamEditor() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
 
-  // Active view section when SCANNING or PUBLISHED: 'results' | 'versions'
-  const [activeSection, setActiveSection] = useState<'results' | 'versions'>(
-    'results',
-  );
+  // Khu đang mở khi bài nhận phiếu hoặc đã công bố; null là khu mặc định theo trạng thái bài.
+  const [section, setActiveSection] = useState<
+    'sheets' | 'results' | 'versions' | null
+  >(null);
 
   // Form edit states for DRAFT
   const [title, setTitle] = useState<string | null>(null);
@@ -101,6 +110,9 @@ export default function PaperExamEditor() {
   const q = useApiQuery(['paper-exam', examId], () => getPaperExam(examId));
   const exam = q.data;
 
+  const activeSection =
+    section ?? (exam?.status === 'PUBLISHED' ? 'results' : 'sheets');
+
   const isScanningOrPublished =
     exam?.status === 'SCANNING' || exam?.status === 'PUBLISHED';
 
@@ -109,6 +121,26 @@ export default function PaperExamEditor() {
     () => getPaperExamResults(examId),
     { enabled: isScanningOrPublished },
   );
+
+  // Ảnh phiếu còn trong trình duyệt: công bố lúc này thì API không nhận nữa và các phiếu đó mất hẳn (RB-48).
+  const unsent = usePaperScanQueue(examId).length;
+
+  // Rời màn quét thì ảnh vẫn gửi tiếp ở nền: có phiếu mới thì tải lại số phiếu, danh sách và kết quả.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = paperScanQueue().onOutcome((o) => {
+      if (o.kind !== 'uploaded' || o.item.examId !== examId || timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        for (const key of ['paper-exam', 'paper-sheets', 'paper-exam-results'])
+          void invalidateApiQueries([key, examId]);
+      }, REFRESH_MS);
+    });
+    return () => {
+      off();
+      clearTimeout(timer);
+    };
+  }, [examId]);
 
   // Initialize or synchronize local editable state with loaded exam data
   const curTitle = title ?? exam?.title ?? '';
@@ -161,7 +193,7 @@ export default function PaperExamEditor() {
       const locked = await lockPaperExam(exam.id);
       q.setData(locked);
       setConfirmLock(false);
-      setActiveSection('results');
+      setActiveSection('versions');
       toast(tr(fPaper, 'editor.locked'), 'success');
     } catch (e) {
       toast(errorMessage(e, tr(fPaper, 'editor.lockFailed')), 'danger');
@@ -287,6 +319,16 @@ export default function PaperExamEditor() {
   const results = qResults.data;
   const hasDuplicates = results?.rows.some((r) => r.duplicate);
 
+  const backToList = exam && (
+    <Button
+      variant="secondary"
+      icon={ArrowLeft}
+      to={P.paperExams(exam.classId)}
+    >
+      {t('editor.backToList')}
+    </Button>
+  );
+
   return (
     <PageShell
       parent="groups"
@@ -301,72 +343,74 @@ export default function PaperExamEditor() {
           : undefined
       }
       actions={
-        exam ? (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        exam && isDraft ? (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
+            {backToList}
+            {isModified && (
+              <Button onClick={() => void handleSave()} disabled={busy}>
+                {tc('action.saveChanges')}
+              </Button>
+            )}
             <Button
               variant="secondary"
-              icon={ArrowLeft}
-              to={P.paperExams(exam.classId)}
+              icon={RefreshCw}
+              onClick={() => void handleRegenerateVersions()}
+              disabled={busy}
             >
-              {t('editor.backToList')}
+              {t('editor.reshuffle')}
             </Button>
-            {isDraft && (
-              <>
-                {isModified && (
-                  <Button onClick={() => void handleSave()} disabled={busy}>
-                    {tc('action.saveChanges')}
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  icon={RefreshCw}
-                  onClick={() => void handleRegenerateVersions()}
-                  disabled={busy}
-                >
-                  {t('editor.reshuffle')}
-                </Button>
-                {/* Một nút nổi: Lưu thay đổi khi đang sửa, không thì Chốt đề. */}
-                <Button
-                  variant={isModified ? 'secondary' : 'primary'}
-                  icon={Lock}
-                  onClick={() => setConfirmLock(true)}
-                  disabled={busy}
-                >
-                  {t('editor.lock')}
-                </Button>
-                <Button
-                  variant="danger-flat"
-                  icon={Trash2}
-                  onClick={() => setConfirmDelete(true)}
-                  disabled={busy}
-                >
-                  {t('editor.delete')}
-                </Button>
-              </>
-            )}
-            {!isDraft && (
-              <>
-                <Button
-                  variant="secondary"
-                  icon={FileSpreadsheet}
-                  onClick={() => void handleDownloadResultsExcel()}
-                  disabled={busy}
-                >
-                  {t('editor.exportExcel')}
-                </Button>
-                {exam.status === 'SCANNING' && (
-                  <Button
-                    variant="deep"
-                    icon={Send}
-                    onClick={() => setConfirmPublish(true)}
-                    disabled={busy}
-                  >
-                    {t('editor.publish')}
-                  </Button>
-                )}
-              </>
-            )}
+            {/* Một nút nổi: Lưu thay đổi khi đang sửa, không thì Chốt đề. */}
+            <Button
+              variant={isModified ? 'secondary' : 'primary'}
+              icon={Lock}
+              onClick={() => setConfirmLock(true)}
+              disabled={busy}
+            >
+              {t('editor.lock')}
+            </Button>
+            <Button
+              variant="danger-flat"
+              icon={Trash2}
+              onClick={() => setConfirmDelete(true)}
+              disabled={busy}
+            >
+              {t('editor.delete')}
+            </Button>
           </div>
+        ) : exam ? (
+          <>
+            {backToList}
+            <Button
+              variant="secondary"
+              icon={FileSpreadsheet}
+              onClick={() => void handleDownloadResultsExcel()}
+              disabled={busy}
+            >
+              {t('editor.exportExcel')}
+            </Button>
+            {exam.status === 'SCANNING' && (
+              <>
+                <Button
+                  variant="secondary"
+                  icon={Send}
+                  onClick={() => setConfirmPublish(true)}
+                  disabled={busy}
+                >
+                  {t('editor.publish')}
+                </Button>
+                <Button icon={ScanLine} to={P.paperScan(exam.id)}>
+                  {ts('scan.open')}
+                </Button>
+              </>
+            )}
+          </>
         ) : undefined
       }
     >
@@ -423,7 +467,7 @@ export default function PaperExamEditor() {
                     className="sm info"
                     style={{ display: 'flex', alignItems: 'center', gap: 6 }}
                   >
-                    <CheckCircle2 size={16} />
+                    <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
                     <span>{t('editor.scanningInfo')}</span>
                   </div>
                 )}
@@ -497,11 +541,22 @@ export default function PaperExamEditor() {
               <div
                 style={{
                   display: 'flex',
+                  flexWrap: 'wrap',
                   gap: 8,
                   borderBottom: '1px solid var(--border)',
                   paddingBottom: 4,
                 }}
               >
+                <Button
+                  variant="soft"
+                  aria-pressed={activeSection === 'sheets'}
+                  icon={ScanText}
+                  onClick={() => setActiveSection('sheets')}
+                >
+                  {exam.needsReviewCount > 0
+                    ? ts('list.tabCount', { count: exam.needsReviewCount })
+                    : ts('list.tab')}
+                </Button>
                 <Button
                   variant="soft"
                   aria-pressed={activeSection === 'results'}
@@ -519,6 +574,10 @@ export default function PaperExamEditor() {
                   {t('editor.tabVersions')}
                 </Button>
               </div>
+            )}
+
+            {isScanningOrPublished && activeSection === 'sheets' && (
+              <PaperSheets exam={exam} />
             )}
 
             {/* RESULTS VIEW */}
@@ -554,7 +613,7 @@ export default function PaperExamEditor() {
                   <Card style={{ padding: 16 }}>
                     <Stat
                       label={t('results.accuracy')}
-                      value={`${Math.round((results?.averageAccuracy ?? 0) * 100)}%`}
+                      value={`${Math.round(results?.averageAccuracy ?? 0)}%`}
                     />
                   </Card>
                 </div>
@@ -1400,7 +1459,7 @@ export default function PaperExamEditor() {
               <Button
                 variant="deep"
                 onClick={() => void handlePublish()}
-                disabled={busy}
+                disabled={busy || unsent > 0}
               >
                 {t('publish.confirm')}
               </Button>
@@ -1418,6 +1477,14 @@ export default function PaperExamEditor() {
               <strong>{t('status.PUBLISHED')}</strong>{' '}
               {t('publish.statusAfter')}
             </p>
+            {unsent > 0 && (
+              <Notice
+                tone="warning"
+                title={ts('scan.pendingTitle', { count: unsent })}
+              >
+                {ts('scan.pendingPublish')}
+              </Notice>
+            )}
             {results && results.missingStudents.length > 0 && (
               <Notice
                 tone="warning"
