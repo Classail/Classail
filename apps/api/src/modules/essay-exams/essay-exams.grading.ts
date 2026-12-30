@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   Inject,
   Injectable,
@@ -35,6 +36,14 @@ import {
 /** Số bài làm gợi ý cùng lúc; mỗi bài gợi ý lần lượt từng câu để kiểm tra hạn mức trước mỗi lần gọi. */
 const CONCURRENCY = 2;
 
+/**
+ * Hạn của một lượt chấm, gia hạn sau mỗi lần gọi AI. Phải dài hơn một lần gợi ý chậm nhất (3 lần gửi, mỗi lần
+ * ESSAY_AI_TIMEOUT_MS mặc định 60 giây, cộng thời gian chờ thử lại); hết hạn nghĩa là bản API giữ bài đã tắt.
+ */
+const LEASE_MS = 5 * 60 * 1000;
+/** Chu kỳ nhặt bài AI_PENDING không còn ai giữ. */
+const PICKUP_INTERVAL_MS = 60 * 1000;
+
 /** Chu kỳ dọn ảnh bài đã công bố quá hạn giữ ảnh (RB-53). */
 const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -60,9 +69,10 @@ export function vnMonthStart(now: Date): Date {
 
 /**
  * Hàng đợi gợi ý điểm chạy nền trong tiến trình API (F29, BRD v0.9 RB-78 đến RB-81). Bài làm đủ trang ở trạng thái
- * AI_PENDING được xếp hàng; API khởi động lại thì nhặt lại các bài AI_PENDING. Trạng thái nằm trong database nên mất
- * tiến trình giữa chừng chỉ làm gợi ý lại các câu chưa xong. Cùng tiến trình nền dọn ảnh bài đã công bố quá
- * ESSAY_LIMITS.imageRetentionDays ngày (F30, RB-53).
+ * AI_PENDING được xếp hàng; khi khởi động và mỗi phút, API nhặt các bài AI_PENDING chưa ai giữ. Hai bản API có thể chạy
+ * cùng lúc (khi deploy), nên trước khi chấm phải nhận lượt trong database (claimScript): mỗi lúc một bài chỉ có một
+ * lượt chấm. Mất tiến trình giữa chừng thì lượt hết hạn, bản khác chấm tiếp các câu chưa xong. Cùng tiến trình nền dọn
+ * ảnh bài đã công bố quá ESSAY_LIMITS.imageRetentionDays ngày (F30, RB-53).
  */
 @Injectable()
 export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
@@ -74,6 +84,8 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
   private readonly rerun = new Set<string>();
   private running = 0;
   private purgeTimer: ReturnType<typeof setInterval> | null = null;
+  private pickupTimer: ReturnType<typeof setInterval> | null = null;
+  private pickupFailed = false;
   private readonly budgetExam: number;
   private readonly budgetMonth: number;
 
@@ -96,13 +108,12 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit(): Promise<void> {
-    try {
-      for (const id of await this.repo.listScriptIdsByStatus('AI_PENDING'))
-        this.enqueue(id);
-    } catch (error) {
-      // Chưa nối database (chạy dev không có .env): bỏ qua, không chặn API khởi động.
-      this.logger.warn(`Không nhặt lại được bài chờ gợi ý: ${String(error)}`);
-    }
+    await this.pickUpWaiting();
+    this.pickupTimer = setInterval(
+      () => void this.pickUpWaiting(),
+      PICKUP_INTERVAL_MS,
+    );
+    this.pickupTimer.unref?.();
     const purge = () =>
       this.purgeExpiredImages().catch((error) =>
         this.logger.warn(`Không dọn được ảnh phiếu tự luận: ${String(error)}`),
@@ -115,6 +126,22 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy(): void {
     if (this.purgeTimer) clearInterval(this.purgeTimer);
     this.purgeTimer = null;
+    if (this.pickupTimer) clearInterval(this.pickupTimer);
+    this.pickupTimer = null;
+  }
+
+  /** Xếp hàng các bài chờ gợi ý chưa ai giữ. Lỗi database không chặn API khởi động (chạy dev không có .env). */
+  private async pickUpWaiting(): Promise<void> {
+    try {
+      for (const id of await this.repo.listScriptsToGrade(this.clock.now()))
+        this.enqueue(id);
+      this.pickupFailed = false;
+    } catch (error) {
+      // Chạy mỗi phút: chỉ ghi log lần lỗi đầu của một đợt lỗi.
+      if (!this.pickupFailed)
+        this.logger.warn(`Không nhặt được bài chờ gợi ý: ${String(error)}`);
+      this.pickupFailed = true;
+    }
   }
 
   /**
@@ -180,8 +207,29 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
    *   lỗi (AI_ERROR): câu chấm tay (RB-79). Mọi gợi ý và cờ chấm tay vào lịch sử điểm của câu (RB-82).
    * - Đọc lại bài trước mỗi lần gọi: AI vừa bị tắt thì câu còn lại chấm tay; rubric, đáp án mẫu hay ảnh đổi trong lúc
    *   chờ AI thì bỏ gợi ý đó. Chỉ chuyển NEEDS_REVIEW khi mọi câu có ảnh đã có gợi ý hoặc cờ chấm tay.
+   * - Không nhận được lượt chấm (bản API khác đang giữ bài) thì bỏ qua. Lượt gia hạn sau mỗi lần gọi AI; bị thu hồi
+   *   (rubric đổi, thêm trang) thì dừng ngay, không ghi gì thêm ngoài nhật ký chi phí. Lỗi ngoài dự kiến (database) thì
+   *   giữ lượt tới khi hết hạn, để bài không bị chấm lại liên tục.
    */
   async gradeScript(scriptId: string): Promise<void> {
+    const lease = randomUUID();
+    const now = this.clock.now();
+    if (
+      !(await this.repo.claimScript(scriptId, lease, now, this.leaseEnd(now)))
+    )
+      return;
+    await this.gradeClaimed(scriptId, lease);
+    await this.repo.finishGrading(scriptId, lease);
+  }
+
+  private leaseEnd(now: Date): Date {
+    return new Date(now.getTime() + LEASE_MS);
+  }
+
+  /** Gợi ý các câu còn chờ của bài đã nhận lượt; dừng sớm khi lượt bị thu hồi. */
+  private async gradeClaimed(scriptId: string, lease: string): Promise<void> {
+    const stillMine = () =>
+      this.repo.renewScript(scriptId, lease, this.leaseEnd(this.clock.now()));
     const first = await this.repo.findScriptForGrading(scriptId);
     if (!first || first.status !== 'AI_PENDING') return;
     const waiting = (s: ScriptForGrading, skip: Set<string>) =>
@@ -198,12 +246,10 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
         waiting(first, new Set()).map((a) => a.id),
         'AI_DISABLED',
       );
-      await this.repo.setScriptStatus(first.id, 'NEEDS_REVIEW');
       return;
     }
 
     // Đọc lại bài làm trước mỗi lần gọi: giảng viên có thể tắt AI, sửa rubric hay chụp lại trang trong lúc đang chấm.
-    const done = new Set<string>(); // đã lưu gợi ý hoặc đã đánh dấu chấm tay trong lượt này
     const tried = new Set<string>(); // đã gọi AI trong lượt này (kể cả gợi ý bị bỏ vì rubric đổi)
     for (;;) {
       const script = await this.repo.findScriptForGrading(scriptId);
@@ -218,7 +264,6 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
           todo.map((a) => a.id),
           'AI_DISABLED',
         );
-        todo.forEach((a) => done.add(a.id));
         break;
       }
       const over =
@@ -231,7 +276,6 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
           todo.map((a) => a.id),
           'BUDGET',
         );
-        todo.forEach((a) => done.add(a.id));
         await this.notifyBudget(script.exam, over);
         break;
       }
@@ -240,7 +284,6 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
       const question = script.exam.questions[answer.questionIndex];
       if (!question) {
         await this.repo.markManual([answer.id], 'AI_ERROR');
-        done.add(answer.id);
         continue;
       }
       try {
@@ -266,6 +309,7 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
           latencyMs: s.usage.latencyMs,
           at: this.clock.now(),
         });
+        if (!(await stillMine())) return;
         // Rubric, đáp án mẫu hay ảnh vùng đổi trong lúc chờ AI: gợi ý này theo dữ liệu cũ, bỏ đi (lượt sau chấm lại).
         const after = await this.repo.findScriptForGrading(scriptId);
         const nowQuestion = after?.exam.questions[answer.questionIndex];
@@ -291,7 +335,6 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
           needsManual: manualReason !== null,
           manualReason,
         });
-        done.add(answer.id);
       } catch (error) {
         const usage = error instanceof EssayGraderError ? error.usage : null;
         await this.repo.recordAiCall({
@@ -310,20 +353,14 @@ export class EssayGradingQueue implements OnModuleInit, OnModuleDestroy {
           latencyMs: usage?.latencyMs ?? null,
           at: this.clock.now(),
         });
+        if (!(await stillMine())) return;
         await this.repo.markManual([answer.id], 'AI_ERROR');
-        done.add(answer.id);
         // Không ghi chữ, ảnh hay danh tính sinh viên vào log; chỉ mã lỗi, mã HTTP và số lần gửi.
         this.logger.warn(
           `Gợi ý câu ${answer.questionIndex} của bài làm ${script.id} lỗi: ${describeError(error)}`,
         );
       }
     }
-    // Chỉ chuyển chờ duyệt khi mọi câu có ảnh đã có gợi ý hoặc cờ chấm tay; còn câu bị bỏ gợi ý thì giữ AI_PENDING
-    // để lượt sau (xếp hàng lại khi rubric đổi, hoặc khi API khởi động lại) chấm tiếp.
-    const last = await this.repo.findScriptForGrading(scriptId);
-    if (!last || last.status !== 'AI_PENDING') return;
-    if (waiting(last, done).length === 0)
-      await this.repo.setScriptStatus(last.id, 'NEEDS_REVIEW');
   }
 
   /** Hạn mức nào đã chạm: của bài, của tháng (giờ Việt Nam), hoặc null. */

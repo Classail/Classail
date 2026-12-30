@@ -203,7 +203,10 @@ export interface EssayExamsRepository {
     scriptId: string,
     pageNumber: number,
   ): Promise<EssayPage | null>;
-  /** Đổi trạng thái; trạng thái khác APPROVED thì xoá grade10, người và lúc duyệt cùng lệnh (RB-82). */
+  /**
+   * Đổi trạng thái; trạng thái khác APPROVED thì xoá grade10, người và lúc duyệt cùng lệnh (RB-82). Thu hồi lượt chấm
+   * AI đang giữ bài: lượt cũ dừng ở lần gia hạn kế tiếp.
+   */
   setScriptStatus(scriptId: string, status: EssayScriptStatus): Promise<void>;
   findScriptForGrading(scriptId: string): Promise<ScriptForGrading | null>;
   /** Lưu gợi ý AI và ghi AI_SUGGESTED vào lịch sử điểm cùng giao dịch (RB-82). */
@@ -216,10 +219,29 @@ export interface EssayExamsRepository {
   /** Tổng chi phí ước tính đã gọi AI của một bài, và của mọi bài từ một thời điểm (RB-81). */
   sumAiCost(examId: string): Promise<number>;
   sumAiCostSince(since: Date): Promise<number>;
-  listScriptIdsByStatus(status: EssayScriptStatus): Promise<string[]>;
+  /** Id bài làm AI_PENDING chưa có lượt chấm nào giữ, hoặc lượt giữ đã hết hạn trước `now`. */
+  listScriptsToGrade(now: Date): Promise<string[]>;
   /**
-   * Xoá gợi ý AI chưa duyệt của mọi bài làm trong bài (rubric đổi, RB-75) và chuyển các bài đó về AI_PENDING; câu có
-   * gợi ý hay cờ chấm tay thì ghi SUGGESTION_CLEARED vào lịch sử. Trả id các bài làm đã đặt lại.
+   * Nhận lượt chấm AI của một bài bằng một câu lệnh: chỉ khi bài còn AI_PENDING và không lượt nào khác còn hạn. Trả
+   * false khi không nhận được (bản API khác đang chấm, bài đã đổi trạng thái).
+   */
+  claimScript(
+    scriptId: string,
+    lease: string,
+    now: Date,
+    until: Date,
+  ): Promise<boolean>;
+  /** Gia hạn lượt chấm; false khi lượt đã bị thu hồi, bị bản khác nhận hoặc bài không còn AI_PENDING. */
+  renewScript(scriptId: string, lease: string, until: Date): Promise<boolean>;
+  /**
+   * Xong một lượt chấm: mọi câu có ảnh đã có gợi ý hoặc cờ chấm tay thì chuyển NEEDS_REVIEW, không thì giữ AI_PENDING;
+   * cả hai đều trả lượt. Lượt không còn hiệu lực thì không đổi gì.
+   */
+  finishGrading(scriptId: string, lease: string): Promise<void>;
+  /**
+   * Xoá gợi ý AI chưa duyệt của mọi bài làm trong bài (rubric đổi, RB-75) và chuyển các bài đó về AI_PENDING, thu hồi
+   * lượt chấm đang giữ; câu có gợi ý hay cờ chấm tay thì ghi SUGGESTION_CLEARED vào lịch sử. Trả id các bài làm đã
+   * đặt lại.
    */
   resetSuggestions(examId: string): Promise<string[]>;
 

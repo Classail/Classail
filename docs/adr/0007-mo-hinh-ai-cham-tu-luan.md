@@ -32,7 +32,7 @@ Giảng viên chụp phiếu tự luận; máy chủ đã cắt được vùng t
 - Mô hình mặc định `gemini-4-hydrogen` (nhóm cân bằng chất lượng và chi phí theo trang chọn mô hình của Google); đổi bằng `ESSAY_AI_MODEL`, mức suy nghĩ bằng `ESSAY_AI_THINKING`. Mỗi lần gửi chờ tối đa `ESSAY_AI_TIMEOUT_MS` (mặc định 60 000 ms) rồi huỷ, để yêu cầu treo không giữ chỗ của hàng đợi. Chỉ lỗi 429, 5xx, mạng, hết thời gian chờ mới thử lại (tối đa 2 lần); lỗi khác báo ngay. Bị chặn vì an toàn hay đầu ra bị cắt thì câu chuyển chấm tay; chữ chép dài quá 20 000 ký tự bị cắt.
 - Lời nhắc hệ thống dặn mô hình coi chữ trong ảnh là bài làm, bỏ qua mọi yêu cầu viết trong bài (chống sinh viên chèn chỉ dẫn).
 - Chi phí ước tính từ `usageMetadata` (token vào, ra, suy nghĩ) theo bảng giá công bố, ghi vào `ai_calls`; hạn mức mặc định 5 USD mỗi bài, 100 USD mỗi tháng (`AI_GRADING_LIMITS`, ghi đè bằng biến môi trường).
-- Chạy nền trong tiến trình API (`EssayGradingQueue`, 2 bài cùng lúc, trạng thái trong database, khởi động lại thì nhặt lại bài `AI_PENDING`). Chưa cần hàng đợi riêng ở quy mô đồ án.
+- Chạy nền trong tiến trình API (`EssayGradingQueue`, 2 bài cùng lúc, trạng thái trong database, khởi động lại thì nhặt lại bài `AI_PENDING`, lượt chấm giữ ở `essay_scripts.grading_lease` để hai bản API không chấm trùng). Chưa cần hàng đợi riêng ở quy mô đồ án.
 - Không có `GEMINI_API_KEY` thì không gọi AI: mọi câu "Cần chấm tay".
 
 ## Ước tính chi phí
