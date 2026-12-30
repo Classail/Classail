@@ -1058,7 +1058,7 @@ export function Attempt() {
               clock: dueClock(dueTs),
             })
           : t(
-              remainingSeconds <= 300
+              remainingSeconds <= 300 && !brief
                 ? 'attempt.timeWarning'
                 : 'attempt.timeLeft',
               { time: formatRemaining(remainingSeconds) },

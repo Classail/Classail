@@ -321,11 +321,7 @@ describe('Attempt: câu có ảnh (BR-52)', () => {
 
   it.each([
     ['máy tính: nói rõ tới hạn nộp', false, /^Còn (4:00|3:59), tới hạn nộp/],
-    [
-      'điện thoại: chỉ ghi thời gian còn lại',
-      true,
-      /^(?!.*hạn nộp).*(4:00|3:59)/,
-    ],
+    ['điện thoại: chỉ ghi thời gian còn lại', true, /^Còn (4:00|3:59)$/],
   ])('đồng hồ trong màn phóng to, %s (RB-154)', async (_, phone, text) => {
     mobile = phone;
     const dueAt = new Date(Date.now() + 4 * 60_000).toISOString();
