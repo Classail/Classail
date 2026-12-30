@@ -8,6 +8,7 @@ import type {
 } from '../../generated/prisma/client';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import { toCsv, toQuestionStat } from './reports.mapper';
 import { ReportsPolicy } from './reports.policy';
 import { ReportsPrismaRepository } from './reports.prisma-repository';
@@ -312,6 +313,14 @@ function historyLive(
   };
 }
 
+/** Kết quả đổi imageId thành URL của QuestionImagesService giả: mỗi ảnh một URL riêng để kiểm đúng vị trí. */
+const resolvedImage = (id: string) => ({
+  url: `https://anh.test/${id}.webp?token=ky`,
+  urlExpiresAt: '2026-11-07T12:00:00.000Z',
+  width: 1600,
+  height: 900,
+});
+
 async function setup() {
   const repo: jest.Mocked<ReportsRepository> = {
     listActivitiesByOwner: jest.fn(),
@@ -319,18 +328,26 @@ async function setup() {
     findAssignmentWithResults: jest.fn(),
     listHistoryByAccount: jest.fn(),
   };
+  const images = {
+    resolve: jest.fn(
+      async (ids: readonly string[]) =>
+        new Map(ids.map((id) => [id, resolvedImage(id)])),
+    ),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       ReportsService,
       ReportsPolicy,
       { provide: REPORTS_REPOSITORY, useValue: repo },
       { provide: ClockService, useValue: { now: () => NOW } },
+      { provide: QuestionImagesService, useValue: images },
     ],
   }).compile();
   return {
     service: moduleRef.get(ReportsService),
     policy: moduleRef.get(ReportsPolicy),
     repo,
+    images,
   };
 }
 
@@ -2516,6 +2533,112 @@ describe('ReportsService', () => {
       expect(stat.answerDistribution).toEqual([
         { label: 'Ha Noi', count: 3, percentage: 100 },
       ]);
+    });
+  });
+
+  describe('ảnh trong câu hỏi (SCRUM-178, RB-155 đến RB-157, AC-90)', () => {
+    const ref = (id: string) => ({ imageId: id, alt: `Mô tả ${id}` });
+    /** Ảnh trong báo cáo: đủ trường, không có imageId. */
+    const seen = (id: string) => ({ ...resolvedImage(id), alt: `Mô tả ${id}` });
+    // Câu 1 chỉ có ảnh ở lựa chọn, lựa chọn C trống chữ; câu 2 là dạng khác có ảnh đề; các câu sau không có ảnh.
+    const WITH_IMAGES = [
+      {
+        ...QUESTIONS[0],
+        options: ['A', 'B', '', 'D'],
+        optionImages: [ref('a'), ref('b'), ref('c'), null],
+      },
+      {
+        type: 'TRUE_FALSE',
+        text: 'CSC10004: hình bên là cây AVL.',
+        correct: true,
+        image: ref('de'),
+      },
+      ...QUESTIONS.slice(2),
+    ] as never;
+    const live = () =>
+      session({
+        questions: WITH_IMAGES,
+        participants: [participant({ choices: [2] })],
+      });
+    const closed = () =>
+      assignment({
+        questions: WITH_IMAGES,
+        status: 'CLOSED',
+        closedAt: ENDED,
+        attempts: [attempt({ accountId: OTHER.id, choices: [2] })],
+      });
+
+    it('báo cáo live và bài giao: đủ ảnh đúng vị trí, không có imageId, một lượt đổi URL (TC-11)', async () => {
+      const { service, repo, images } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(live());
+      repo.findAssignmentWithResults.mockResolvedValue(closed());
+      for (const load of [
+        () => service.getLiveReport(HA, SESSION_ID),
+        () => service.getAssignmentReport(HA, ASSIGNMENT_ID),
+      ]) {
+        images.resolve.mockClear();
+        const report = await load();
+        expect(report.questions[0]).toMatchObject({
+          choiceCounts: [0, 0, 1, 0],
+          optionImages: [seen('a'), seen('b'), seen('c'), null],
+        });
+        expect(report.questions[0]).not.toHaveProperty('image');
+        expect(report.questions[1]).toMatchObject({ image: seen('de') });
+        for (const question of report.questions.slice(1))
+          expect(question).not.toHaveProperty('optionImages');
+        for (const question of report.questions.slice(2))
+          expect(question).not.toHaveProperty('image');
+        expect(JSON.stringify(report)).not.toContain('imageId');
+        expect(images.resolve).toHaveBeenCalledTimes(1);
+        expect(images.resolve).toHaveBeenCalledWith(['a', 'b', 'c', 'de']);
+      }
+    });
+
+    it('bản chụp cũ không có ảnh: từng câu giữ nguyên dạng cũ (TC-16)', async () => {
+      const { service, repo } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(session());
+      repo.findAssignmentWithResults.mockResolvedValue(
+        assignment({ status: 'CLOSED' }),
+      );
+      for (const report of [
+        await service.getLiveReport(HA, SESSION_ID),
+        await service.getAssignmentReport(HA, ASSIGNMENT_ID),
+      ])
+        expect(report.questions).toStrictEqual(
+          QUESTIONS.map((question, index) =>
+            toQuestionStat(index, question, [], 0),
+          ),
+        );
+    });
+
+    it('CSV, bảng xếp hạng, lịch sử không đổi URL ảnh; người khác bị từ chối trước khi đổi', async () => {
+      const { service, repo, images } = await setup();
+      repo.findLiveWithResults.mockResolvedValue(live());
+      repo.findAssignmentWithResults.mockResolvedValue(closed());
+      const played = historyLive();
+      repo.listHistoryByAccount.mockResolvedValue({
+        items: [
+          {
+            type: 'LIVE',
+            participation: {
+              ...played,
+              session: { ...played.session, questions: WITH_IMAGES },
+            },
+          },
+        ],
+        total: 1,
+      });
+      await service.exportLiveReportCsv(HA, SESSION_ID);
+      await service.exportAssignmentReportCsv(HA, ASSIGNMENT_ID);
+      await service.getLeaderboard(HA, SESSION_ID);
+      await service.listHistory(HA, { page: 1, pageSize: 20 });
+      await expect(
+        service.getLiveReport(OTHER, SESSION_ID),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      await expect(
+        service.getAssignmentReport(OTHER, ASSIGNMENT_ID),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(images.resolve).not.toHaveBeenCalled();
     });
   });
 });

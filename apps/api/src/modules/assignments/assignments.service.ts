@@ -36,9 +36,12 @@ import { assertTransition, type Transitions } from '../../common/state-machine';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
 import { PlansService } from '../platform-system/plans.service';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import {
   appendFillInAcceptedAnswer,
+  questionImageIds,
   toQuestionSnapshot,
+  type QuestionImageMap,
 } from '../../common/questions';
 import type {
   AddAcceptedAnswerDto,
@@ -66,6 +69,7 @@ import {
   type AssignmentRecord,
   type AssignmentsRepository,
   type AssignmentWithProgress,
+  type AttemptWithAssignment,
 } from './assignments.repository';
 
 /** Có bật mục nào của chống gian lận không (RB-107); mọi mục đều tắt thì không phải dùng tính năng Pro. */
@@ -116,6 +120,7 @@ export class AssignmentsService {
     protected readonly clock: ClockService,
     protected readonly events: EventEmitter2,
     private readonly plans: PlansService,
+    private readonly images: QuestionImagesService,
   ) {}
 
   /**
@@ -127,7 +132,8 @@ export class AssignmentsService {
    *   Danh sách được giao là thành viên còn trong lớp lúc này, chụp kèm tên; thêm hay loại thành viên sau đó không đổi
    *   bài này (RB-22, RB-23).
    * - Giao bằng link (classId null): danh sách được giao rỗng lúc giao; ai có link bắt đầu làm thì được thêm vào (startAttempt).
-   * - Chụp câu hỏi của quiz thành QuestionSnapshot[] theo position (RB-04); title lấy tên quiz; openedAt = clock.now().
+   * - Chụp câu hỏi của quiz thành QuestionSnapshot[] theo position (RB-04), kèm imageId và alt của ảnh nên đổi ảnh ở
+   *   quiz không đổi bài đã giao (RB-157); title lấy tên quiz; openedAt = clock.now().
    * - Giao lại cùng quiz tạo hoạt động độc lập (RB-11). Tạo bài và danh sách trong một giao dịch (repo.create).
    * - Bật chống gian lận (ít nhất một mục) cần tính năng ANTI_CHEAT của gói: giao lớp xét gói của chỗ chứa lớp, giao bằng
    *   link xét gói của người giao; thiếu thì PLAN_FEATURE_REQUIRED (RB-134). Bài đã giao giữ cài đặt tới khi đóng (RB-126).
@@ -378,7 +384,7 @@ export class AssignmentsService {
    *   cách so của câu (normalizeFillIn, hoặc parseNumericAnswer khi numeric) thì ACCEPTED_ANSWER_EXISTS "Đáp án này đã
    *   được chấp nhận."; câu numeric mà đáp án không phải số thì VALIDATION_FAILED; đã đủ
    *   QUESTION_LIMITS.fillInAnswers.max đáp án thì VALIDATION_FAILED. Chỉ nối vào acceptedAnswers, không xoá, không
-   *   sửa phần khác của bản chụp; quiz gốc không đổi (RB-04).
+   *   sửa phần khác của bản chụp (ảnh giữ nguyên); quiz gốc không đổi (RB-04).
    * - Chấm lại: điểm bài giao tính lúc đọc từ bản chụp (scoreAnswers, gradebook) nên không ghi điểm. changedCount =
    *   số lượt đã nộp (SUBMITTED, AUTO_CLOSED) có câu này đổi từ WRONG sang CORRECT (gradeAnswer với bản chụp cũ và
    *   mới); điểm chỉ tăng. Lượt đang làm (IN_PROGRESS) không đếm vì chưa có điểm, khi nộp vẫn chấm theo bản chụp mới.
@@ -565,6 +571,8 @@ export class AssignmentsService {
    *   gọi lặp hay hai thiết bị cùng lúc vẫn ra một lượt (khoá duy nhất assignmentId + accountId).
    * - Chưa có lượt mà bài đã CLOSED thì ASSIGNMENT_CLOSED; repo.startAttempt trả null (bài vừa đóng) cũng vậy (RB-20).
    * - startedAt = clock.now(); response không có đáp án đúng (RB-16).
+   * - Câu có ảnh trả URL ký, không có imageId (RB-157). Lấy URL trước khi lấy giờ để thời gian ký không ăn vào giờ làm
+   *   bài (RB-109).
    */
   async startAttempt(
     user: AuthUser,
@@ -577,6 +585,7 @@ export class AssignmentsService {
     this.assertTournamentPlayer(assignment, recipient);
     this.policy.assertCanStart(user, assignment, recipient);
 
+    const images = await this.imagesOf(assignment);
     const now = this.clock.now();
     const existing = await this.repo.findAttemptOf(assignmentId, user.id);
     if (existing) {
@@ -586,9 +595,9 @@ export class AssignmentsService {
         existing.deadlineAt <= now
       ) {
         const expired = await this.repo.closeAttemptIfExpired(existing.id, now);
-        if (expired) return toAttemptView(expired, now);
+        if (expired) return toAttemptView(expired, images, now);
       }
-      return toAttemptView({ ...existing, assignment }, now);
+      return toAttemptView({ ...existing, assignment }, images, now);
     }
     const deadlineAt = assignment.timeLimitMinutes
       ? new Date(now.getTime() + assignment.timeLimitMinutes * 60_000)
@@ -603,7 +612,7 @@ export class AssignmentsService {
       deadlineAt,
     });
     if (!attempt) throw new AppError('ASSIGNMENT_CLOSED', 'Bài giao đã đóng.');
-    return toAttemptView({ ...attempt, assignment }, now);
+    return toAttemptView({ ...attempt, assignment }, images, now);
   }
 
   /**
@@ -612,6 +621,7 @@ export class AssignmentsService {
    * - Không có lượt thì ATTEMPT_NOT_FOUND; chỉ người làm (policy.assertAttemptOwner, NOT_OWNER, RB-19).
    * - questions không có correctIndex (toQuestionsForPlayer, RB-16); answers đủ độ dài số câu, câu chưa chọn là null.
    * - Trả version và currentIndex để thiết bị khác tiếp tục đúng chỗ (RB-13).
+   * - Câu có ảnh trả URL ký, không có imageId (RB-157); URL hết hạn thì web gọi lại endpoint này.
    */
   async getAttempt(user: AuthUser, attemptId: string): Promise<AttemptView> {
     const attempt = await this.repo.findAttemptById(attemptId);
@@ -625,7 +635,7 @@ export class AssignmentsService {
       attempt.deadlineAt <= now
         ? ((await this.repo.closeAttemptIfExpired(attemptId, now)) ?? attempt)
         : attempt;
-    return toAttemptView(current, now);
+    return this.viewOf(current);
   }
 
   /**
@@ -737,7 +747,7 @@ export class AssignmentsService {
    * - IN_PROGRESS → SUBMITTED (assertTransition với ATTEMPT_TRANSITIONS), submittedAt = clock.now(), version + 1, qua
    *   repo.submitIfInProgress; repo trả null (vừa bị đóng hoặc vừa nộp ở thiết bị khác) thì đọc lại và áp lại hai quy tắc
    *   trên (RB-20).
-   * - Nộp xong khoá sửa (RB-14); response không có điểm hay đáp án trước công bố (RB-16).
+   * - Nộp xong khoá sửa (RB-14); response không có điểm hay đáp án trước công bố (RB-16), câu có ảnh như getAttempt.
    */
   async submit(user: AuthUser, attemptId: string): Promise<AttemptView> {
     const attempt = await this.repo.findAttemptById(attemptId);
@@ -745,7 +755,7 @@ export class AssignmentsService {
       throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
     this.policy.assertAttemptOwner(user, attempt);
     const now = this.clock.now();
-    if (attempt.status === 'SUBMITTED') return toAttemptView(attempt, now);
+    if (attempt.status === 'SUBMITTED') return this.viewOf(attempt);
     await this.expireIfNeeded(attempt);
     this.assertCanChangeAttempt(attempt);
     assertTransition(
@@ -755,12 +765,12 @@ export class AssignmentsService {
       'ATTEMPT_SUBMITTED',
     );
     const submitted = await this.repo.submitIfInProgress(attemptId, now);
-    if (submitted) return toAttemptView(submitted, now);
+    if (submitted) return this.viewOf(submitted);
 
     const current = await this.repo.findAttemptById(attemptId);
     if (!current)
       throw new AppError('ATTEMPT_NOT_FOUND', 'Không tìm thấy lượt làm bài.');
-    if (current.status === 'SUBMITTED') return toAttemptView(current, now);
+    if (current.status === 'SUBMITTED') return this.viewOf(current);
     this.assertAttemptRaceState(current);
     throw new AppError('VERSION_CONFLICT', 'Lượt làm bài đã thay đổi.');
   }
@@ -773,6 +783,7 @@ export class AssignmentsService {
    * - score = POINTS_PER_CORRECT x số câu đúng, sai và chưa trả lời đều 0 điểm (RB-17); accuracy = đúng / tổng số câu
    *   x 100, làm tròn 2 chữ số (RB-18, AC-07: 3 đúng, 1 sai, 1 trống → 300 điểm, 60).
    * - status phân biệt SUBMITTED với AUTO_CLOSED (RB-15).
+   * - Câu có ảnh trả ảnh trong bản chụp với URL ký, không có imageId (RB-157).
    */
   async getResult(user: AuthUser, attemptId: string): Promise<AttemptResult> {
     const attempt = await this.repo.findAttemptById(attemptId);
@@ -784,7 +795,22 @@ export class AssignmentsService {
         'RESULT_NOT_PUBLISHED',
         'Kết quả chỉ được công bố sau khi bài giao đóng.',
       );
-    return toAttemptResult(attempt);
+    return toAttemptResult(attempt, await this.imagesOf(attempt.assignment));
+  }
+
+  /** Ảnh của mọi câu trong bản chụp, đổi URL một lượt (RB-157). */
+  private imagesOf(
+    assignment: Pick<AssignmentRecord, 'questions'>,
+  ): Promise<QuestionImageMap> {
+    return this.images.resolve(
+      questionImageIds(readSnapshot(assignment.questions)),
+    );
+  }
+
+  /** AttemptView kèm ảnh. Lấy giờ sau khi ký ảnh: web tính đồng hồ đếm ngược từ serverTime (RB-109). */
+  private async viewOf(attempt: AttemptWithAssignment): Promise<AttemptView> {
+    const images = await this.imagesOf(attempt.assignment);
+    return toAttemptView(attempt, images, this.clock.now());
   }
 
   /** choice chỉ dành cho câu chọn một; chỉ số phải nằm trong số lựa chọn của câu trong bản chụp. */

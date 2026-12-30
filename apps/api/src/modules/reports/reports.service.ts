@@ -24,7 +24,13 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { hashToken } from '../../common/auth/participant-token.decorator';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toSkipTake } from '../../common/http/paginated';
+import {
+  questionImageIds,
+  toPlayerMedia,
+  type QuestionMediaSource,
+} from '../../common/questions';
 import { ClockService } from '../../infrastructure/clock/clock.service';
+import { QuestionImagesService } from '../question-images/question-images.service';
 import type { ActivityQueryDto, HistoryQueryDto } from './reports.dto';
 import {
   REPORT_CSV_HEADER,
@@ -44,6 +50,7 @@ import { ReportsPolicy } from './reports.policy';
 import {
   REPORTS_REPOSITORY,
   type AssignmentWithResults,
+  type LiveSessionWithResults,
   type ReportsRepository,
 } from './reports.repository';
 
@@ -189,6 +196,7 @@ export class ReportsService {
     @Inject(REPORTS_REPOSITORY) private readonly repo: ReportsRepository,
     private readonly policy: ReportsPolicy,
     protected readonly clock: ClockService,
+    private readonly images: QuestionImagesService,
   ) {}
 
   /**
@@ -311,11 +319,21 @@ export class ReportsService {
    * - averageScore = tổng điểm / denominator; averageAccuracy = tổng đúng / (denominator × số câu) × 100, làm tròn
    *   2 chữ số; denominator 0 thì 0.
    * - Có advanceMode của phiên (BR-TEA-08); title là tên quiz chụp lúc tạo phiên (RB-04); className là tên lớp hoặc null (live mở bằng PIN).
+   * - Câu có ảnh trả ảnh trong bản chụp với URL ký, không có imageId (RB-157).
    */
   async getLiveReport(
     user: AuthUser,
     sessionId: string,
   ): Promise<ActivityReport> {
+    const { session, report } = await this.loadLiveReport(user, sessionId);
+    return this.withImages(report, toQuestionSnapshots(session.questions));
+  }
+
+  /** Báo cáo chưa có ảnh, dùng chung cho JSON và CSV; CSV không cần ký URL ảnh. */
+  private async loadLiveReport(
+    user: AuthUser,
+    sessionId: string,
+  ): Promise<{ session: LiveSessionWithResults; report: ActivityReport }> {
     const session = await this.repo.findLiveWithResults(sessionId);
     if (!session) {
       throw new AppError(
@@ -364,7 +382,7 @@ export class ReportsService {
         : {}),
     }));
 
-    return {
+    const report: ActivityReport = {
       activityId: session.id,
       type: 'LIVE',
       title: session.title,
@@ -394,6 +412,22 @@ export class ReportsService {
       createdAt: session.createdAt.toISOString(),
       endedAt: session.endedAt ? session.endedAt.toISOString() : null,
     };
+    return { session, report };
+  }
+
+  /** Ghép ảnh vào từng câu của báo cáo, đổi URL một lượt; `report.questions[i]` là câu i của bản chụp. */
+  private async withImages(
+    report: ActivityReport,
+    questions: readonly QuestionMediaSource[],
+  ): Promise<ActivityReport> {
+    const images = await this.images.resolve(questionImageIds(questions));
+    return {
+      ...report,
+      questions: report.questions.map((stat, index) => ({
+        ...stat,
+        ...toPlayerMedia(questions[index], images),
+      })),
+    };
   }
 
   /**
@@ -405,14 +439,17 @@ export class ReportsService {
    *   điểm 0 cho người chưa bắt đầu (RB-30, AC-12).
    * - participants: status = trạng thái lượt; name = tên trong danh sách được giao, không có thì tên tài khoản; không email.
    * - Điểm, độ chính xác: this.scorer trên bản chụp câu hỏi (RB-17); questions, trung bình tính như getLiveReport.
-   * - advanceMode null; endedAt = closedAt; createdAt = openedAt.
+   * - advanceMode null; endedAt = closedAt; createdAt = openedAt. Ảnh trong câu như getLiveReport.
    */
   async getAssignmentReport(
     user: AuthUser,
     assignmentId: string,
   ): Promise<ActivityReport> {
-    const { report } = await this.loadAssignmentReport(user, assignmentId);
-    return report;
+    const { assignment, report } = await this.loadAssignmentReport(
+      user,
+      assignmentId,
+    );
+    return this.withImages(report, toQuestionSnapshots(assignment.questions));
   }
 
   private async loadAssignmentReport(
@@ -508,13 +545,12 @@ export class ReportsService {
     user: AuthUser,
     sessionId: string,
   ): Promise<string> {
-    const report = await this.getLiveReport(user, sessionId);
-    const session = await this.repo.findLiveWithResults(sessionId);
-    const form = session?.joinForm as {
+    const { session, report } = await this.loadLiveReport(user, sessionId);
+    const form = session.joinForm as {
       fields: { id: string; label: string }[];
     } | null;
     const answers = new Map(
-      (session?.participants ?? []).map((person) => [
+      session.participants.map((person) => [
         person.id,
         person.formAnswers as Record<string, string> | null,
       ]),
@@ -531,7 +567,7 @@ export class ReportsService {
       ...(form?.fields ?? []).map(
         (field) => answers.get(participant.id)?.[field.id] ?? '',
       ),
-      ...(session?.kind === 'CLASS'
+      ...(session.kind === 'CLASS'
         ? [
             participant.studentLink?.studentId ?? '',
             participant.studentLink?.status ?? 'UNMATCHED',
@@ -542,9 +578,7 @@ export class ReportsService {
       [
         ...REPORT_CSV_HEADER,
         ...(form?.fields ?? []).map((field) => field.label),
-        ...(session?.kind === 'CLASS'
-          ? ['MSSV đã gắn', 'Trạng thái ghép']
-          : []),
+        ...(session.kind === 'CLASS' ? ['MSSV đã gắn', 'Trạng thái ghép'] : []),
       ],
       ...rows,
     ]);
