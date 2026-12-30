@@ -2,6 +2,7 @@ import {
   QUESTION_IMPORT_COLUMNS,
   QUESTION_LIMITS,
   type AnyQuestionInput,
+  type QuestionMediaInput,
 } from '@classail/contracts';
 import { importRow, toCsv } from './importFormat';
 import { questionIssues } from './validate';
@@ -20,10 +21,15 @@ export type QuestionExportFormat = (typeof QUESTION_EXPORT_FORMATS)[number];
  * - `incomplete`: câu nháp còn thiếu nội dung, nhập lại sẽ báo lỗi ở dòng đó;
  * - `fillInMatching`: FILL_IN có cách so đáp án khác mặc định, nhập lại về mặc định;
  * - `openEndedMaxLength`: OPEN_ENDED có giới hạn ký tự khác mặc định, nhập lại về mặc định;
+ * - `images`: câu có ảnh, tệp chỉ giữ phần chữ;
  * - `separator`: đáp án FILL_IN hoặc vế ghép MATCHING chứa "|", ký tự mẫu dùng để tách.
  */
 export type ExportWarningKind =
-  'incomplete' | 'fillInMatching' | 'openEndedMaxLength' | 'separator';
+  | 'incomplete'
+  | 'fillInMatching'
+  | 'openEndedMaxLength'
+  | 'images'
+  | 'separator';
 
 export interface ExportWarning {
   kind: ExportWarningKind;
@@ -36,12 +42,15 @@ export interface ExportWarning {
 const OPEN_ENDED_DEFAULT = QUESTION_LIMITS.openEndedMaxLength.default;
 
 /** Cảnh báo theo thứ tự câu; rỗng khi tệp nhập lại cho đúng các câu như trong quiz. */
-export function exportWarnings(questions: AnyQuestionInput[]): ExportWarning[] {
+export function exportWarnings(
+  questions: (AnyQuestionInput & QuestionMediaInput)[],
+): ExportWarning[] {
   const out: ExportWarning[] = [];
   questions.forEach((q, i) => {
     const add = (kind: ExportWarningKind) =>
       out.push({ kind, question: i + 1, row: i + 2 });
     if (questionIssues(q).length) add('incomplete');
+    if (q.image || q.optionImages?.some(Boolean)) add('images');
     switch (q.type) {
       case 'FILL_IN':
         if (

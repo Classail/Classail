@@ -551,6 +551,44 @@
   outline: none;
 }
 
+/* Câu có ảnh (HA-08): chữ bên trái, ảnh khoảng một phần ba màn bên phải. */
+.qTopImage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+  gap: 28px;
+  align-items: center;
+}
+
+.qTopText {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.qTop .qTopText .qText {
+  font-size: 38px;
+  line-height: 50px;
+}
+
+.qTopImage .qPicture {
+  align-self: center;
+  height: 100%;
+  max-height: 460px;
+  border-radius: 16px;
+}
+
+.qPictureBelow {
+  flex: none;
+  max-width: 720px;
+  height: 260px;
+  margin: 0 auto;
+}
+
 .qHint {
   margin: 0;
   color: var(--text-muted);
@@ -715,6 +753,99 @@ button.ans:focus-visible {
 
 .ansDim {
   opacity: 0.35;
+}
+
+/* Lựa chọn bằng ảnh (HA-06, HA-07): lưới cao hơn, ảnh nằm trên nền giấy trong ô màu. */
+.ansPictures {
+  height: 54vh;
+  height: 54dvh;
+}
+
+.ans.ansImg {
+  padding: 14px 74px 20px;
+}
+
+.ans.ansImgCount {
+  padding: 14px 96px 20px 74px;
+}
+
+/* Nút chọn phủ kín ô; phần nhìn thấy nằm trên nhưng không nhận chuột, trừ nút phóng to và tải lại ảnh. */
+.ansHit {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ansHit:disabled {
+  cursor: default;
+}
+
+.ansHit:focus {
+  outline: none;
+}
+
+.ansImg:has(.ansHit:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.ansImg > :not(.ansHit) {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.ansImg > .ansZoom {
+  position: absolute;
+  right: 14px;
+  bottom: 20px;
+  background: #010f18;
+  color: #f6f0e7;
+  pointer-events: auto;
+}
+
+.ansPicture {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.ansPaper {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #f6f0e7;
+}
+
+.ansCaption {
+  flex: none;
+  display: -webkit-box;
+  max-height: 52px;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Tự chơi sau khi chấm: nhãn "✓ Đúng" nằm trên ảnh, không đè lên ảnh. */
+.ansImg:has(.verdict) {
+  padding-top: 62px;
 }
 
 /* Đúng/Sai: lưới 1×2, chữ 40 (điện thoại 24). */
@@ -912,6 +1043,49 @@ button.ans:focus-visible {
   text-wrap: wrap;
 }
 
+.compact .qTopImage {
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: 12px;
+  align-items: center;
+}
+
+.compact .qTopImage .qTopText {
+  align-items: stretch;
+  gap: 6px;
+}
+
+.compact .qTop .qTopText .qText {
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.compact .qTopImage .qPicture {
+  height: 140px;
+  padding: 8px;
+  border-radius: 12px;
+}
+
+/* Khung báo lỗi cần bề ngang để đọc mô tả ảnh: xuống dưới chữ. */
+.compact .qTopImage:has(> [data-image-failed]) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.compact .qTopImage > [data-image-failed] {
+  flex: 0 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 12px 14px;
+  justify-content: flex-start;
+}
+
+.compact .qPictureBelow {
+  height: 190px;
+}
+
 .compact .qHint {
   font-size: 14px;
   line-height: 20px;
@@ -986,6 +1160,38 @@ button.ans:focus-visible {
     font-size: 24px;
     line-height: 30px;
   }
+  .ans.ansImg,
+  .ans.ansImgCount {
+    padding: 42px 8px 12px;
+  }
+  .ansImg .ansTick {
+    right: auto;
+    left: 40px;
+  }
+  .ansImg .ansPaper {
+    padding: 4px;
+    border-radius: 10px;
+  }
+  .ansImg .ansCaption {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .ansImg > .ansZoom {
+    top: 0;
+    right: 0;
+    bottom: auto;
+    height: 42px;
+    background: transparent;
+    color: #010f18;
+  }
+  .ansImg:has(.verdict) > .ansZoom {
+    top: auto;
+    right: 8px;
+    bottom: 12px;
+    height: 44px;
+    background: #010f18;
+    color: #f6f0e7;
+  }
   .verdict {
     top: 8px;
     right: 8px;
@@ -1042,8 +1248,16 @@ button.ans:focus-visible {
 }
 
 .hostFree .qText {
+  align-self: center;
   font-size: 36px;
   line-height: 46px;
+}
+
+/* Màn chiếu: cả lớp nhìn từ xa nên ảnh to hơn trên máy người chơi. */
+.hostFree .qPictureBelow {
+  width: 100%;
+  max-width: 1040px;
+  height: min(52vh, 560px);
 }
 
 .peopleCol {

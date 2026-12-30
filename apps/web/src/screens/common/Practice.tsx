@@ -47,6 +47,7 @@ import liveStyles from '../live/live.module.css';
 import { ReportQuizButton } from './ReportQuiz';
 import { RateQuiz } from './QuizRating';
 import styles from './practice.module.css';
+import { QuestionImageSurroundings } from '@/components/QuestionImage';
 import { usePageName } from '@/lib/pageTitle';
 
 type Step = 'intro' | number | 'done';
@@ -548,39 +549,41 @@ export function PracticePage() {
         max={n}
         label={t('practice.progressLabel', { n: i + 1, total: n })}
       />
-      <LiveAnswerEditor
-        key={`${run}-${qn.index}`}
-        question={qn}
-        heading={
-          <h1 ref={headingRef} tabIndex={-1} className={liveStyles.qText}>
-            {qn.text}
-          </h1>
-        }
-        before={
-          mobile ? (
-            <div className={liveStyles.qMeta}>
-              <span className={liveStyles.qCount}>
-                {t('practice.questionOfSolo', { n: i + 1, total: n })}
-              </span>
-              {chip}
-            </div>
-          ) : undefined
-        }
-        initial={[]}
-        locked={revealed}
-        busy={sending}
-        footer={footer}
-        compact={mobile}
-        instant={singleTap}
-        submitOnEnter
-        picked={singleTap || revealed ? (pickedChoices ?? []) : undefined}
-        verdicts={verdicts}
-        verdictLabels={{
-          ok: t('practice.verdictOk'),
-          bad: t('practice.verdictPicked'),
-        }}
-        onSubmit={(value) => void submitAnswer(value)}
-      />
+      <QuestionImageSurroundings value={{ reload: q.reload }}>
+        <LiveAnswerEditor
+          key={`${run}-${qn.index}`}
+          question={qn}
+          heading={
+            <h1 ref={headingRef} tabIndex={-1} className={liveStyles.qText}>
+              {qn.text}
+            </h1>
+          }
+          before={
+            mobile ? (
+              <div className={liveStyles.qMeta}>
+                <span className={liveStyles.qCount}>
+                  {t('practice.questionOfSolo', { n: i + 1, total: n })}
+                </span>
+                {chip}
+              </div>
+            ) : undefined
+          }
+          initial={[]}
+          locked={revealed}
+          busy={sending}
+          footer={footer}
+          compact={mobile}
+          instant={singleTap}
+          submitOnEnter
+          picked={singleTap || revealed ? (pickedChoices ?? []) : undefined}
+          verdicts={verdicts}
+          verdictLabels={{
+            ok: t('practice.verdictOk'),
+            bad: t('practice.verdictPicked'),
+          }}
+          onSubmit={(value) => void submitAnswer(value)}
+        />
+      </QuestionImageSurroundings>
     </StageFrame>
   );
 }

@@ -4,6 +4,16 @@ import { QuestionTypeEditor } from './QuestionTypeEditor';
 import { ImportQuestionsDialog } from './ImportQuestionsDialog';
 import { ExportQuestionsDialog } from './ExportQuestionsDialog';
 import { QuestionPreview } from './QuestionPreview';
+import {
+  OptionImageButton,
+  QuestionImageField,
+  imageAt,
+  useQuestionImages,
+  withImage,
+  type EditableQuestion,
+  type ImageSlot,
+} from './QuestionImageField';
+import { QuestionImageSurroundings } from '@/components/QuestionImage';
 import { QuizCoverField } from './QuizCoverField';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -49,8 +59,8 @@ import { P } from '../../routes';
 import {
   QUIZ_MAX_QUESTIONS,
   QUESTION_EXPLANATION_MAX_LENGTH,
-  type AnyQuestionInput,
   type QuestionType,
+  type QuestionImageOwnerView,
   type QuizDetail,
 } from '@classail/contracts';
 import {
@@ -82,7 +92,7 @@ import { dTeacherShared } from '../../lib/i18n/messages/d-teacher-shared';
 import { usePageName } from '@/lib/pageTitle';
 
 /** Câu hỏi đang soạn: `key` chỉ dùng phía máy khách vì API tạo lại id câu sau mỗi lần lưu. */
-type DraftQuestion = AnyQuestionInput & {
+type DraftQuestion = EditableQuestion & {
   key: string;
   /** Bản dựng cũ của contracts có thể chưa sinh lại trường này. */
   explanation?: string | null;
@@ -107,6 +117,9 @@ const toDraft = (quiz: QuizDetail): Draft => ({
   description: quiz.description,
   questions: quiz.questions.map((qn) => ({
     ...toQuestionInput(qn),
+    // Bản nháp giữ cả URL để hiện ảnh; lúc lưu chỉ gửi id và mô tả.
+    image: qn.image ?? null,
+    optionImages: qn.optionImages ?? null,
     key: qn.id,
   })),
 });
@@ -367,6 +380,36 @@ function EditorBody({
       questions: d.questions.map((x, k) => (k === i ? fn(x) : x)),
     }));
 
+  const images = useQuestionImages(quiz.id, (key, slot, image) =>
+    update((d) => ({
+      ...d,
+      questions: d.questions.map((x) =>
+        x.key === key ? withImage(x, slot, image) : x,
+      ),
+    })),
+  );
+  /** URL ảnh hết hạn khi soạn lâu: lấy URL mới, giữ nguyên mọi thứ đang nhập và không tính là một lần sửa. */
+  const renewImages = useCallback(async () => {
+    const fresh = new Map<string, QuestionImageOwnerView>();
+    for (const x of (await quizApi.get(quiz.id)).questions)
+      for (const image of [x.image, ...(x.optionImages ?? [])])
+        if (image) fresh.set(image.imageId, image);
+    const renew = <T extends QuestionImageOwnerView | null | undefined>(
+      image: T,
+    ): T => {
+      const next = image && fresh.get(image.imageId);
+      return next ? { ...image, ...next, alt: image.alt } : image;
+    };
+    setDraft((d) => ({
+      ...d,
+      questions: d.questions.map((x) => ({
+        ...x,
+        image: renew(x.image),
+        optionImages: x.optionImages?.map(renew) ?? null,
+      })),
+    }));
+  }, [quiz.id]);
+
   const n = draft.questions.length;
   const idx = Math.min(cur, Math.max(0, n - 1));
   const qn = draft.questions[idx];
@@ -452,7 +495,25 @@ function EditorBody({
           ? t('sub.draft')
           : t('sub.autosave');
 
-  const canPublish = !readOnly && save === 'saved' && !dirty && n > 0;
+  const canPublish =
+    !readOnly && save === 'saved' && !dirty && !images.uploading && n > 0;
+  /** Phần chung của ô ảnh câu hỏi và ô ảnh lựa chọn. */
+  const slotProps = (slot: ImageSlot) => ({
+    n: idx + 1,
+    image: imageAt(qn, slot),
+    state: images.stateOf(qn.key, slot),
+    serverError: qServerError(
+      slot === 'question' ? 'image' : `optionImages[${slot}]`,
+    ),
+    readOnly,
+    onPick: (file: File) => void images.upload(qn.key, slot, file),
+    onAlt: (alt: string) =>
+      setQ(idx, (x) => {
+        const image = imageAt(x, slot);
+        return image ? withImage(x, slot, { ...image, alt }) : x;
+      }),
+    onRemove: () => images.remove(qn.key, slot),
+  });
 
   const createRev = async () => {
     if (busy) return;
@@ -812,55 +873,74 @@ function EditorBody({
                   </div>
                 )}
               </div>
-              {preview ? (
-                <QuestionPreview
-                  key={`${qn.key}-${JSON.stringify(toQuestionInput(qn))}`}
-                  question={qn}
-                />
-              ) : (
-                <>
-                  <TextArea
-                    label={t('questionText')}
-                    value={qn.text}
-                    readOnly={readOnly}
-                    maxLength={500}
-                    placeholder={t('slides.questionPlaceholder')}
-                    error={qServerError('text')}
-                    onChange={(e) =>
-                      setQ(idx, (x) => ({ ...x, text: e.target.value }))
-                    }
+              <QuestionImageSurroundings value={{ reload: renewImages }}>
+                {preview ? (
+                  <QuestionPreview
+                    key={`${qn.key}-${JSON.stringify(toQuestionInput(qn))}`}
+                    question={qn}
+                    n={idx + 1}
                   />
-                  <QuestionTypeEditor
-                    value={qn}
-                    readOnly={readOnly}
-                    onChange={(value) =>
-                      setQ(idx, (x) => ({ ...value, key: x.key }))
-                    }
-                  />
-                  <TextArea
-                    label={t('explanationLabel')}
-                    hint={t('explanationHint', {
-                      count: qn.explanation?.length ?? 0,
-                      max: QUESTION_EXPLANATION_MAX_LENGTH,
-                    })}
-                    value={qn.explanation ?? ''}
-                    readOnly={readOnly}
-                    maxLength={QUESTION_EXPLANATION_MAX_LENGTH}
-                    error={qServerError('explanation')}
-                    onChange={(e) =>
-                      setQ(idx, (x) => ({
-                        ...x,
-                        explanation: e.target.value,
-                      }))
-                    }
-                  />
-                  {issuesByQ[idx]?.length > 0 && (
-                    <Notice tone="warning" title={t('needsWork')}>
-                      {issuesByQ[idx].join(' ')}
-                    </Notice>
-                  )}
-                </>
-              )}
+                ) : (
+                  <>
+                    <TextArea
+                      label={t('questionText')}
+                      value={qn.text}
+                      readOnly={readOnly}
+                      maxLength={500}
+                      placeholder={t('slides.questionPlaceholder')}
+                      error={qServerError('text')}
+                      onChange={(e) =>
+                        setQ(idx, (x) => ({ ...x, text: e.target.value }))
+                      }
+                    />
+                    <QuestionImageField
+                      key={`image-${qn.key}`}
+                      {...slotProps('question')}
+                    />
+                    <QuestionTypeEditor
+                      value={qn}
+                      readOnly={readOnly}
+                      optionImage={(i) => (
+                        <OptionImageButton
+                          key={`${qn.key}-${i}`}
+                          letter={'ABCD'[i]}
+                          {...slotProps(i)}
+                        />
+                      )}
+                      optionError={(i) =>
+                        images.stateOf(qn.key, i).error ||
+                        qServerError(`optionImages[${i}]`) ||
+                        ''
+                      }
+                      onChange={(value) =>
+                        setQ(idx, (x) => ({ ...value, key: x.key }))
+                      }
+                    />
+                    <TextArea
+                      label={t('explanationLabel')}
+                      hint={t('explanationHint', {
+                        count: qn.explanation?.length ?? 0,
+                        max: QUESTION_EXPLANATION_MAX_LENGTH,
+                      })}
+                      value={qn.explanation ?? ''}
+                      readOnly={readOnly}
+                      maxLength={QUESTION_EXPLANATION_MAX_LENGTH}
+                      error={qServerError('explanation')}
+                      onChange={(e) =>
+                        setQ(idx, (x) => ({
+                          ...x,
+                          explanation: e.target.value,
+                        }))
+                      }
+                    />
+                    {issuesByQ[idx]?.length > 0 && (
+                      <Notice tone="warning" title={t('needsWork')}>
+                        {issuesByQ[idx].join(' ')}
+                      </Notice>
+                    )}
+                  </>
+                )}
+              </QuestionImageSurroundings>
               <div
                 style={{
                   display: 'flex',

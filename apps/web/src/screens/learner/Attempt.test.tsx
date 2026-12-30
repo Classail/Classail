@@ -235,3 +235,55 @@ describe('Attempt: câu có hơn bốn lựa chọn', () => {
     expect(buttons[5]).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+describe('Attempt: câu có ảnh (BR-52)', () => {
+  const picture = (n: number, sig = 1) => ({
+    url: `https://kho.test/${n}.webp?sig=${sig}`,
+    urlExpiresAt: '2020-01-01T00:00:00.000Z',
+    width: 220,
+    height: 140,
+    alt: `Cây ${n}`,
+  });
+  const withPictures = (sig = 1): AttemptView => ({
+    ...attempt,
+    questions: [
+      {
+        index: 0,
+        text: 'Hình nào là cây nhị phân tìm kiếm?',
+        options: ['', '', '', ''],
+        optionImages: [1, 2, 3, 4].map((n) => picture(n, sig)),
+      },
+    ] as AttemptView['questions'],
+  });
+
+  it('chạm thẻ là chọn đáp án, nút phóng to không chọn', async () => {
+    apiFn.mockImplementation(async (path: string) =>
+      path === '/attempts/att-1' ? withPictures() : new Promise(() => null),
+    );
+    render(<Attempt />);
+    const b = await screen.findByRole('button', { name: 'B. Cây 2' });
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to hình B' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Hình B, câu 1' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng ảnh' }));
+    expect(b).toHaveAttribute('aria-pressed', 'false');
+    await act(async () => void fireEvent.click(b));
+    expect(b).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('URL ảnh hết hạn: lấy ảnh mới, giữ đáp án vừa chọn', async () => {
+    let sig = 1;
+    apiFn.mockImplementation(async (path: string) =>
+      path === '/attempts/att-1' ? withPictures(sig) : new Promise(() => null),
+    );
+    render(<Attempt />);
+    const b = await screen.findByRole('button', { name: 'B. Cây 2' });
+    fireEvent.click(b);
+    sig = 2;
+    const img = document.querySelectorAll('img')[0];
+    await act(async () => void fireEvent.error(img));
+    expect(document.querySelectorAll('img')[0].src).toContain('sig=2');
+    expect(b).toHaveAttribute('aria-pressed', 'true');
+  });
+});
