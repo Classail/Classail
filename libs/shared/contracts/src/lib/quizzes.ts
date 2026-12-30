@@ -7,6 +7,8 @@ import type {
   AnyQuestionForPlayer,
   AnyQuestionInput,
   CorrectAnswer,
+  QuestionDraft,
+  QuestionImageOwnerView,
 } from './question-types';
 import type {
   QuizStatus,
@@ -66,7 +68,7 @@ export interface QuizDetail {
   version: number;
   /** Có giá trị khi đây là bản sửa của một quiz đã xuất bản. */
   revisionOfId: Id | null;
-  questions: (AnyQuestionInput & { id: Id })[];
+  questions: (AnyQuestionInput & QuestionMediaOwnerView & { id: Id })[];
   publishedAt: IsoDate | null;
   updatedAt: IsoDate;
   /** Lần kiểm duyệt gần nhất (RB-99); null khi quiz chưa bật Công khai lần nào. */
@@ -80,6 +82,12 @@ export interface QuizDetail {
    * án; không chặn (RB-45).
    */
   openActivityCount: number;
+}
+
+/** Ảnh của câu trong QuizDetail. Khi lưu chỉ gửi lại `imageId` và `alt` (QuestionMediaInput). */
+export interface QuestionMediaOwnerView {
+  image?: QuestionImageOwnerView | null;
+  optionImages?: (QuestionImageOwnerView | null)[] | null;
 }
 
 // ---------- Ảnh bìa quiz (BR-22, RB-101) ----------
@@ -139,7 +147,7 @@ export interface QuizModerationOwnerView {
 export interface SaveQuizRequest {
   title: string;
   description: string;
-  questions: AnyQuestionInput[];
+  questions: QuestionDraft[];
   /** Version đang sửa; khác máy chủ thì trả 409 VERSION_CONFLICT. */
   version: number;
 }
@@ -176,7 +184,9 @@ export interface QuizIssue {
     | 'acceptedAnswers'
     | 'items'
     | 'pairs'
-    | 'maxLength';
+    | 'maxLength'
+    | 'image'
+    | 'optionImages';
   message: string;
 }
 

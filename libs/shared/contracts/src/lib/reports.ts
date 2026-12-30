@@ -7,7 +7,12 @@ import type {
   LiveSessionStatus,
 } from './statuses';
 import type { AvatarInput } from './live';
-import type { AnswerGrade, QuestionType } from './question-types';
+import type { AssignmentDue } from './assignments';
+import type {
+  AnswerGrade,
+  QuestionImage,
+  QuestionType,
+} from './question-types';
 
 export const ACTIVITY_TYPES = ['LIVE', 'ASSIGNMENT'] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
@@ -20,8 +25,8 @@ export interface ActivityQuery {
   pageSize?: number;
 }
 
-/** GET /activities (T-10) */
-export interface ActivityView {
+/** GET /activities (T-10). Hạn nộp chỉ có ở bài giao. */
+export interface ActivityView extends AssignmentDue {
   id: Id;
   type: ActivityType;
   title: string;
@@ -76,6 +81,9 @@ export interface QuestionStat {
   answerDistribution?: { label: string; count: number; percentage: number }[];
   openEndedAnswers?: string[];
   grade?: AnswerGrade;
+  /** Ảnh của câu và của từng lựa chọn trong bản chụp (RB-155). */
+  image?: QuestionImage | null;
+  optionImages?: (QuestionImage | null)[] | null;
   /** Giải thích của câu trong bản chụp (RB-103), báo cáo chỉ dành cho chủ hoạt động; thiếu hoặc null khi không có. */
   explanation?: string | null;
 }

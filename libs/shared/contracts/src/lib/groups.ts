@@ -1,5 +1,6 @@
 // Nhóm: vai trò, Công khai và Riêng tư, bảng tin, báo cáo (BRD v1.0 mục 7.12, ADR-0017). Tên kỹ thuật vẫn là class.
 // Khung cho đợt 2 đến 4: endpoint tương ứng ở docs/backend/groups.md.
+import type { AssignmentDue } from './assignments';
 import type { AvatarView } from './accounts';
 import type { ClassKind } from './classes';
 import type { Id, IsoDate } from './http';
@@ -239,7 +240,7 @@ export interface ClassPostAuthor {
   avatar: AvatarView | null;
 }
 
-export interface ClassPostAssignment {
+export interface ClassPostAssignment extends AssignmentDue {
   id: Id;
   title: string;
   status: AssignmentStatus;

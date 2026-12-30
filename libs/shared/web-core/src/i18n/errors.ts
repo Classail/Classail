@@ -57,6 +57,10 @@ export const ERROR_MESSAGES_EN: Record<
   ACCOUNT_AVATAR_INVALID:
     'The profile photo must be a JPEG, PNG or WebP image up to 2 MB.',
   QUIZ_COVER_INVALID: 'The cover must be a JPEG, PNG or WebP image up to 2 MB.',
+  QUESTION_IMAGE_INVALID:
+    'The image must be a JPEG, PNG or WebP file up to 2 MB.',
+  QUESTION_IMAGE_NOT_FOUND:
+    'An image in this quiz is no longer available. Add it again.',
   QUIZ_RATING_NOT_ALLOWED: 'You can rate a public quiz only after playing it.',
   PLATFORM_ADMIN_ONLY: 'Only platform admins can do this.',
   MODERATION_NOT_FOUND: "We couldn't find this review.",
@@ -107,6 +111,7 @@ export const ERROR_MESSAGES_EN: Record<
   CLASS_POST_NOT_FOUND: "We couldn't find this post.",
   ASSIGNMENT_NOT_FOUND: "We couldn't find this assignment.",
   ASSIGNMENT_CLOSED: 'This assignment is closed.',
+  ASSIGNMENT_DUE_TOO_SOON: 'Choose a due date at least 5 minutes from now.',
   NOT_A_RECIPIENT: "This assignment wasn't given to you.",
   ATTEMPT_NOT_FOUND: "We couldn't find this attempt.",
   ATTEMPT_SUBMITTED: 'This attempt has already been submitted.',

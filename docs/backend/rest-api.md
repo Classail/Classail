@@ -451,6 +451,8 @@ Nhập sinh viên vào lớp (F11, SCRUM-146):
 
 Các endpoint của nhóm chưa làm (vai trò Admin, Cộng đồng, xin vào nhóm, báo cáo, bảng tin) chốt trước ở [groups.md](groups.md).
 
+Hạn nộp của bài giao và ảnh trong câu hỏi (chưa làm) chốt trước ở [due-date-and-question-images.md](due-date-and-question-images.md).
+
 ### Assignments (E5, SCRUM-93)
 
 | Phương thức | Đường dẫn                                                                | Quyền            | Việc                                                                  | Màn, quy tắc                     |
