@@ -59,7 +59,7 @@ export interface QuestionExplanation {
   explanation?: string | null;
 }
 
-// ---------- Ảnh trong câu hỏi (BRD v1.0 RB-155 đến RB-157; khung API ở docs/backend/due-date-and-question-images.md) ----------
+// ---------- Ảnh trong câu hỏi (BRD v1.0 RB-155 đến RB-157; API ở docs/backend/rest-api.md, mục Quizzes) ----------
 
 /**
  * Dung lượng tối đa của tệp gửi lên `POST /quizzes/{id}/images`. Người soạn chọn được ảnh tới 15 MB, cả HEIC: web đổi

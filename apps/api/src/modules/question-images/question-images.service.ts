@@ -97,9 +97,11 @@ export class QuestionImagesService implements OnModuleInit, OnModuleDestroy {
    * - Chỉ xoá dòng đã quá 24 giờ không dùng, không có trong câu của quiz gốc, bản sửa hay bản chụp của hoạt động
    *   (repo.deleteUnused). Đây là nơi duy nhất xoá tệp của ảnh đã lưu.
    * - Xoá tệp sau khi giao dịch xong, chỉ đường dẫn không còn dòng nào (quiz nhân bản dùng chung tệp).
+   * - Chưa cấu hình kho thì không dọn: xoá dòng mà không xoá được tệp thì tệp nằm lại mãi (máy dev dùng chung database).
    * - Kho lỗi: store.remove đã ghi log đường dẫn để vận hành xoá tay; dừng lại, phần còn dòng để lần dọn sau.
    */
   async removeUnused(): Promise<number> {
+    if (!this.store.isConfigured) return 0;
     let total = 0;
     for (let batch = 0; batch < CLEANUP_MAX_BATCHES; batch++) {
       const { deleted, orphanPaths } =

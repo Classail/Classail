@@ -53,6 +53,7 @@ function setup() {
   };
   const store = {
     put: jest.fn(async () => first),
+    isConfigured: true,
     remove: jest.fn(async () => true),
     signedUrls: jest.fn(sign),
     unsignedUrl: jest.fn(address),
@@ -334,6 +335,14 @@ describe('QuestionImagesService dọn ảnh (RB-157, TC-14, TC-21)', () => {
       'tệp b.webp,c.webp',
       'dòng',
     ]);
+  });
+
+  it('chưa cấu hình kho: không đụng tới database, để bản API có kho dọn', async () => {
+    const { service, repo, store } = setup();
+    store.isConfigured = false;
+    repo.deleteUnused.mockResolvedValue(batch(1, 'a.webp'));
+    await expect(service.removeUnused()).resolves.toBe(0);
+    expect(repo.deleteUnused).not.toHaveBeenCalled();
   });
 
   it('kho không xoá được tệp: dừng, không xoá thêm dòng', async () => {

@@ -118,6 +118,16 @@ export class QuestionImageStore {
     }
   }
 
+  /** Đã cấu hình R2 hoặc Supabase hay chưa; chỉ xét biến môi trường, không gọi mạng. */
+  get isConfigured(): boolean {
+    try {
+      this.bucket();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private bucket(): StorageBucket {
     return this.r2.isConfigured
       ? this.r2.bucket(QUESTION_IMAGE_BUCKET)

@@ -24,7 +24,7 @@ const { QuestionImagesPrismaRepository } = require('./src/modules/question-image
 const { QuestionImagesService } = require('./src/modules/question-images/question-images.service');
 const prisma = new PrismaService({ get: () => process.env.DATABASE_URL });
 let removed;
-const store = { remove: async (paths) => { removed.push(...paths); return true; } };
+const store = { isConfigured: true, remove: async (paths) => { removed.push(...paths); return true; } };
 const service = new QuestionImagesService(new QuestionImagesPrismaRepository(prisma), store, { now: () => new Date() });
 process.on('message', async () => {
   removed = [];
