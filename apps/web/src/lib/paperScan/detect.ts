@@ -334,10 +334,24 @@ export function markedCells(
   return out;
 }
 
-/** Hai lần chụp có cùng một tờ phiếu không: lệch tối đa một ô (một ô mờ đọc lúc được lúc không). */
+const DIGITS = 10;
+const ID_CELLS = geometry.studentId.length * DIGITS;
+
+/** Lưới MSSV (đứng đầu chuỗi của `markedCells`) tô đủ: mỗi cột đúng một chữ số. */
+function idFilled(cells: string): boolean {
+  for (let i = 0; i < ID_CELLS; i += DIGITS)
+    if (cells.slice(i, i + DIGITS).split('1').length !== 2) return false;
+  return true;
+}
+
+/**
+ * Hai lần chụp có cùng một tờ phiếu không: lệch tối đa một ô (một ô mờ đọc lúc được lúc không). Phải tô đủ MSSV mới kết
+ * luận được: phiếu in sẵn tên để MSSV ở mã QR, nên hai sinh viên làm bài giống nhau có các ô tô y hệt. Không chắc thì cứ
+ * chụp, API báo trùng MSSV nếu đúng là một tờ.
+ */
 export function sameSheet(a: string | null, b: string | null): boolean {
-  // Phiếu chưa tô gì thì không đủ căn cứ.
-  if (!a || !b || a.length !== b.length || !a.includes('1')) return false;
+  if (!a || !b || a.length !== b.length || !idFilled(a) || !idFilled(b))
+    return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
   return diff <= 1;

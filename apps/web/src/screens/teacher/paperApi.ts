@@ -95,10 +95,18 @@ export const getPaperSheet = (id: string) =>
 export const updatePaperSheet = (id: string, body: UpdatePaperSheetRequest) =>
   api<PaperSheetView>(`/paper-sheets/${id}`, { method: 'PATCH', body });
 
-/** PDF từ máy scan, mỗi trang một phiếu. Gửi lại cùng tệp thì trang đã nhận không tạo phiếu thứ hai. */
+/**
+ * PDF từ máy scan, mỗi trang một phiếu. Gửi lại cùng tệp thì trang đã nhận không tạo phiếu thứ hai. Máy không gắn ứng
+ * dụng cho .pdf thì trình duyệt để trống loại tệp, mà API chỉ nhận đúng `application/pdf`.
+ */
 export const uploadPaperPdf = (examId: string, file: File) => {
   const form = new FormData();
-  form.append('file', file);
+  form.append(
+    'file',
+    file.type === 'application/pdf'
+      ? file
+      : new File([file], file.name, { type: 'application/pdf' }),
+  );
   return api<PaperPdfPageResult[]>(`/paper-exams/${examId}/sheet-files`, {
     method: 'POST',
     body: form,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -39,7 +39,7 @@ import {
 } from '@classail/ui';
 import { P } from '../../routes';
 import { errorMessage } from '@classail/web-core/api';
-import { useApiQuery } from '@classail/web-core/query';
+import { invalidateApiQueries, useApiQuery } from '@classail/web-core/query';
 import { Gate } from './Gate';
 import {
   deletePaperExam,
@@ -59,7 +59,11 @@ import { PAPER_EXAM_STATUS, VERSION_OPTIONS } from './PaperExams';
 import { common, tr, useLocaleTag, useT } from '@classail/web-core/i18n';
 import { fPaper } from '@/lib/i18n/messages/f-paper';
 import { fPaperScan } from '@/lib/i18n/messages/f-paper-scan';
+import { paperScanQueue, usePaperScanQueue } from '@/lib/paperScan/uploads';
 import { PaperSheets } from './PaperSheets';
+
+/** Gộp nhiều phiếu vừa gửi xong vào một lần tải lại. */
+const REFRESH_MS = 4_000;
 
 /** Bỏ kiểu mặc định của <button> để ô đáp án trông như thẻ chọn mà vẫn bấm được bằng bàn phím. */
 const OPTION_BUTTON_RESET: React.CSSProperties = {
@@ -117,6 +121,26 @@ export default function PaperExamEditor() {
     () => getPaperExamResults(examId),
     { enabled: isScanningOrPublished },
   );
+
+  // Ảnh phiếu còn trong trình duyệt: công bố lúc này thì API không nhận nữa và các phiếu đó mất hẳn (RB-48).
+  const unsent = usePaperScanQueue(examId).length;
+
+  // Rời màn quét thì ảnh vẫn gửi tiếp ở nền: có phiếu mới thì tải lại số phiếu, danh sách và kết quả.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = paperScanQueue().onOutcome((o) => {
+      if (o.kind !== 'uploaded' || o.item.examId !== examId || timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        for (const key of ['paper-exam', 'paper-sheets', 'paper-exam-results'])
+          void invalidateApiQueries([key, examId]);
+      }, REFRESH_MS);
+    });
+    return () => {
+      off();
+      clearTimeout(timer);
+    };
+  }, [examId]);
 
   // Initialize or synchronize local editable state with loaded exam data
   const curTitle = title ?? exam?.title ?? '';
@@ -1435,7 +1459,7 @@ export default function PaperExamEditor() {
               <Button
                 variant="deep"
                 onClick={() => void handlePublish()}
-                disabled={busy}
+                disabled={busy || unsent > 0}
               >
                 {t('publish.confirm')}
               </Button>
@@ -1453,6 +1477,14 @@ export default function PaperExamEditor() {
               <strong>{t('status.PUBLISHED')}</strong>{' '}
               {t('publish.statusAfter')}
             </p>
+            {unsent > 0 && (
+              <Notice
+                tone="warning"
+                title={ts('scan.pendingTitle', { count: unsent })}
+              >
+                {ts('scan.pendingPublish')}
+              </Notice>
+            )}
             {results && results.missingStudents.length > 0 && (
               <Notice
                 tone="warning"

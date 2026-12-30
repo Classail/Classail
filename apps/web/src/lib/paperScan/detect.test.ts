@@ -244,6 +244,11 @@ describe('nhận lại tờ vừa chụp', () => {
       ),
     ).toBe(false);
   });
+  it('phiếu in sẵn tên không tô MSSV: bài làm giống nhau vẫn có thể là hai sinh viên', () => {
+    const a = cells(quadA, '', answers);
+    expect(a).toContain('1');
+    expect(sameSheet(a, a)).toBe(false);
+  });
   it('phiếu trắng không đủ căn cứ để coi là trùng', () => {
     expect(sameSheet('0000', '0000')).toBe(false);
     expect(sameSheet(null, '0100')).toBe(false);

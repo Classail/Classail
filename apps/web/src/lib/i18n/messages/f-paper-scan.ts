@@ -49,6 +49,8 @@ export const fPaperScan = defineMessages(
       reviewOne: 'Xem lại',
       waiting: 'Đang chờ gửi',
       sendingPdf: 'Đang đọc PDF. Tệp nhiều trang có thể mất vài phút.',
+      pdfInterrupted:
+        'Mất kết nối khi đang đọc tệp. Máy chủ có thể đã lưu một số trang: chờ vài phút rồi chọn lại đúng tệp này, trang đã nhận không bị tính hai lần.',
       photo: 'Ảnh chụp',
       page: '{file}, trang {page}',
       pendingTitle: 'Còn {count} ảnh chưa gửi',
@@ -56,6 +58,8 @@ export const fPaperScan = defineMessages(
         'Ảnh được cất trên trình duyệt này và tự gửi khi có mạng, giữ tối đa 7 ngày. Máy dùng chung thì chờ gửi xong hoặc xoá ảnh trước khi rời máy.',
       pendingMemory:
         'Trình duyệt này không cho cất ảnh, nên đừng đóng trang tới khi gửi xong.',
+      pendingPublish:
+        'Bài đã công bố không nhận thêm phiếu. Chờ gửi xong, hoặc mở Quét phiếu để xoá các ảnh này rồi công bố.',
       sendNow: 'Gửi lại ngay',
       discard: 'Xoá ảnh chưa gửi',
       discardTitle: 'Xoá {count} ảnh chưa gửi?',
@@ -84,6 +88,7 @@ export const fPaperScan = defineMessages(
       hintNEXT: 'Đã lưu. Đưa phiếu tiếp theo',
       hintSAME: 'Phiếu này vừa chụp rồi. Đưa phiếu khác',
       hintMANUAL: 'Bấm nút tròn để chụp',
+      failed: 'Chưa lưu được ảnh. Giữ phiếu trong khung để chụp lại',
       starting: 'Đang mở camera…',
       deniedTitle: 'Chưa có quyền dùng camera',
       deniedText:
@@ -207,6 +212,8 @@ export const fPaperScan = defineMessages(
       reviewOne: 'Review',
       waiting: 'Waiting to send',
       sendingPdf: 'Reading the PDF. Long files can take a few minutes.',
+      pdfInterrupted:
+        'The connection dropped while the file was being read. Some pages may already be saved: wait a few minutes, then choose the same file again. Pages already received are not counted twice.',
       photo: 'Photo',
       page: '{file}, page {page}',
       pendingTitle: 'Images not sent yet: {count}',
@@ -214,6 +221,8 @@ export const fPaperScan = defineMessages(
         'Images are kept in this browser and sent when you are back online, for up to 7 days. On a shared computer, wait until they are sent or delete them before you leave.',
       pendingMemory:
         "This browser doesn't allow storing images, so keep this page open until they are sent.",
+      pendingPublish:
+        'A published test no longer accepts sheets. Wait until these images are sent, or open Scan sheets to delete them, then publish.',
       sendNow: 'Send now',
       discard: 'Delete unsent images',
       discardTitle:
@@ -245,6 +254,7 @@ export const fPaperScan = defineMessages(
       hintNEXT: 'Saved. Next sheet',
       hintSAME: 'You just captured this sheet. Show another one',
       hintMANUAL: 'Press the round button to capture',
+      failed: "Couldn't save the image. Keep the sheet in the frame",
       starting: 'Opening the camera…',
       deniedTitle: 'Camera permission needed',
       deniedText:

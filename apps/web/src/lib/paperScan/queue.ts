@@ -32,6 +32,8 @@ export interface PaperScanStore {
   /** false khi trình duyệt không cho lưu (ẩn danh, chặn lưu trữ): ảnh chỉ còn trong trang đang mở. */
   readonly persistent: boolean;
   all(): Promise<PaperScanItem[]>;
+  /** Ảnh còn trong kho không: tab khác có thể đã gửi hoặc xoá. */
+  has(id: string): Promise<boolean>;
   put(item: PaperScanItem): Promise<void>;
   remove(id: string): Promise<void>;
 }
@@ -65,6 +67,8 @@ export class PaperScanQueue {
   private running = false;
   /** Có lần gọi tới khi đang chạy: chạy tiếp ngay sau lượt này. */
   private again: 'due' | 'all' | null = null;
+  /** Mất mạng hay quá nhiều lượt: trước mốc này không gửi ảnh nào. */
+  private holdUntil = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
   private outcomes = new Set<(o: ScanOutcome) => void>();
@@ -160,7 +164,10 @@ export class PaperScanQueue {
     }
     const mine = this.mine();
     if (!mine.length) return;
-    const next = Math.min(...mine.map((i) => i.nextAttemptAt));
+    const next = Math.max(
+      this.holdUntil,
+      Math.min(...mine.map((i) => i.nextAttemptAt)),
+    );
     this.timer = setTimeout(
       () => void this.kick(),
       Math.max(1000, next - this.now()),
@@ -173,7 +180,15 @@ export class PaperScanQueue {
   }
 
   private async drain(force: boolean) {
+    if (!force && this.holdUntil > this.now()) return;
+    this.holdUntil = 0;
     for (const { id } of this.mine()) {
+      // Mỗi tab giữ danh sách riêng: ảnh tab khác đã gửi hoặc xoá thì không gửi nữa.
+      if (!(await this.store.has(id))) {
+        this.items = this.items.filter((i) => i.id !== id);
+        this.changed();
+        continue;
+      }
       // Đọc lại từng ảnh: người dùng có thể vừa xoá ảnh, đăng xuất hay đổi tài khoản trong lúc gửi ảnh trước.
       const item = this.mine().find((i) => i.id === id);
       if (!item || (!force && item.nextAttemptAt > this.now())) continue;
@@ -193,7 +208,8 @@ export class PaperScanQueue {
           attempts,
           nextAttemptAt: this.now() + retryWait(error, attempts),
         };
-        if (this.items.some((i) => i.id === id)) {
+        const kept = await this.store.has(id);
+        if (kept && this.items.some((i) => i.id === id)) {
           this.items = this.items.map((i) => (i.id === id ? later : i));
           this.changed();
           await this.store.put(later);
@@ -202,8 +218,10 @@ export class PaperScanQueue {
         if (
           error instanceof ApiError &&
           (error.status === 0 || error.status === 429 || error.status === 401)
-        )
+        ) {
+          this.holdUntil = later.nextAttemptAt;
           return;
+        }
       }
     }
   }
@@ -235,6 +253,13 @@ const settled = <T>(r: IDBRequest<T>) =>
     r.onerror = () => reject(r.error);
   });
 
+/** Ghi chỉ chắc khi giao dịch kết thúc: hết chỗ thì trình duyệt huỷ giao dịch sau khi request đã báo thành công. */
+const committed = (tx: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+
 /** Cất ảnh ở IndexedDB; trình duyệt không cho thì giữ trong bộ nhớ của trang. */
 export function browserStore(): PaperScanStore {
   let persistent = typeof indexedDB !== 'undefined';
@@ -257,9 +282,12 @@ export function browserStore(): PaperScanStore {
   ): Promise<T> => {
     if (typeof indexedDB === 'undefined') return fallback();
     try {
-      return await settled(
-        act((await open()).transaction(TABLE, mode).objectStore(TABLE)),
-      );
+      const tx = (await open()).transaction(TABLE, mode);
+      const [value] = await Promise.all([
+        settled(act(tx.objectStore(TABLE))),
+        mode === 'readwrite' ? committed(tx) : undefined,
+      ]);
+      return value;
     } catch {
       persistent = false;
       return fallback();
@@ -279,6 +307,14 @@ export function browserStore(): PaperScanStore {
         (a, b) => a.createdAt - b.createdAt,
       );
     },
+    // Không đọc được kho thì coi như còn: thà gửi lại cùng mã còn hơn bỏ mất ảnh.
+    has: async (id) =>
+      memory.has(id) ||
+      (await run<number>(
+        'readonly',
+        (s) => s.count(id),
+        () => 1,
+      )) > 0,
     put: async (item) => {
       await run<IDBValidKey>(
         'readwrite',

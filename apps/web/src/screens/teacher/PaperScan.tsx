@@ -61,6 +61,15 @@ function fileError(e: unknown): string {
 }
 
 /**
+ * API đọc xong cả tệp mới trả lời, còn Cloudflare ngắt yêu cầu sau khoảng 100 giây: đứt giữa chừng không có nghĩa là
+ * chưa lưu gì, nên nói rõ để giảng viên không chụp lại cả chồng phiếu.
+ */
+const pdfError = (e: unknown) =>
+  e instanceof ApiError && (e.status === 0 || e.status > 500)
+    ? tr(fPaperScan, 'scan.pdfInterrupted')
+    : fileError(e);
+
+/**
  * Quét phiếu trả lời trên web (F27, RB-71 đến RB-73): chụp liên tục bằng camera, hoặc tải nhiều ảnh, PDF từ máy scan. Ảnh
  * đi qua hàng đợi trong trình duyệt nên mất mạng vẫn chụp tiếp được; kết quả từng phiếu hiện ngay khi API đọc xong.
  */
@@ -145,7 +154,7 @@ export default function PaperScan() {
         })),
       );
     } catch (e) {
-      push([{ key: id, label: file.name, error: fileError(e) }]);
+      push([{ key: id, label: file.name, error: pdfError(e) }]);
     } finally {
       setPdfs((p) => p.filter((x) => x.id !== id));
     }

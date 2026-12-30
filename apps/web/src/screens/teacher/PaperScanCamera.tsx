@@ -89,6 +89,8 @@ export default function PaperScanCamera({
   const [error, setError] = useState<CameraError | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [hint, setHint] = useState<ScanHint | 'SAME'>('SEARCHING');
+  /** Lần chụp gần nhất không lấy được ảnh; giữ câu nhắc tới khi chụp lại được. */
+  const [failed, setFailed] = useState(false);
   const [auto, setAuto] = useState(true);
   const [torch, setTorch] = useState<boolean | null>(null);
   const [count, setCount] = useState(0);
@@ -108,12 +110,16 @@ export default function PaperScanCamera({
 
   // Mở camera; ẩn tab thì tắt để không giữ camera và tốn pin, quay lại thì mở lại.
   useEffect(() => {
+    const view = video.current;
     let live = true;
     let stream: MediaStream | null = null;
     const stop = () => {
       stream?.getTracks().forEach((x) => x.stop());
       stream = null;
       track.current = null;
+      // Bỏ khung hình cũ: camera mở lại cùng cỡ vẫn phải đặt lại `size`, và không chụp nhầm khung còn sót.
+      if (view) view.srcObject = null;
+      full.current = null;
       setTorch(null);
       setSize(null);
     };
@@ -220,6 +226,7 @@ export default function PaperScanCamera({
     lastCells.current = cells;
     scan.current = { ...initialScan, waiting: true };
     setHint('NEXT');
+    setFailed(false);
     setCount((n) => n + 1);
     navigator.vibrate?.(40);
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -263,6 +270,11 @@ export default function PaperScanCamera({
             new Blob([image.bytes], { type: image.type }),
           ),
         });
+      } catch {
+        // Thiếu bộ nhớ, không nén được ảnh: phiếu này chưa được lưu nên quay lại tìm và chụp lần nữa.
+        scan.current = initialScan;
+        setHint('SEARCHING');
+        setFailed(true);
       } finally {
         busy.current = false;
       }
@@ -276,6 +288,12 @@ export default function PaperScanCamera({
     if (keep) save(doubt.image, doubt.cells);
     else scan.current = initialScan;
     setDoubt(null);
+  };
+
+  /** Rời camera khi còn ảnh chưa quyết: vẫn gửi ảnh đó, API không đọc được thì báo ở danh sách. */
+  const leave = (then: () => void) => {
+    settle(true);
+    then();
   };
 
   const paused = !!doubt || !!error;
@@ -330,9 +348,11 @@ export default function PaperScanCamera({
   const good = hint === 'NEXT' || hint === 'HOLD' || hint === 'FOCUSING';
   const message = !size
     ? t('camera.starting')
-    : !auto && hint !== 'CLOSER' && hint !== 'NEXT'
-      ? t('camera.hintMANUAL')
-      : t(`camera.hint${hint}`);
+    : failed && hint !== 'CLOSER'
+      ? t('camera.failed')
+      : !auto && hint !== 'CLOSER' && hint !== 'NEXT'
+        ? t('camera.hintMANUAL')
+        : t(`camera.hint${hint}`);
 
   return (
     <dialog
@@ -341,7 +361,7 @@ export default function PaperScanCamera({
       aria-label={t('camera.title')}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        leave(onClose);
       }}
     >
       <div className="scan-cam-bar">
@@ -365,7 +385,7 @@ export default function PaperScanCamera({
             {t('camera.torch')}
           </Button>
         )}
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={() => leave(onClose)}>
           {t('camera.close')}
         </Button>
       </div>
@@ -404,7 +424,7 @@ export default function PaperScanCamera({
               >
                 {tc('action.retry')}
               </Button>
-              <Button icon={Camera} onClick={onNative}>
+              <Button icon={Camera} onClick={() => leave(onNative)}>
                 {t('camera.native')}
               </Button>
             </div>
