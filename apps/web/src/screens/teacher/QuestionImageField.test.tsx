@@ -161,4 +161,13 @@ describe('Ảnh trong câu đang soạn', () => {
       ]),
     ).toEqual([{ kind: 'images', question: 1, row: 2 }]);
   });
+
+  it('lựa chọn chỉ có ảnh: tệp xuất để trống ô nên báo cả lỗi khi nhập lại', () => {
+    const all = choice({ optionImages: [1, 2, 3, 4].map((n) => stored(n)) });
+    expect(questionIssues(all)).toEqual([]);
+    expect(exportWarnings([all]).map((w) => w.kind)).toEqual([
+      'incomplete',
+      'images',
+    ]);
+  });
 });

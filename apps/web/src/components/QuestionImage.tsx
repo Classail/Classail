@@ -26,6 +26,8 @@ type Surroundings = {
   overlay?: React.ReactNode;
   /** Bài chống gian lận đang che nội dung: đóng màn phóng to. */
   concealed?: boolean;
+  /** Tình trạng của lượt làm (đang làm, đã đóng, xung đột): đổi thì đóng màn phóng to để thấy thông báo phía sau. */
+  session?: string;
 };
 const SurroundingsContext = createContext<Surroundings>({});
 export const QuestionImageSurroundings = SurroundingsContext.Provider;
@@ -33,7 +35,7 @@ export const QuestionImageSurroundings = SurroundingsContext.Provider;
 type Status = 'loading' | 'renewing' | 'ready' | 'failed';
 
 /** Phần URL trước chữ ký: cùng ảnh thì giống nhau dù máy chủ ký lại. */
-const fileOf = (url: string) => url.split('?')[0];
+export const fileOf = (url: string) => url.split('?')[0];
 
 /**
  * Tải một ảnh có URL ký hết hạn. Ảnh đang hiện thì giữ URL cũ dù màn hình nhận URL mới (phòng live gọi lại trạng thái
@@ -349,7 +351,9 @@ function ImageZoom({
   onClose: () => void;
 }) {
   const t = useT(eQuestionImage);
-  const { timer, overlay, concealed } = useContext(SurroundingsContext);
+  const { timer, overlay, concealed, session } =
+    useContext(SurroundingsContext);
+  const openedIn = useRef(session);
   const loaded = useSignedImage(image);
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
@@ -364,8 +368,8 @@ function ImageZoom({
   const [fullscreen] = useState(() => !!document.fullscreenElement);
 
   useEffect(() => {
-    if (concealed) close.current();
-  }, [concealed]);
+    if (concealed || session !== openedIn.current) close.current();
+  }, [concealed, session]);
 
   /** Giữ mép ảnh không trôi quá mép khung. */
   const fit = useCallback((next: View): View => {
@@ -439,7 +443,9 @@ function ImageZoom({
     return () => {
       window.removeEventListener('keydown', onKey, true);
       area?.removeEventListener('wheel', onWheel);
-      previous?.focus?.();
+      // Hộp thoại mở lên trong lúc đang phóng to thì đã giữ focus: không giành lại.
+      const active = document.activeElement;
+      if (!active || active === document.body) previous?.focus?.();
     };
   }, [fit, zoomBy]);
 

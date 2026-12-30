@@ -49,7 +49,9 @@ export function exportWarnings(
   questions.forEach((q, i) => {
     const add = (kind: ExportWarningKind) =>
       out.push({ kind, question: i + 1, row: i + 2 });
-    if (questionIssues(q).length) add('incomplete');
+    // Tệp không có ảnh: lựa chọn chỉ có ảnh thành ô trống, xét như câu không có ảnh.
+    if (questionIssues({ ...q, image: null, optionImages: null }).length)
+      add('incomplete');
     if (q.image || q.optionImages?.some(Boolean)) add('images');
     switch (q.type) {
       case 'FILL_IN':

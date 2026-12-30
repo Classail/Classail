@@ -1096,6 +1096,7 @@ export function Attempt() {
             value={{
               reload: renewImages,
               concealed: blurred,
+              session: locked ? 'locked' : conflict ? 'conflict' : 'open',
               overlay: watermark,
               timer: timeLeft,
             }}

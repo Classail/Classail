@@ -286,4 +286,30 @@ describe('Attempt: câu có ảnh (BR-52)', () => {
     expect(document.querySelectorAll('img')[0].src).toContain('sig=2');
     expect(b).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('bài bị đóng ở máy chủ khi đang phóng to: ảnh tự đóng để thấy thông báo', async () => {
+    let refuse: (e: unknown) => void = () => undefined;
+    let closed = false;
+    apiFn.mockImplementation(async (path: string, opts?: ApiOptions) => {
+      if (opts?.method === 'PUT')
+        return new Promise((_, reject) => {
+          refuse = reject;
+        });
+      return path === '/attempts/att-1'
+        ? {
+            ...withPictures(),
+            ...(closed && { assignmentStatus: 'CLOSED' as const }),
+          }
+        : undefined;
+    });
+    render(<Attempt />);
+    fireEvent.click(await screen.findByRole('button', { name: 'B. Cây 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to hình B' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    closed = true;
+    await act(async () =>
+      refuse(new ApiError(409, 'ASSIGNMENT_CLOSED', 'Bài đã đóng')),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Hình B, câu 1' })).toBeNull();
+  });
 });

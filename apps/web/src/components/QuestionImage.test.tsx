@@ -107,4 +107,22 @@ describe('Khung ảnh câu hỏi (BR-52, RB-156, RB-157)', () => {
     rerender(view(true));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('lượt làm bị khoá hay có xung đột: đóng ảnh để thấy thông báo, mở lại vẫn được, không giành focus', () => {
+    const view = (session: string) => (
+      <QuestionImageSurroundings value={{ session }}>
+        <QuestionPicture image={image()} title="Ảnh câu 3" />
+        {session === 'conflict' && (
+          <button ref={(element) => element?.focus()}>Tải lại bài</button>
+        )}
+      </QuestionImageSurroundings>
+    );
+    const { rerender } = render(view('open'));
+    open();
+    rerender(view('conflict'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tải lại bài' })).toHaveFocus();
+    open();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 });
