@@ -1,6 +1,6 @@
 # Kế hoạch Sprint 3
 
-**26/12/2026 – 17/01/2027.** Mục tiêu: phát hành v1.0 vào **Thứ Sáu 15/01**, dùng được cho lớp học thật. Đề xuất, chưa duyệt. Trạng thái trên Jira đọc ngày 30/12/2026.
+**26/12/2026 – 17/01/2027.** Mục tiêu: phát hành v1.0 vào **Thứ Sáu 15/01**, dùng được cho lớp học thật. Chủ dự án duyệt ngày 31/12/2026. Trạng thái trên Jira đọc ngày 30/12/2026.
 
 ## Đang ở đâu
 
@@ -20,6 +20,7 @@ flowchart LR
   D --> G
   H["178 Ảnh câu hỏi"]
   I["439 Nâng máy chủ"] --> J["216 Đo tải"]
+  N["464 Sao lưu mỗi đêm"] --> K
   J --> K["340 Bản thử lên production"]
   G --> L["112 Nghiệm thu"]
   E --> L
@@ -38,24 +39,25 @@ flowchart LR
 | 05/01 | [SCRUM-178](https://project-datn.atlassian.net/browse/SCRUM-178) Ảnh trong câu hỏi                                                                     | Ảnh hiện ở soạn quiz, làm bài, live, kết quả                                   | Chốt hạn URL ký từ ba giờ, bổ sung ADR-0012 trước ([lý do](../research/tinh-nang-sprint-3-4.md#2-ảnh-trong-câu-hỏi)) |
 | 08/01 | [SCRUM-427](https://project-datn.atlassian.net/browse/SCRUM-427) Công khai, Riêng tư, Cộng đồng                                                        | Người ngoài xem được nhóm, nhưng không thấy PIN, câu hỏi, tên hay điểm (AC-82) | Phần lớn nhất. Dùng câu truy vấn riêng cho phản hồi công khai (ADR-0017)                                             |
 | 08/01 | [SCRUM-179](https://project-datn.atlassian.net/browse/SCRUM-179) Hạn nộp                                                                               | Bài tự đóng đúng hạn, kể cả khi API vừa thức dậy                               | Theo [cách quét đã nghiên cứu](../research/tinh-nang-sprint-3-4.md#1-hạn-nộp-tự-động)                                |
-| 08/01 | [SCRUM-429](https://project-datn.atlassian.net/browse/SCRUM-429) Báo cáo, ẩn nhóm                                                                      | Quản trị nền tảng ẩn được nhóm vi phạm                                         | Cùng hạn với 427 mà phải chờ 427. Đề xuất dời sang 09/01                                                             |
 | 08/01 | [SCRUM-439](https://project-datn.atlassian.net/browse/SCRUM-439) Nâng production                                                                       | API không ngủ, có sao lưu, có theo dõi                                         | Chờ duyệt chi phí                                                                                                    |
 | 08/01 | [SCRUM-216](https://project-datn.atlassian.net/browse/SCRUM-216) Đo tải 1000 người                                                                     | Có số đo trên máy chủ thật, ghi vào [đo tải](../testing/load-test.md)          | Đo theo bậc 120, 300, 600, 1000; ở môi trường riêng                                                                  |
+| 08/01 | [SCRUM-464](https://project-datn.atlassian.net/browse/SCRUM-464) Sao lưu mỗi đêm                                                                       | Có bản của hai đêm liền, đã khôi phục được một bản                             | Bản lưu phải mã hoá vì repo công khai                                                                                |
+| 09/01 | [SCRUM-429](https://project-datn.atlassian.net/browse/SCRUM-429) Báo cáo, ẩn nhóm                                                                      | Quản trị nền tảng ẩn được nhóm vi phạm                                         | Phải chờ 427 nên lùi hạn từ 08/01                                                                                    |
 | 09/01 | [SCRUM-430](https://project-datn.atlassian.net/browse/SCRUM-430) Bảng tin                                                                              | Thành viên đọc được thông báo, bài mới, phiên live                             | Việc đầu tiên bị cắt nếu trễ                                                                                         |
 | 11/01 | [SCRUM-437](https://project-datn.atlassian.net/browse/SCRUM-437) Chính sách dữ liệu                                                                    | Chủ dự án và giảng viên hướng dẫn duyệt                                        | Bổ sung các mục còn thiếu ở [nghiên cứu mục 6](../research/tinh-nang-sprint-3-4.md#6-dữ-liệu-cá-nhân)                |
 | 12/01 | [SCRUM-436](https://project-datn.atlassian.net/browse/SCRUM-436) Kiểm thử Nhóm                                                                         | e2e chạy đủ bốn vai trò                                                        | Viết e2e cùng lúc với 424, 427, không để dồn                                                                         |
 | 13/01 | [SCRUM-112](https://project-datn.atlassian.net/browse/SCRUM-112) Nghiệm thu                                                                            | Hết lỗi S1, S2                                                                 | Bắt đầu 11/01                                                                                                        |
 | 14/01 | [SCRUM-438](https://project-datn.atlassian.net/browse/SCRUM-438) Hướng dẫn sử dụng                                                                     | Trang Trợ giúp đúng với bản v1.0                                               | Viết sau khi đóng băng 09/01                                                                                         |
-| 15/01 | [SCRUM-340](https://project-datn.atlassian.net/browse/SCRUM-340) Bản thử và [SCRUM-159](https://project-datn.atlassian.net/browse/SCRUM-159) phát hành | Quay lại bản cũ và khôi phục dữ liệu đều đã thử                                | SCRUM-340 quá hạn 23/12 trên Jira; đề xuất hạn mới 12/01                                                             |
+| 15/01 | [SCRUM-340](https://project-datn.atlassian.net/browse/SCRUM-340) Bản thử và [SCRUM-159](https://project-datn.atlassian.net/browse/SCRUM-159) phát hành | Quay lại bản cũ và khôi phục dữ liệu đều đã thử                                | Hạn của SCRUM-340 là 12/01, của SCRUM-159 là 15/01                                                                   |
 
 **Đang chờ thử lại:** SCRUM-290 trên staging, SCRUM-461 (quét phiếu) trên điện thoại thật. SCRUM-177 (buổi thử với người dùng) không chặn phát hành.
 
-**Đề xuất đưa ra khỏi sprint:** SCRUM-212 (AI, chuyển [Sprint 4](sprint-4.md)) và SCRUM-347 (xác minh tổ chức, sau v1.0).
+**Đã đưa ra khỏi sprint ngày 31/12:** SCRUM-212 (AI, sang [Sprint 4](sprint-4.md)) và SCRUM-347 (xác minh tổ chức, về backlog, làm sau v1.0).
 
-## Việc mới cần tạo task
+## Việc mới đã tạo task
 
-1. **Sao lưu mỗi đêm ra ngoài Supabase**, mã hoá, có cảnh báo khi trễ ([cách làm](../research/tinh-nang-sprint-3-4.md#4-sao-lưu-và-khôi-phục)). Làm trong tuần 04/01 để kịp thử khôi phục.
-2. **Sửa URL ký của ADR-0012** cho ảnh câu hỏi. Có thể gộp vào SCRUM-178.
+1. **Sao lưu mỗi đêm ra ngoài Supabase** ([SCRUM-464](https://project-datn.atlassian.net/browse/SCRUM-464), hạn 08/01), mã hoá, có cảnh báo khi trễ ([cách làm](../research/tinh-nang-sprint-3-4.md#4-sao-lưu-và-khôi-phục)). Xong trong tuần 04/01 để kịp thử khôi phục.
+2. **Sửa URL ký của ADR-0012** cho ảnh câu hỏi: đã gộp vào SCRUM-178.
 
 ## Trễ thì cắt gì
 
@@ -65,7 +67,7 @@ Cắt phần nào thì phải ẩn giao diện của phần đó trước 15/01,
 
 ## Dễ vấp
 
-- **Một người giữ ba việc nối nhau.** SCRUM-425, 179 và 436 đang giao cùng một người. Trễ việc đầu thì kéo cả ba. Nên chuyển 436 cho người khác.
+- **Một người giữ ba việc nối nhau.** SCRUM-425, 179 và 436 đang giao cùng một người. Trễ việc đầu thì kéo cả ba. Nên chuyển 436 cho người khác; chủ dự án chưa chọn ai.
 - **Nhiều PR cùng thêm migration.** Các task API của Nhóm, hạn nộp và ảnh đều đổi schema. Rebase lên `main` rồi mới đặt giờ cho migration; sau mỗi lần merge, chủ dự án chạy `api:db-migrate` cho database dev.
 - **Đổi dữ liệu cá nhân thì đổi chính sách.** Lời nhắn khi xin vào nhóm và bảng tin là dữ liệu mới. PR phải sửa trang quyền riêng tư và tăng `LEGAL_TERMS_VERSION`.
 

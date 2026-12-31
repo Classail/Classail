@@ -9,7 +9,7 @@ Tệp này đăng công khai trên site tài liệu: không ghi secret, mật kh
 - **Classail** là nền tảng quiz cho lớp học, đồ án của nhóm sinh viên HCMUS. Tên miền `classail.live`. Tên cũ là Aquora, đổi ngày 16/12/2026.
 - **Hai cách dùng chính:** quiz trực tiếp (mở phòng, người chơi vào bằng PIN) và bài tự làm giao cho nhóm. Ai cũng tạo được nhóm, giao bài và mở phòng; không cần chọn vai trò giảng viên hay người học.
 - **Quyền** xét theo vai trò trong từng nhóm (Chủ nhóm, Admin, Thành viên) và theo gói của chủ nhóm (Miễn phí, Cá nhân Pro).
-- **Phiên bản:** v0.0.1 (beta) chạy trên production từ 23/12/2026. v1.0 là bản đích, dự kiến 15/01/2027 theo [kế hoạch](plan/README.md) (chủ dự án chưa duyệt).
+- **Phiên bản:** v0.0.1 (beta) chạy trên production từ 23/12/2026. v1.0 là bản đích, dự kiến 15/01/2027 theo [kế hoạch](plan/README.md) đã duyệt.
 - **Khi tài liệu mâu thuẫn**, theo thứ tự: [BRD v1.0](brd/IAP_BRD_MVP_v1.0.md) → [ADR](adr/README.md) → [DESIGN.md](../DESIGN.md) → code.
 
 **Đang ẩn sau cờ**, code có sẵn trong repo (`apps/web/src/lib/features.ts`): tổ chức, bài kiểm tra giấy, phòng thi, trò chơi lớp học, giải đấu. Không làm thêm các phần này nếu task không yêu cầu.

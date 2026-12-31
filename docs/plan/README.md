@@ -1,6 +1,6 @@
 # Kế hoạch
 
-Kế hoạch làm tiếp Classail sau đợt chuẩn hoá tài liệu ngày 30/12/2026. **Đây là đề xuất của nhóm, chủ dự án chưa duyệt**; Jira chưa đổi theo.
+Kế hoạch làm tiếp Classail sau đợt chuẩn hoá tài liệu ngày 30/12/2026. **Chủ dự án duyệt ngày 31/12/2026**, Jira đã cập nhật theo. Các việc trong bảng "Chủ dự án cần quyết" vẫn chờ câu trả lời riêng.
 
 | Tài liệu                                          | Trả lời câu hỏi                                          |
 | ------------------------------------------------- | -------------------------------------------------------- |
@@ -19,7 +19,7 @@ Tình trạng từng task xem trên [Jira](https://project-datn.atlassian.net/ji
 | 11/01 – 16/01 | Bản thử lên production, sao lưu và khôi phục, nghiệm thu         | **Thứ Sáu 15/01: phát hành v1.0**               |
 | 18/01 – 30/01 | Sửa lỗi sau phát hành, AI kiểm duyệt, tự luận trên web, trò chơi | Tính năng đang ẩn được bật dần, mỗi lần một thứ |
 
-Trên Jira, Sprint 3 kết thúc 17/01. Lịch cũ của Sprint 4 là 11/01 – 24/01, chồng lên tuần nghiệm thu, nên đề xuất dời sang 18/01 – 30/01.
+Trên Jira, Sprint 3 kết thúc 17/01. Sprint 4 đã dời từ 11/01 – 24/01 sang 18/01 – 30/01 để không chồng lên tuần nghiệm thu.
 
 ## Chủ dự án cần quyết
 
@@ -28,10 +28,9 @@ Trên Jira, Sprint 3 kết thúc 17/01. Lịch cũ của Sprint 4 là 11/01 – 
 | 1   | Mua gói máy chủ và database: 42 đến 60 USD mỗi tháng ([chi phí](sprint-3.md#chi-phí-mỗi-tháng))                                       | 04/01 | API ngủ khi vắng, lần mở đầu chờ khoảng một phút; v1.0 chỉ hợp để demo |
 | 2   | Bốn trường hợp biên của Nhóm ([nghiên cứu mục 3](../research/tinh-nang-sprint-3-4.md#3-nhóm))                                         | 04/01 | API làm theo BRD hiện tại; sửa sau tốn hơn vì đã có dữ liệu            |
 | 3   | Ảnh câu hỏi không qua AI kiểm duyệt (RB-155); nhắc hạn nộp một lần khi còn 24 giờ (RB-154)                                            | 04/01 | Làm theo BRD                                                           |
-| 4   | Đưa SCRUM-212 và SCRUM-347 ra khỏi Sprint 3                                                                                           | 04/01 | Hai task không ai làm nằm lại trong sprint                             |
-| 5   | Dời Sprint 4 sang 18/01 – 30/01                                                                                                       | 09/01 | Hai sprint chồng nhau một tuần                                         |
-| 6   | Công thức điểm đoán từ khoá (RB-86) và điểm giải đấu ([nghiên cứu mục 9](../research/tinh-nang-sprint-3-4.md#9-trò-chơi-và-giải-đấu)) | 18/01 | Trò chơi và giải đấu tiếp tục ẩn                                       |
-| 7   | Trạng thái của chín ADR còn ghi "Đề xuất" dù code đã chạy ([danh sách](../adr/README.md))                                             | 16/01 | Người đọc không biết quyết định nào đang có hiệu lực                   |
+| 4   | Công thức điểm đoán từ khoá (RB-86) và điểm giải đấu ([nghiên cứu mục 9](../research/tinh-nang-sprint-3-4.md#9-trò-chơi-và-giải-đấu)) | 18/01 | Trò chơi và giải đấu tiếp tục ẩn                                       |
+| 5   | Trạng thái của chín ADR còn ghi "Đề xuất" dù code đã chạy ([danh sách](../adr/README.md))                                             | 16/01 | Người đọc không biết quyết định nào đang có hiệu lực                   |
+| 6   | Ai nhận SCRUM-436 (kiểm thử Nhóm) thay người đang giữ cả 425 và 179                                                                   | 04/01 | Giữ người hiện tại; trễ 425 thì kéo cả ba                              |
 
 ## Một tính năng đi từ ý tưởng tới bản chạy
 

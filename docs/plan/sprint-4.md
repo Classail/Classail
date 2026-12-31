@@ -1,6 +1,6 @@
 # Kế hoạch Sprint 4
 
-**Đề xuất 18/01 – 30/01/2027**, chưa duyệt, chưa có task nào trong sprint trên Jira. Mục tiêu: giữ v1.0 ổn định và bật dần các phần đang ẩn, mỗi lần một phần.
+**18/01 – 30/01/2027.** Chủ dự án duyệt ngày 31/12/2026. Trên Jira mới có SCRUM-212; task cho gói B đến D tạo sau khi chốt quy tắc. Mục tiêu: giữ v1.0 ổn định và bật dần các phần đang ẩn, mỗi lần một phần.
 
 Kế hoạch này giả định v1.0 phát hành ngày 15/01. Nếu lùi, tuần đầu của Sprint 4 dành cho phần còn thiếu của v1.0.
 
@@ -67,7 +67,7 @@ Là nhóm góp ý nhiều nhất từ người dùng đối thủ (C01, C03, C21
 
 ## Cần có trước ngày 18/01
 
-- [ ] Chủ dự án duyệt thứ tự A đến D, hoặc đổi.
+- [x] Chủ dự án duyệt thứ tự A đến D (31/12/2026).
 - [ ] Đã chốt RB-86 và quy tắc cho gói D trong BRD.
 - [ ] Có khoá AI trả phí và hạn mức chi mỗi tháng.
 - [ ] Có ít nhất 30 trang bài viết tay thật, đã xin phép người viết, cho gói B.
