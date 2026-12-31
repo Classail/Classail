@@ -1,12 +1,51 @@
 # Kế hoạch Sprint 3
 
-**26/12/2026 – 17/01/2027.** Mục tiêu: phát hành v1.0 vào **Thứ Sáu 15/01**, dùng được cho lớp học thật. Chủ dự án duyệt ngày 31/12/2026. Trạng thái trên Jira đọc ngày 30/12/2026.
+**26/12/2026 – 17/01/2027.** Mục tiêu: phát hành v1.0 vào **Thứ Sáu 15/01**, dùng được cho lớp học thật. Chủ dự án duyệt ngày 31/12/2026. Mục tiêu từng tuần và [bốn mốc quyết định](#trễ-thì-cắt-gì) bổ sung cùng ngày, chờ chủ dự án xem lại. Trạng thái đọc trên Jira và GitHub ngày 31/12/2026.
 
 ## Đang ở đâu
 
 - **Giao diện đi trước API.** Màn của Nhóm, hạn nộp và ảnh câu hỏi đều đã vào `main`. API của các phần này chưa có, nên chúng chưa dùng được.
 - **Sáu task API quyết định sprint.** Bốn task của Nhóm (SCRUM-424, 425, 427, 430), hạn nộp (179) và ảnh câu hỏi (178). Báo cáo nhóm (429) đi sau 427.
+- **Đường dài nhất chưa bắt đầu.** Tới 31/12, trong sáu task này chỉ SCRUM-178 có PR. SCRUM-424 và 425 hạn 02/01 nhưng repo chưa có nhánh nào.
 - **Hạ tầng chưa sẵn sàng cho người dùng thật.** API ngủ khi vắng, database chưa có sao lưu, chưa đo tải trên máy chủ thật.
+
+## Mục tiêu từng tuần
+
+Mỗi dòng là một kết quả kiểm được trên staging hoặc production, không phải "đã viết xong code". Cuối tuần, cả nhóm mở staging và tích từng dòng.
+
+### Tuần 1: 30/12 – 03/01, khoá phần nền của Nhóm
+
+- [ ] Chủ nhóm đặt được một Admin trên staging. Admin giao được bài; Thành viên không thấy nút này và gọi thẳng API cũng bị chặn (424).
+- [ ] Người vào nhóm hôm nay làm được bài giao từ hôm qua còn đang mở (425).
+- [ ] PR ảnh câu hỏi (178) đã được review.
+- [ ] Ngày đo tải và máy dùng để đo đã chốt với chủ dự án (216).
+
+### Tuần 2: 04/01 – 09/01, đủ tính năng rồi đóng băng
+
+- [ ] Câu có ảnh chạy trọn vòng trên staging: soạn, làm bài, live, xem kết quả (178, hạn 05/01).
+- [ ] Khách tìm thấy một nhóm Công khai trong Cộng đồng, đăng nhập là vào được ngay. Nhóm Riêng tư phải chờ duyệt; người ngoài không thấy PIN, câu hỏi, tên hay điểm (427, 465).
+- [ ] Báo cáo một nhóm, quản trị nền tảng ẩn được nhóm đó (429).
+- [ ] Bài có hạn tự đóng đúng giờ khi không ai mở trang (179).
+- [ ] Thành viên đọc được thông báo, bài mới và phiên live ở bảng tin (430).
+- [ ] Có số đo 1000 người cùng lúc; chỗ không đạt đã có Bug và người sửa (216).
+- [ ] API production không ngủ; có bản sao lưu của hai đêm liền (439, 464).
+- [ ] **Tối Thứ Bảy 09/01: đóng băng.** Từ đây chỉ nhận PR sửa lỗi và tài liệu.
+
+### Tuần 3: 11/01 – 16/01, chứng minh rồi phát hành
+
+- [ ] Chính sách dữ liệu đã duyệt (437, hạn 11/01).
+- [ ] Bản thử chạy trên production, đã quay lại bản cũ một lần và khôi phục dữ liệu một lần (340, hạn 12/01).
+- [ ] Mỗi tiêu chí AC-77 đến AC-84 và AC-92 đến AC-94 có kết quả kiểm thử (436, hạn 12/01).
+- [ ] Hết lỗi S1, S2 (112, hạn 13/01).
+- [ ] Một người chưa dùng Classail làm theo hướng dẫn mà không phải hỏi (438, hạn 14/01).
+- [ ] Họp Thứ Năm 14/01, phát hành v1.0 Thứ Sáu 15/01 (159). Thứ Bảy 16/01 dự phòng.
+
+## Theo kế hoạch mỗi ngày
+
+1. **Nhận task:** đọc mục "Xong khi" trên Jira, kéo sang In Progress, mở PR dạng Draft ngay ngày đầu. Chưa có nhánh thì cả nhóm không biết task đang chạy hay đang kẹt.
+2. **Cuối ngày:** ghi một bình luận trên task gồm ba ý: xong gì, mai làm gì, kẹt gì.
+3. **Kẹt quá nửa ngày:** nhắn chủ dự án ngay, không đợi tới hạn.
+4. **Merge xong:** task tự sang Testing. Thử lại trên staging, đủ sáu điều của [Definition of Done](../git-workflow.md#definition-of-done) mới kéo Done.
 
 ## Thứ tự làm
 
@@ -14,6 +53,7 @@
 flowchart LR
   A["424 Vai trò Admin"] --> C["427 Công khai, Riêng tư, Cộng đồng"]
   B["425 Người vào sau làm bài còn mở"] --> D["179 Hạn nộp"]
+  O["465 Sửa web theo quy tắc mới"] --> G
   C --> E["429 Báo cáo, ẩn nhóm"]
   C --> F["430 Bảng tin"]
   C --> G["436 Kiểm thử Nhóm"]
@@ -30,19 +70,20 @@ flowchart LR
   L --> M["159 Phát hành v1.0"]
 ```
 
-Đường dài nhất là 424 → 427 → 436 → 112 → 159. Trễ một ngày ở 424 là trễ một ngày cả sprint.
+Đường dài nhất là 424 → 427 → 436 → 112 → 159. Trễ một ngày ở 424 là trễ một ngày cả sprint. SCRUM-465 phải merge trước hoặc cùng lúc với 427.
 
 | Hạn   | Task                                                                                                                                                   | Xong khi                                                                       | Chú ý                                                                                                                |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | 02/01 | [SCRUM-424](https://project-datn.atlassian.net/browse/SCRUM-424) Vai trò Admin                                                                         | Bảng quyền ở BRD 7.12 có test cho từng vai trò                                 | Hôm nay API chỉ phân biệt Chủ nhóm và Thành viên                                                                     |
 | 02/01 | [SCRUM-425](https://project-datn.atlassian.net/browse/SCRUM-425) Người vào sau làm bài còn mở                                                          | Người mới vào thấy và làm được bài đang mở, không thấy bài đã đóng             | Đụng cách chốt danh sách người được giao                                                                             |
 | 05/01 | [SCRUM-178](https://project-datn.atlassian.net/browse/SCRUM-178) Ảnh trong câu hỏi                                                                     | Ảnh hiện ở soạn quiz, làm bài, live, kết quả                                   | Chốt hạn URL ký từ ba giờ, bổ sung ADR-0012 trước ([lý do](../research/tinh-nang-sprint-3-4.md#2-ảnh-trong-câu-hỏi)) |
+| 07/01 | [SCRUM-465](https://project-datn.atlassian.net/browse/SCRUM-465) Sửa web theo quy tắc Nhóm mới                                                         | Người từng bị loại nhập mã thì thấy đang chờ duyệt, không thấy "đã vào nhóm"   | Lên staging trước hoặc cùng lúc với 427                                                                              |
 | 08/01 | [SCRUM-427](https://project-datn.atlassian.net/browse/SCRUM-427) Công khai, Riêng tư, Cộng đồng                                                        | Người ngoài xem được nhóm, nhưng không thấy PIN, câu hỏi, tên hay điểm (AC-82) | Phần lớn nhất. Dùng câu truy vấn riêng cho phản hồi công khai (ADR-0017)                                             |
 | 08/01 | [SCRUM-179](https://project-datn.atlassian.net/browse/SCRUM-179) Hạn nộp                                                                               | Bài tự đóng đúng hạn, kể cả khi API vừa thức dậy                               | Theo [cách quét đã nghiên cứu](../research/tinh-nang-sprint-3-4.md#1-hạn-nộp-tự-động)                                |
 | 08/01 | [SCRUM-439](https://project-datn.atlassian.net/browse/SCRUM-439) Nâng production                                                                       | API không ngủ, có sao lưu, có theo dõi                                         | Chờ duyệt chi phí                                                                                                    |
 | 08/01 | [SCRUM-216](https://project-datn.atlassian.net/browse/SCRUM-216) Đo tải 1000 người                                                                     | Có số đo trên máy chủ thật, ghi vào [đo tải](../testing/load-test.md)          | Đo theo bậc 120, 300, 600, 1000; ở môi trường riêng                                                                  |
 | 08/01 | [SCRUM-464](https://project-datn.atlassian.net/browse/SCRUM-464) Sao lưu mỗi đêm                                                                       | Có bản của hai đêm liền, đã khôi phục được một bản                             | Bản lưu phải mã hoá vì repo công khai                                                                                |
-| 09/01 | [SCRUM-429](https://project-datn.atlassian.net/browse/SCRUM-429) Báo cáo, ẩn nhóm                                                                      | Quản trị nền tảng ẩn được nhóm vi phạm                                         | Phải chờ 427 nên lùi hạn từ 08/01                                                                                    |
+| 09/01 | [SCRUM-429](https://project-datn.atlassian.net/browse/SCRUM-429) Báo cáo, ẩn nhóm                                                                      | Quản trị nền tảng ẩn được nhóm vi phạm                                         | Làm phần báo cáo trên nhánh riêng trước, ghép khi 427 merge. Hai task phải lên cùng nhau                             |
 | 09/01 | [SCRUM-430](https://project-datn.atlassian.net/browse/SCRUM-430) Bảng tin                                                                              | Thành viên đọc được thông báo, bài mới, phiên live                             | Việc đầu tiên bị cắt nếu trễ                                                                                         |
 | 11/01 | [SCRUM-437](https://project-datn.atlassian.net/browse/SCRUM-437) Chính sách dữ liệu                                                                    | Chủ dự án và giảng viên hướng dẫn duyệt                                        | Bổ sung các mục còn thiếu ở [nghiên cứu mục 6](../research/tinh-nang-sprint-3-4.md#6-dữ-liệu-cá-nhân)                |
 | 12/01 | [SCRUM-436](https://project-datn.atlassian.net/browse/SCRUM-436) Kiểm thử Nhóm                                                                         | e2e chạy đủ bốn vai trò                                                        | Viết e2e cùng lúc với 424, 427, không để dồn                                                                         |
@@ -64,7 +105,16 @@ flowchart LR
 
 Cắt theo thứ tự: bảng tin (430), ảnh câu hỏi (178), hạn nộp (179). **Không cắt** sao lưu, đo tải và nghiệm thu.
 
-Cắt phần nào thì phải ẩn giao diện của phần đó trước 15/01, vì các màn đã có sẵn trong `main`.
+Quyết ngay tại bốn mốc dưới đây, không chờ tới 14/01:
+
+| Mốc                 | Nếu                       | Thì                                                                                                     |
+| ------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Tối Thứ Hai 04/01   | 424 chưa merge            | Bỏ bảng tin (430) khỏi v1.0; người đang giữ 430 chuyển sang phụ 424 hoặc 427                            |
+| Tối Thứ Năm 07/01   | 425 hoặc 178 chưa merge   | Bỏ ảnh câu hỏi (178) khỏi v1.0. 425 chưa merge thì bỏ luôn hạn nộp (179), vì 179 xây trên phần này      |
+| Tối Thứ Sáu 08/01   | Đo tải không đạt          | Nâng gói máy chủ, sửa điểm nghẽn, đo lại Thứ Hai 11/01. Vẫn không đạt thì lùi v1.0                      |
+| Chiều Thứ Bảy 09/01 | 427 hoặc 429 chưa chạy ổn | **Đề xuất, chờ chủ dự án quyết:** v1.0 chỉ có nhóm vào bằng mã; ẩn Cộng đồng, nhóm Công khai và xin vào |
+
+Cắt phần nào thì phải ẩn giao diện của phần đó trước 15/01, vì các màn đã có sẵn trong `main`. Phần bị cắt chuyển sang tuần đầu Sprint 4.
 
 ## Dễ vấp
 

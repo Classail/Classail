@@ -2,11 +2,13 @@
 
 Kế hoạch làm tiếp Classail sau đợt chuẩn hoá tài liệu ngày 30/12/2026. **Chủ dự án duyệt ngày 31/12/2026**, Jira đã cập nhật theo. Các việc trong bảng "Chủ dự án cần quyết" vẫn chờ câu trả lời riêng.
 
-| Tài liệu                                          | Trả lời câu hỏi                                          |
-| ------------------------------------------------- | -------------------------------------------------------- |
-| [Sprint 3](sprint-3.md)                           | Còn việc gì, làm theo thứ tự nào, khi nào phát hành v1.0 |
-| [Sprint 4](sprint-4.md)                           | Sau v1.0 làm gì, tính năng nào cần chốt trước            |
-| [Nghiên cứu](../research/tinh-nang-sprint-3-4.md) | Vì sao chọn cách làm đó, nguồn ở đâu                     |
+| Tài liệu                                          | Trả lời câu hỏi                                                        |
+| ------------------------------------------------- | ---------------------------------------------------------------------- |
+| [Sprint 3](sprint-3.md)                           | Mục tiêu từng tuần, thứ tự làm, trễ thì cắt gì, khi nào phát hành v1.0 |
+| [Sprint 4](sprint-4.md)                           | Mục tiêu từng tuần sau v1.0, tính năng nào cần chốt trước              |
+| [Nghiên cứu](../research/tinh-nang-sprint-3-4.md) | Vì sao chọn cách làm đó, nguồn ở đâu                                   |
+
+**Thành viên mới vào sprint:** đọc [mục tiêu từng tuần](sprint-3.md#mục-tiêu-từng-tuần) và [cách theo kế hoạch mỗi ngày](sprint-3.md#theo-kế-hoạch-mỗi-ngày) trước, rồi mở task của mình trên Jira.
 
 Tình trạng từng task xem trên [Jira](https://project-datn.atlassian.net/jira/software/projects/SCRUM/boards). Trang này chỉ giữ thứ tự, lý do và mốc.
 
@@ -30,6 +32,7 @@ Trên Jira, Sprint 3 kết thúc 17/01. Sprint 4 đã dời từ 11/01 – 24/01
 | 3   | Công thức điểm đoán từ khoá (RB-86) và điểm giải đấu ([nghiên cứu mục 9](../research/tinh-nang-sprint-3-4.md#9-trò-chơi-và-giải-đấu)) | 18/01 | Trò chơi và giải đấu tiếp tục ẩn                                       |
 | 4   | Trạng thái của chín ADR còn ghi "Đề xuất" dù code đã chạy ([danh sách](../adr/README.md))                                             | 16/01 | Người đọc không biết quyết định nào đang có hiệu lực                   |
 | 5   | Ai nhận SCRUM-436 (kiểm thử Nhóm) thay người đang giữ cả 425 và 179                                                                   | 04/01 | Giữ người hiện tại; trễ 425 thì kéo cả ba                              |
+| 6   | 427 hoặc 429 không kịp 09/01 thì v1.0 có ẩn Cộng đồng, nhóm Công khai và xin vào không ([mốc quyết định](sprint-3.md#trễ-thì-cắt-gì)) | 07/01 | Đề xuất: ẩn, phát hành đúng 15/01 với nhóm vào bằng mã                 |
 
 Đã quyết ngày 31/12/2026: bốn trường hợp biên của Nhóm, ghi ở BRD mục 7.12 (RB-144, RB-158, RB-159) và mục 5.4.
 

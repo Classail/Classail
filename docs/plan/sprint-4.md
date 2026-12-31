@@ -1,6 +1,6 @@
 # Kế hoạch Sprint 4
 
-**18/01 – 30/01/2027.** Chủ dự án duyệt ngày 31/12/2026. Trên Jira mới có SCRUM-212; task cho gói B đến D tạo sau khi chốt quy tắc. Mục tiêu: giữ v1.0 ổn định và bật dần các phần đang ẩn, mỗi lần một phần.
+**18/01 – 30/01/2027.** Chủ dự án duyệt ngày 31/12/2026. Trên Jira mới có SCRUM-212; task cho gói B đến D tạo trước 18/01, sau khi chốt quy tắc. Mục tiêu: giữ v1.0 ổn định và bật dần các phần đang ẩn, mỗi lần một phần.
 
 Kế hoạch này giả định v1.0 phát hành ngày 15/01. Nếu lùi, tuần đầu của Sprint 4 dành cho phần còn thiếu của v1.0.
 
@@ -11,6 +11,27 @@ Kế hoạch này giả định v1.0 phát hành ngày 15/01. Nếu lùi, tuần
 | Sau phát hành | 40%   | Sửa lỗi người dùng báo, buổi thử với người dùng, báo cáo đồ án                          |
 | Tính năng     | 50%   | Các gói A đến D bên dưới, theo thứ tự                                                   |
 | Dọn nợ        | 10%   | Phần "Còn nợ" ở [design](../design/README.md) và [kiến trúc](../architecture/README.md) |
+
+## Mục tiêu từng tuần
+
+Bổ sung ngày 31/12/2026, chờ chủ dự án xem lại. Cách theo dõi hằng ngày giống [Sprint 3](sprint-3.md#theo-kế-hoạch-mỗi-ngày). Phần Sprint 3 bị cắt làm trước mọi dòng dưới đây.
+
+### Tuần 1: 18/01 – 23/01, giữ v1.0 ổn và chốt cái nào làm được
+
+- [ ] Mọi lỗi S1, S2 người dùng báo đều có bản sửa trên production.
+- [ ] AI kiểm duyệt: có số đo trên 100 quiz mẫu, ADR-0010 ghi bật hay không bật (gói A).
+- [ ] Quét tự luận: có số đo bộ nhớ và độ chính xác, đã quyết làm tiếp hay dừng (gói B, bước 1 và 2).
+- [ ] Trò chơi: API và test chạy theo công thức điểm mới (gói C, bước 1 và 2).
+
+### Tuần 2: 25/01 – 30/01, bật từng phần
+
+- [ ] Trò chơi trình chiếu bật trên staging, đã chạy với một lớp thử (gói C).
+- [ ] Người giao gia hạn được cho một người, chỉ người đó thấy hạn mới (gói D).
+- [ ] Quét tự luận: màn quét nhiều trang được duyệt, nếu tuần 1 quyết làm tiếp (gói B).
+- [ ] Phần kỹ thuật của báo cáo đồ án có đủ số đo tải, nghiệm thu và khôi phục lấy từ Sprint 3.
+- [ ] **Thứ Sáu 29/01:** chốt danh sách tính năng bật ở bản phát hành kế tiếp. Phần chưa thử với người dùng thì giữ ẩn.
+
+**Thiếu người thì bỏ theo thứ tự:** B bước 3 và 4, giải đấu ở gói C, hai phần sau của gói D. Không bỏ việc sửa lỗi sau phát hành.
 
 ## Tính năng theo thứ tự
 
