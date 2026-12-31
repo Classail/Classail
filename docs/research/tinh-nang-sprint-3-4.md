@@ -10,7 +10,7 @@ Thu thập ngày 30/12/2026 để dựng [kế hoạch hai sprint](../plan/READM
 | --------------------- | ---------------------------------------------------------------------------------------------- | -------- |
 | Hạn nộp tự động       | Vòng quét mỗi phút trong API, theo mẫu tự luận đang có. Không thêm thư viện hay hàng đợi       | Sprint 3 |
 | Ảnh trong câu hỏi     | Tải lên qua API như ảnh bìa. Phải nới hạn URL ký trước khi viết code                           | Sprint 3 |
-| Nhóm                  | Luật đã chốt gần với các nền tảng lớn. Còn bốn trường hợp biên cần ghi vào BRD                 | Sprint 3 |
+| Nhóm                  | Luật đã chốt gần với các nền tảng lớn. Bốn trường hợp biên đã vào BRD ngày 31/12               | Sprint 3 |
 | Sao lưu               | Gói Free không có sao lưu. Tự xuất mỗi đêm, mã hoá, cất ngoài Supabase; phải thử khôi phục     | Sprint 3 |
 | Tải 1000 người        | Trên máy đạt; chưa có số trên hạ tầng thật. Đo trên một máy chủ lớn hơn trước khi chạy hai bản | Sprint 3 |
 | Dữ liệu cá nhân       | Có luật mới từ 01/01/2026. Chính sách của Classail thiếu vài mục                               | Sprint 3 |
@@ -54,21 +54,21 @@ ADR-0012 ký URL ảnh bìa theo khung giờ, hạn hai giờ tính từ đầu 
 
 ## 3. Nhóm
 
-**Đã chốt:** RB-142 đến RB-149, [ADR-0017](../adr/0017-nhom-vai-tro-va-pham-vi-hien-thi.md), [khung API](../backend/groups.md).
+**Đã chốt:** RB-142 đến RB-149, RB-158, RB-159, [ADR-0017](../adr/0017-nhom-vai-tro-va-pham-vi-hien-thi.md), [khung API](../backend/groups.md).
 
 **Giống các nền tảng khác**
 
 - Người vào sau làm được bài còn mở. Microsoft Teams chỉ giao cho người đang có trong lớp, muốn giao cho người vào sau thì phải bật thêm ([Microsoft](https://support.microsoft.com/en-us/education/assignments/create-an-assignment-in-microsoft-teams)).
 - Chỉ một người có quyền cao nhất. Google Classroom cũng chỉ cho giáo viên chính xoá lớp ([Google](https://support.google.com/edu/classroom/answer/7449476?hl=en)).
 
-**Bốn trường hợp biên nên ghi vào BRD**
+**Bốn trường hợp biên, chủ dự án chốt ngày 31/12/2026**
 
-| Tình huống                           | Nơi khác làm gì                                                                                                                                                                                                           | Classail hiện nay                                      | Đề xuất                                                                    |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Nhóm Riêng tư chuyển sang Công khai  | Facebook cho ba ngày để đổi ý, báo mọi thành viên, nội dung cũ chỉ người cũ xem được ([Meta](https://about.fb.com/news/2025/11/facebook-update-group-admins-flexibility-protecting-member-privacy/))                      | Có hộp xác nhận; bảng tin cũ hiện ra ngay với người lạ | Người ngoài chỉ thấy bài đăng từ lúc chuyển; báo cho thành viên            |
-| Người bị loại vẫn giữ mã nhóm        | Discord có lệnh cấm riêng _(trích đoạn)_                                                                                                                                                                                  | Vào lại ngay bằng mã cũ                                | Loại xong gợi ý đổi mã, hoặc người từng bị loại dùng mã thì phải chờ duyệt |
-| Chủ nhóm rời đi                      | Facebook mời người khác làm admin ([Facebook](https://www.facebook.com/help/1869148786729750)); Google Classroom bắt người nhận chấp nhận trước ([Google](https://support.google.com/edu/classroom/answer/7449476?hl=en)) | Xoá tài khoản thì nhóm lưu trữ (RB-124)                | Chuyển chủ theo mẫu mời rồi chấp nhận, để sau v1.0                         |
-| Nhóm lưu trữ khi còn người chờ duyệt | Không tìm thấy tài liệu rõ ràng                                                                                                                                                                                           | BRD chưa nói                                           | Đóng mọi yêu cầu, báo người xin                                            |
+| Tình huống                           | Nơi khác làm gì                                                                                                                                                                                                           | Classail trước đó                                      | Đã chốt                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Nhóm Riêng tư chuyển sang Công khai  | Facebook cho ba ngày để đổi ý, báo mọi thành viên, nội dung cũ chỉ người cũ xem được ([Meta](https://about.fb.com/news/2025/11/facebook-update-group-admins-flexibility-protecting-member-privacy/))                      | Có hộp xác nhận; bảng tin cũ hiện ra ngay với người lạ | Người ngoài chỉ thấy bài đăng từ lúc chuyển; báo cho thành viên (RB-158) |
+| Người bị loại vẫn giữ mã nhóm        | Discord có lệnh cấm riêng _(trích đoạn)_                                                                                                                                                                                  | Vào lại ngay bằng mã cũ                                | Người từng bị loại dùng mã hoặc link thì phải chờ duyệt (RB-159)         |
+| Chủ nhóm rời đi                      | Facebook mời người khác làm admin ([Facebook](https://www.facebook.com/help/1869148786729750)); Google Classroom bắt người nhận chấp nhận trước ([Google](https://support.google.com/edu/classroom/answer/7449476?hl=en)) | Xoá tài khoản thì nhóm lưu trữ (RB-124)                | Chuyển chủ theo mẫu mời rồi chấp nhận, để sau v1.0 (BRD mục 5.4)         |
+| Nhóm lưu trữ khi còn người chờ duyệt | Không tìm thấy tài liệu rõ ràng                                                                                                                                                                                           | BRD chưa nói                                           | Đóng mọi yêu cầu, báo người xin (RB-144)                                 |
 
 ## 4. Sao lưu và khôi phục
 

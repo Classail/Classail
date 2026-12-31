@@ -63,7 +63,8 @@ Là nhóm góp ý nhiều nhất từ người dùng đối thủ (C01, C03, C21
 - **Canvas, Google Classroom:** trọng tâm vẫn là Moodle đang chạy.
 - **Trò chơi qua PIN** (BR-TEA-18): chờ kết quả của trò chơi trình chiếu.
 - **Tổ chức, xác minh tên miền, phòng thi, thanh toán trực tuyến:** ngoài phạm vi hiện nay.
-- **Chuyển chủ nhóm, ngân hàng câu hỏi, luyện tới khi đạt ngưỡng:** cần nghiên cứu và mã BRD.
+- **Chuyển chủ nhóm:** đã chốt hướng mời rồi chấp nhận (BRD mục 5.4), chưa đặc tả.
+- **Ngân hàng câu hỏi, luyện tới khi đạt ngưỡng:** cần nghiên cứu và mã BRD.
 
 ## Cần có trước ngày 18/01
 

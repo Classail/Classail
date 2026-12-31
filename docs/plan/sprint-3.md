@@ -69,6 +69,7 @@ Cắt phần nào thì phải ẩn giao diện của phần đó trước 15/01,
 
 - **Một người giữ ba việc nối nhau.** SCRUM-425, 179 và 436 đang giao cùng một người. Trễ việc đầu thì kéo cả ba. Nên chuyển 436 cho người khác; chủ dự án chưa chọn ai.
 - **Nhiều PR cùng thêm migration.** Các task API của Nhóm, hạn nộp và ảnh đều đổi schema. Rebase lên `main` rồi mới đặt giờ cho migration; sau mỗi lần merge, chủ dự án chạy `api:db-migrate` cho database dev.
+- **Hai chỗ trên web chưa khớp quy tắc chốt ngày 31/12.** Hộp xác nhận chuyển sang Công khai còn ghi người ngoài xem được cả thông báo đã đăng (RB-158); màn nhập mã chưa có trạng thái đang chờ duyệt cho người từng bị loại (RB-159). Sửa trước khi API của SCRUM-427 lên staging.
 - **Đổi dữ liệu cá nhân thì đổi chính sách.** Lời nhắn khi xin vào nhóm và bảng tin là dữ liệu mới. PR phải sửa trang quyền riêng tư và tăng `LEGAL_TERMS_VERSION`.
 
 ## Điều kiện phát hành v1.0

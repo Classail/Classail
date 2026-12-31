@@ -96,21 +96,21 @@ Trạng thái: ⬜ chưa bắt đầu · 🟨 đang làm (ghi rõ phần đã c�
 
 ## Bổ sung từ Sprint 2 và 3 (05/12 đến 30/12/2026)
 
-| Tính năng                                                    | Mã BRD                             | Trạng thái                                           |
-| ------------------------------------------------------------ | ---------------------------------- | ---------------------------------------------------- |
-| Chống gian lận khi làm bài tự làm                            | BR-28; RB-107, RB-108              | ✅                                                   |
-| Giới hạn thời gian bài tự làm                                | BR-29; RB-109                      | ✅                                                   |
-| Điểm tốc độ trong live, mặc định tắt                         | BR-30; RB-110                      | ✅                                                   |
-| Giải đấu nhiều vòng                                          | BR-31; RB-111 đến RB-113           | ✅ code xong, đang ẩn                                |
-| Trang quản trị riêng                                         | BR-32                              | ✅                                                   |
-| Gói Miễn phí và Cá nhân Pro, không phụ thuộc vai trò tổ chức | BR-39 đến BR-41; RB-122 đến RB-127 | ✅                                                   |
-| Mở phòng chơi từ quiz công khai                              | BR-42, BR-43; RB-128 đến RB-132    | ✅                                                   |
-| Moodle qua LTI 1.3, gói Pro tự khai báo                      | BR-44; RB-136 đến RB-138           | ✅                                                   |
-| Chủ đề phòng live theo mùa và ngày lễ                        | BR-45; RB-139 đến RB-141           | ✅                                                   |
-| Vai trò Chủ nhóm, Admin, Thành viên                          | BR-46; RB-142, RB-143              | 🟨 web xong, chờ API                                 |
-| Nhóm Công khai, Riêng tư; Cộng đồng                          | BR-47, BR-48; RB-144, RB-145       | 🟨 web xong, chờ API                                 |
-| Bảng tin nhóm                                                | BR-49; RB-147                      | 🟨 web xong, chờ API                                 |
-| Báo cáo và ẩn nhóm                                           | RB-148                             | 🟨 web xong, chờ API                                 |
-| Hạn nộp tự động, nhắc trước 24 giờ                           | RB-153, RB-154                     | 🟨 web xong, chờ API                                 |
-| Ảnh trong câu hỏi và lựa chọn                                | RB-155 đến RB-157                  | 🟨 web xong, chờ API                                 |
-| Quét phiếu trắc nghiệm trên web                              | BR-13                              | ✅ code xong, đang ẩn; chưa thử trên điện thoại thật |
+| Tính năng                                                    | Mã BRD                                       | Trạng thái                                           |
+| ------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------- |
+| Chống gian lận khi làm bài tự làm                            | BR-28; RB-107, RB-108                        | ✅                                                   |
+| Giới hạn thời gian bài tự làm                                | BR-29; RB-109                                | ✅                                                   |
+| Điểm tốc độ trong live, mặc định tắt                         | BR-30; RB-110                                | ✅                                                   |
+| Giải đấu nhiều vòng                                          | BR-31; RB-111 đến RB-113                     | ✅ code xong, đang ẩn                                |
+| Trang quản trị riêng                                         | BR-32                                        | ✅                                                   |
+| Gói Miễn phí và Cá nhân Pro, không phụ thuộc vai trò tổ chức | BR-39 đến BR-41; RB-122 đến RB-127           | ✅                                                   |
+| Mở phòng chơi từ quiz công khai                              | BR-42, BR-43; RB-128 đến RB-132              | ✅                                                   |
+| Moodle qua LTI 1.3, gói Pro tự khai báo                      | BR-44; RB-136 đến RB-138                     | ✅                                                   |
+| Chủ đề phòng live theo mùa và ngày lễ                        | BR-45; RB-139 đến RB-141                     | ✅                                                   |
+| Vai trò Chủ nhóm, Admin, Thành viên                          | BR-46; RB-142, RB-143                        | 🟨 web xong, chờ API                                 |
+| Nhóm Công khai, Riêng tư; Cộng đồng                          | BR-47, BR-48; RB-144, RB-145, RB-158, RB-159 | 🟨 web xong, chờ API                                 |
+| Bảng tin nhóm                                                | BR-49; RB-147                                | 🟨 web xong, chờ API                                 |
+| Báo cáo và ẩn nhóm                                           | RB-148                                       | 🟨 web xong, chờ API                                 |
+| Hạn nộp tự động, nhắc trước 24 giờ                           | RB-153, RB-154                               | 🟨 web xong, chờ API                                 |
+| Ảnh trong câu hỏi và lựa chọn                                | RB-155 đến RB-157                            | 🟨 web xong, chờ API                                 |
+| Quét phiếu trắc nghiệm trên web                              | BR-13                                        | ✅ code xong, đang ẩn; chưa thử trên điện thoại thật |
