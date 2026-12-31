@@ -1,5 +1,7 @@
 # Review và chốt Design v2
 
+> **Tài liệu lịch sử, không cập nhật nữa.** Biên bản buổi chốt Design v2 ngày 10/11/2026. Quy tắc hiện hành: [`DESIGN.md`](../../DESIGN.md). Cách thêm màn hình: [README](README.md).
+
 Kịch bản cho buổi review canvas Design v2 và chốt `DESIGN.md` từ bản nháp v0.2 lên v1.0 cùng chủ sản phẩm.
 
 - Canvas: https://claude.ai/artifact/4K2dvcH2knZaUCUCm4wo1J (228 artboard, 5 page theo vai trò; xem [05-claude-design-v2.md](05-claude-design-v2.md)).

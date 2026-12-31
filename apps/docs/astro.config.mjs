@@ -85,6 +85,7 @@ export default defineConfig({
             ...dir('BRD', 'brd'),
             ...dir('SRS', 'srs'),
             ...dir('Tính năng', 'features'),
+            ...dir('Kế hoạch', 'plan'),
             ...dir('Nghiên cứu', 'research'),
           ],
         },
@@ -96,6 +97,7 @@ export default defineConfig({
           label: 'Architecture',
           items: [
             'architecture',
+            'architecture/ban-do-mo-dun',
             'architecture/review-realtime-2026-12-25',
             ...dir('Ứng dụng', 'apps'),
             ...dir('Quyết định kiến trúc (ADR)', 'adr'),

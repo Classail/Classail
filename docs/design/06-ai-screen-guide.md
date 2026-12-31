@@ -1,6 +1,6 @@
 # Hướng dẫn cho AI sinh màn hình mới
 
-Dành cho thành viên dùng AI (Claude Code, Codex, Cursor, Antigravity…) để thêm màn hình phát sinh vào `apps/web` mà không lệch giao diện. Frontend do một người sở hữu; tài liệu này giúp người khác đóng góp màn hình mà người đó chỉ cần review. Nguyên tắc: **AI không vẽ lại giao diện, AI lắp ghép từ bộ thành phần và khung có sẵn.**
+Dành cho thành viên dùng AI (Claude Code, Codex, Cursor, Antigravity…) để thêm màn hình phát sinh vào `apps/web` mà không lệch giao diện. Nguyên tắc: **AI không vẽ lại giao diện, AI lắp ghép từ bộ thành phần và khung có sẵn.**
 
 ## 1. Đưa gì cho AI
 
@@ -9,8 +9,8 @@ Dành cho thành viên dùng AI (Claude Code, Codex, Cursor, Antigravity…) đ�
 | Tệp                                                   | Để làm gì                                                                      |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `DESIGN.md`                                           | Màu theo vai trò, chữ, công thức nút/thẻ, trạng thái, giọng văn, nên/không nên |
-| `apps/web/README.md`                                  | Cấu trúc thư mục, quy ước, cách mock hoạt động                                 |
-| `docs/design/02-mvp-design-restructure.md` §4, §5     | Bản đồ màn hình và ma trận trạng thái bắt buộc                                 |
+| `apps/web/README.md`                                  | Cấu trúc thư mục, quy ước, cách tải dữ liệu                                    |
+| `docs/design/components.md`                           | Chọn component nào, thuộc tính gì                                              |
 | `apps/web/src/routes.ts`                              | Đường dẫn dùng chung (`P.xxx`)                                                 |
 | Một màn hình tương tự trong `apps/web/src/screens/**` | Làm mẫu về bố cục và cách viết (xem bảng §4)                                   |
 | Đoạn BRD liên quan (mã BR/RB/AC)                      | Quy tắc nghiệp vụ; AI không được thêm tính năng ngoài BRD §5.1                 |
@@ -22,66 +22,75 @@ Thay phần trong ngoặc vuông. Giữ nguyên các dòng ràng buộc.
 ```text
 Thêm màn hình [mã và tên, ví dụ T-13 Chi tiết người học trong lớp] cho apps/web.
 
-Ngữ cảnh: đọc DESIGN.md, apps/web/README.md và apps/web/src/screens/teacher/Classes.tsx
-(làm mẫu bố cục). Quy tắc nghiệp vụ: [dán BR/RB liên quan].
+Ngữ cảnh: đọc DESIGN.md, docs/design/components.md, apps/web/README.md và
+apps/web/src/screens/groups/Groups.tsx (làm mẫu bố cục). Quy tắc nghiệp vụ: [dán BR/RB liên quan].
 
 Yêu cầu:
 - Người dùng: [Tài khoản thường | Khách | Quản trị tổ chức]; dùng khung [PageShell | LearnerShell | GuestShell | HostShell | PublicShell | OrgShell].
 - Nội dung: [liệt kê khối, bảng, hành động; nút chính là gì].
-- Dữ liệu: dùng store ở apps/web/src/mock/store.ts; nếu thiếu thì thêm hành động nhỏ vào store và dữ liệu vào seed.ts.
+- Dữ liệu: gọi API qua api() và useApiQuery của @classail/web-core, kiểu lấy từ @classail/contracts; endpoint: [đường dẫn ở docs/backend/rest-api.md]. Không dùng apps/web/src/mock.
 - Đủ trạng thái: rỗng, đang tải, lỗi [và mất kết nối | đã khoá | không có quyền nếu áp dụng].
 - Đường dẫn: thêm vào routes.ts, đặt màn hình ở screens/[nhóm]/ và gắn route bằng page.tsx trong src/app/ (nhóm (app) nếu cần đăng nhập).
 
 Ràng buộc:
 - Chỉ dùng thành phần ở libs/shared/ui (import từ '@classail/ui') và khung ở apps/web/src/shells; không viết hex, không emoji, không thư viện UI mới.
 - Chữ trên nút màu là màu mực; nhãn lựa chọn A–D là chữ cái trong viên tròn; không hiện đúng/sai/điểm cho người học trước khi công bố.
+- Chữ hiển thị đặt trong defineMessages (tiếng Việt và tiếng Anh), không viết cứng trong màn hình.
 - Copy tiếng Việt theo DESIGN.md §8 (câu chủ động, sentence case, không viết hoa toàn bộ).
 - Điều hướng (Link, useNavigate, useParams, useSearchParams) import từ '@classail/web-core/router'; mọi tệp màn hình bắt đầu bằng 'use client'.
-- Chạy: pnpm nx typecheck @classail/web, pnpm nx lint @classail/web, pnpm nx build @classail/web.
+- Chạy: pnpm nx typecheck @classail/web, pnpm nx lint @classail/web, pnpm nx build @classail/web,
+  pnpm nx run @classail/web:check-i18n.
 Trả về: danh sách tệp đã thêm/sửa và cách mở màn hình để kiểm tra.
 ```
 
 ## 3. Giải phẫu một màn hình
 
-Mọi màn hình có dữ liệu máy chủ theo cùng một khuôn (rút gọn từ `screens/teacher/Classes.tsx`):
+Mọi màn hình có dữ liệu máy chủ theo cùng một khuôn (rút gọn từ `screens/groups/Groups.tsx`):
 
 ```tsx
-export default function Classes() {
+'use client';
+
+export default function Groups() {
   const me = useMe();
-  const classes = useStore((s) => s.classes); // chọn dữ liệu GỐC từ store
-  const mine = useMemo(
-    () => classes.filter((c) => c.ownerId === me?.id),
-    [classes, me],
-  );
-  const q = useMockQuery(mine, { isEmpty: (d) => d.length === 0 }); // mô phỏng tải/lỗi/rỗng
+  const t = useT(eGroups); // chữ hai ngôn ngữ, không viết cứng
+  const q = useApiQuery(['groups', me?.id], loadGroups, { enabled: !!me });
+  const managed = q.data?.managed ?? [];
 
   return (
-    <PageShell title="Lớp" actions={<Button icon={Plus}>Tạo lớp</Button>}>
+    <PageShell
+      title={t('title')}
+      actions={
+        <Button to={P.groupNew} icon={Plus}>
+          {t('create')}
+        </Button>
+      }
+    >
       <Gate
         state={q.state}
         retry={q.retry}
+        apiError={q.error}
+        error={{ title: t('loadFailed') }}
         loading={<SkelCards n={3} />}
-        error={{ title: 'Không tải được danh sách lớp' }}
-        empty={
-          <Card>
-            <EmptyState
-              icon={Users}
-              title="Chưa có lớp nào"
-              text="Tạo lớp để có mã tham gia…"
-            />
-          </Card>
-        }
       >
-        {/* nội dung khi có dữ liệu */}
+        {managed.length === 0 ? (
+          <EmptyState
+            illustration={<IllNoClasses />}
+            title={t('managedEmptyTitle')}
+            text={t('managedEmpty')}
+          />
+        ) : (
+          <GroupList items={managed} />
+        )}
       </Gate>
     </PageShell>
   );
 }
 ```
 
-Quy tắc cho store (zustand v5): **không** viết bộ chọn trả về mảng/đối tượng mới như `useStore((s) => s.x.filter(...))`; chọn `s.x` rồi lọc bằng `useMemo` ở component. Làm sai sẽ gặp lỗi "getSnapshot should be cached" và trang trắng.
-
-Màn hình mẫu dựng trước khi có §7, nên có thể còn chỗ chưa đạt. Chép bố cục từ mẫu, nhưng chữ và thành phần thì đối chiếu §7, không chép nguyên.
+- Khoá của `useApiQuery` có id tài khoản, để đổi tài khoản không thấy dữ liệu của người trước.
+- Hàm tải (`loadGroups`) đặt trong tệp `data.ts` cạnh màn hình, gọi `api()`.
+- Quyền do API quyết định. Web ẩn nút cho gọn, không dựa vào đó để bảo vệ dữ liệu.
+- Màn cũ có thể còn chỗ chưa đạt §7. Chép bố cục từ mẫu, còn chữ và component thì đối chiếu §7.
 
 ## 4. Chọn khung, mẫu và thành phần
 
@@ -95,18 +104,18 @@ Màn hình mẫu dựng trước khi có §7, nên có thể còn chỗ chưa đ
 | Chiếu cho cả phòng                         | `HostShell` (nền tối)                | `live/HostLive.tsx`                                   |
 | Đăng nhập, lỗi, trang đơn                  | `PublicShell`                        | `common/AuthPages.tsx`                                |
 
-Thành phần ở `libs/shared/ui` (import từ `@classail/ui`): `Button` (primary, secondary, ghost, danger, success, purple, info; `size` sm/md/lg; `icon`; `to`), `TextField`, `TextArea`, `SelectField`, `Radio`, `Switch`, `StatusBadge`, `RoleBadge`, `Notice`, `OfflineBanner`, `SaveIndicator`, `EmptyState`, `ErrorState`, `Skel*`, `Card`, `Stat`, `Tabs`, `Chip`, `ProgressBar`, `Dialog`, `Choice` (A–D), `HostChoice`, `QrCard`, `Avatar`/`AvatarFace`, `toast`. Icon: `lucide-react` qua `Ic`. Màu: biến CSS (`var(--ink)`, `var(--c-primary)`…) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`).
+Component và cách chọn: [danh mục component](components.md). Icon: `lucide-react` qua `Ic`. Màu: biến CSS (`var(--ink)`, `var(--c-primary)`…) hoặc lớp Tailwind đã ánh xạ (`text-ink`, `bg-c-primary`).
 
 ## 5. Trạng thái bắt buộc
 
-Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời hành động), **đang tải** (skeleton, không spinner toàn trang), **lỗi** (chuyện gì và làm gì tiếp, nút Thử lại). Thêm khi áp dụng: **mất kết nối** (`useDemo().offline` + `OfflineBanner`, nút gửi bị khoá), **đã khoá** (hết giờ, đã nộp, đã đóng), **không có quyền** (`Navigate` tới `P.forbidden`, RB-19). Bảng **Demo** ở góc phải dưới của app ép các trạng thái này để kiểm tra từng màn.
+Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời hành động), **đang tải** (skeleton, không spinner toàn trang), **lỗi** (chuyện gì và làm gì tiếp, nút Thử lại). Thêm khi áp dụng: **mất kết nối** (`OfflineBanner`, nút gửi bị khoá), **đã khoá** (hết giờ, đã nộp, đã đóng), **không có quyền** (`Navigate` tới `P.forbidden`, RB-19).
 
 ## 6. Đăng ký màn hình
 
 1. Thêm đường dẫn vào `apps/web/src/routes.ts` (hàm khi có tham số, kèm chú thích mã màn hình). URL và tham số truy vấn viết tiếng Anh, chữ thường, nối bằng gạch ngang, ví dụ `/groups/[classId]`, `/learn/join-class?code=`.
 2. Tạo tệp trong `apps/web/src/screens/<nhóm>/` (common, groups, teacher, live, learner, admin), dòng đầu là `'use client';`.
 3. Gắn route: tạo `apps/web/src/app/(public)/<đường-dẫn>/page.tsx` cho trang công khai hoặc `apps/web/src/app/(app)/<đường-dẫn>/page.tsx` cho trang cần đăng nhập (nhóm `(app)` đã bọc `RequireAuth`). Màn của tài khoản thường đặt dưới `groups/`, `quizzes/`, `activities/`, `teacher/`, `learn/` (layout bọc `RequireRegularAccount`, tài khoản Quản trị không mở được); màn của Quản trị ở `org/members`, `org/invite` (`RequireOrgAdmin`). Màn quản trị nền tảng không đặt ở web mà ở `apps/admin/src/app/(admin)/platform/` (`apps/admin/README.md`); tham số động đặt tên đúng như màn hình đọc, ví dụ `[classId]`. `page.tsx` chỉ import và render màn hình, ví dụ `import Groups from '@/screens/groups/Groups'; export default function Page() { return <Groups />; }`.
-4. Dữ liệu thiếu thì thêm vào `mock/types.ts`, `mock/seed.ts`, `mock/store.ts` (hành động nhỏ, có tên động từ). Quy tắc nghiệp vụ nằm trong hành động của store, không rải trong giao diện: khi có API NestJS, thân hành động đó được thay bằng lời gọi `fetch`.
+4. Thêm tên trang vào `ROUTE_TITLES` (`lib/pageTitle.ts`) và `messages/page-titles.ts`; trang không công khai thêm đầu địa chỉ vào `PRIVATE_PATHS` (`lib/siteMetadata.ts`). Test báo đỏ nếu thiếu.
 5. Liên kết từ màn hình khác dùng `P.xxx`, không viết chuỗi cứng.
 6. Điều hướng và tham số dùng `@classail/web-core/router` (`Link to=…`, `useNavigate`, `useParams`, `useSearchParams`, `Navigate`), không import trực tiếp `next/navigation`: tệp này là bộ chuyển giữa API quen thuộc và Next.js App Router.
 7. Mọi tệp màn hình, thành phần dùng hook phải có dòng đầu `'use client';`.
@@ -114,7 +123,7 @@ Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời h
 ## 7. Danh sách kiểm tra chống lệch giao diện
 
 - [ ] Chỉ dùng thành phần ở `ui/` và khung ở `shells/`; không có hex, `style` màu cứng, emoji, gradient, bóng mờ.
-- [ ] Nút chính một cái mỗi màn, theo màu vai trò; chữ trên nút màu là mực; nút chính ở góc dưới phải (desktop) hoặc đáy trải rộng (mobile).
+- [ ] Nút chính một cái mỗi màn, là nút nổi; nút khác phẳng; nút chính ở góc dưới phải (desktop) hoặc đáy trải rộng (mobile).
 - [ ] Lựa chọn A–D dùng `Choice`: chữ cái trong viên tròn, cách nhau 20px; không nhân vật ở màn đang trả lời; không đúng/sai/điểm trước công bố.
 - [ ] Trạng thái bằng nhãn chữ đúng thuật ngữ (`StatusBadge`), lỗi có chữ và icon, không chỉ màu.
 - [ ] Thuật ngữ: Quiz, Phiên trực tiếp, Bài được giao, Lớp, Lượt làm, Người tham gia, Người học; không "người chơi", "học viên", "học sinh"; không mã BRD trong chữ hiển thị.
@@ -126,25 +135,4 @@ Mỗi màn hình có dữ liệu máy chủ có đủ: **rỗng** (lời mời h
 
 ## 8. Sau khi có màn hình mới
 
-Làm tiếp theo quy trình "Thêm một màn hình mới" ở [`docs/design/README.md`](README.md): thêm artboard lên canvas, cập nhật số liệu ở `DESIGN.md`, `02` và `05`, mở PR có ảnh 360px và 1280px để chủ sản phẩm hoặc người phụ trách design review theo §7.
-
-## 9. Kết quả dùng thử
-
-Không bắt buộc: ngày 10/11/2026 chủ sản phẩm bỏ tiêu chí hai thành viên thử, gói hướng dẫn được coi là xong khi có `DESIGN.md` §10 và tài liệu này. Bảng dưới để ghi lần thử khi có, giúp phát hiện chỗ gói còn thiếu. Một kết quả tốt là đạt §7 với **không quá 3 chỗ sửa tay**.
-
-Cách thử:
-
-1. Chủ dự án chọn một màn hình chưa có trong `02` §4 nhưng nằm trong BRD §5.1, viết yêu cầu một đoạn (mục đích, dữ liệu, trạng thái cần có) và gửi giống hệt cho hai người.
-2. Mỗi người làm riêng trên nhánh của mình: đưa ngữ cảnh theo §1, dùng prompt §2, không xem kết quả của người kia.
-3. Đếm **chỗ sửa tay**: mỗi lần tự sửa code AI sinh ra để đạt một mục của §7 tính là một chỗ (đổi thành phần, sửa thuật ngữ, thêm trạng thái thiếu, bỏ màu cứng…). Lần nhờ AI sửa tiếp bằng prompt không tính.
-4. Người review chấm từng mục §7 trên bản cuối, chụp 360px và 1280px.
-5. Mục nào hay bị sửa tay thì bổ sung vào §1, §2 hoặc §7, rồi ghi ở cột cuối.
-
-Yêu cầu màn hình dùng để thử (chủ dự án chọn ngày 10/11/2026):
-
-> **T-13 Chi tiết người học trong lớp** (Giáo viên, `PageShell`). Mở từ tên người học trong roster của T-12. Hiện: tên, lớp, ngày vào lớp; số liệu tổng (bài được giao, lượt đã chốt, độ chính xác trung bình của các bài đã đóng, số phiên trực tiếp đã tham gia); bảng bài được giao cho người này (trạng thái bài, trạng thái lượt làm, điểm và độ chính xác chỉ khi bài đã đóng, RB-16); bảng phiên trực tiếp của lớp (đã tham gia hay không, điểm khi phiên đã kết thúc). Đủ trạng thái rỗng, đang tải, lỗi, không có quyền (không phải chủ lớp hoặc người không thuộc lớp, RB-19). Dữ liệu lấy từ store, không thêm hành động mới. Căn cứ: BR-CLS-02, BR-06.
-
-| Ngày       | Người thử                         | Công cụ AI                        | Số lần nhờ AI sửa | Chỗ sửa tay (số, liệt kê)                                                                                  | Mục §7 chưa đạt | PR hoặc nhánh                                                                            | Đạt (≤ 3 chỗ, đủ §7) | Đã bổ sung vào gói                                                       |
-| ---------- | --------------------------------- | --------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------ |
-| 10/11/2026 | Claude Code (agent AI, lần thử 1) | Claude Opus 5.5 trong Claude Code | 0                 | 2: hai nhãn số đếm dùng dấu "·" ("Bài được giao · 4") theo mẫu T-12, sai §7; đổi thành "Bài được giao (4)" | Không           | Nhánh `docs/SCRUM-1-SCRUM-73-SCRUM-98-chot-tai-lieu`, `screens/teacher/ClassLearner.tsx` | Đạt (2 chỗ, đủ §7)   | §3 thêm lưu ý: màn mẫu có thể chưa đạt §7, đối chiếu §7 thay vì chép mẫu |
-|            |                                   |                                   |                   |                                                                                                            |                 |                                                                                          |                      |                                                                          |
+Làm tiếp bước 6 và 7 của quy trình "Thêm một màn hình" ở [README](README.md). Component mới hay đổi thuộc tính thì cập nhật [danh mục component](components.md) trong cùng PR.

@@ -49,9 +49,20 @@ const TREE = [
   },
   { title: 'BRD v1.0 (hiện hành)', src: 'docs/brd/IAP_BRD_MVP_v1.0.md' },
   {
+    title: 'Kế hoạch Sprint 3 và 4',
+    src: 'docs/plan/README.md',
+    children: [
+      { src: 'docs/plan/sprint-3.md' },
+      { src: 'docs/plan/sprint-4.md' },
+      { src: 'docs/research/tinh-nang-sprint-3-4.md' },
+    ],
+  },
+  {
     title: 'Kiến trúc',
     src: 'docs/architecture/README.md',
     children: [
+      { src: 'docs/architecture/ban-do-mo-dun.md' },
+      { title: 'Các quyết định kiến trúc', src: 'docs/adr/README.md' },
       { src: 'docs/adr/0001-stack-do-an.md' },
       { src: 'docs/adr/0002-kien-truc-backend.md' },
       { src: 'docs/adr/0003-realtime-live.md' },

@@ -2,7 +2,7 @@
 
 - Ngày: 25/12/2026
 - Trạng thái: **đề xuất** (mô hình nghiệp vụ và màn hình chủ dự án đã duyệt 25/12; phần kỹ thuật chờ duyệt cùng PR đầu tiên của từng đợt)
-- Căn cứ: BRD v1.0 mục 7.12 (BR-46 đến BR-49, RB-142 đến RB-149); sửa quyết định 1 của [ADR-0015](0015-quyen-theo-goi-va-lms-tu-khai-bao.md)
+- Căn cứ: BRD v1.0 mục 7.12 (BR-46 đến BR-49, RB-142 đến RB-149, RB-158, RB-159); sửa quyết định 1 của [ADR-0015](0015-quyen-theo-goi-va-lms-tu-khai-bao.md)
 
 ## Bối cảnh
 
@@ -16,14 +16,14 @@ Ba ràng buộc:
 
 ## Quyết định
 
-1. **Giữ bảng `classes` và `class_members`, không tạo bảng nhóm mới.** Tên kỹ thuật vẫn là `class`; chỉ giao diện và BRD gọi là nhóm. `class_members` thêm cột vai trò (Admin, Thành viên). Chủ nhóm vẫn là `classes.owner_id`, không có dòng trong `class_members`, nên không thể có hai chủ hay mất chủ.
+1. **Giữ bảng `classes` và `class_members`, không tạo bảng nhóm mới.** Tên kỹ thuật vẫn là `class`; chỉ giao diện và BRD gọi là nhóm. `class_members` thêm cột vai trò (Admin, Thành viên) và dấu tự rời hay bị loại (RB-159, bổ sung 31/12). Chủ nhóm vẫn là `classes.owner_id`, không có dòng trong `class_members`, nên không thể có hai chủ hay mất chủ.
 2. **Kiểm quyền ở một chỗ.** Một hàm trả vai trò của người gọi trong lớp (`OWNER`, `ADMIN`, `MEMBER`, `OUTSIDER`) và một bảng thao tác → vai trò được phép, chép từ bảng quyền của mục 7.12. Mọi mô-đun gọi hàm này thay cho phép so `ownerId` của lớp. Với bài và phiên live của lớp: xem thì cần Chủ nhóm hoặc Admin, sửa và đóng thì cần Chủ nhóm hoặc người giao (RB-143). Quiz, bài giao bằng link và live mở vẫn chỉ xét chủ của chính đối tượng đó.
 3. **Gói luôn xét ở chủ lớp**, kể cả khi Admin thao tác. Hàm kiểm gói của ADR-0015 đã nhận chỗ chứa của lớp nên không đổi.
 4. **Người vào sau: thêm vào danh sách được giao, không bỏ danh sách.** Khi một người thành thành viên, cùng giao dịch đó thêm họ vào `assignment_recipients` của các bài đang mở. Mở lại bài cũng thêm người còn thiếu. Người bị loại vẫn còn trong danh sách, nên kết quả cũ và mẫu số báo cáo giữ nguyên.
 5. **Người ngoài đọc qua đường riêng.** Cộng đồng và trang giới thiệu nhóm có endpoint và kiểu phản hồi riêng, chỉ chọn đúng các trường ở RB-145. Không dùng lại phản hồi của thành viên rồi xoá bớt trường.
 6. **Loại nhóm dùng lại cột `kind`.** Migration chuyển mọi giá trị `GROUP` thành `CLASS`. Các loại sau thêm giá trị enum khi làm tới; API từ chối loại chưa mở.
 7. **Mặc định an toàn khi migration chạy.** Lớp đang có nhận Riêng tư và chưa hiện trong Cộng đồng; mọi dòng thành viên nhận vai trò Thành viên.
-8. **Bảng tin là một bảng riêng**, mỗi dòng hoặc là thông báo có chữ, hoặc trỏ tới một bài hay phiên live. Trạng thái (đang mở, đã công bố) đọc từ bài và phiên lúc hiển thị, không chép vào bảng tin. Hoạt động có trước khi có bảng tin không được thêm ngược.
+8. **Bảng tin là một bảng riêng**, mỗi dòng hoặc là thông báo có chữ, hoặc trỏ tới một bài hay phiên live. Trạng thái (đang mở, đã công bố) đọc từ bài và phiên lúc hiển thị, không chép vào bảng tin. Lớp giữ thời điểm chuyển sang Công khai gần nhất; người ngoài chỉ đọc mục tạo từ đó (RB-158, bổ sung 31/12). Hoạt động có trước khi có bảng tin không được thêm ngược.
 9. **Đường dẫn mới, địa chỉ cũ chuyển hướng.** Trang nhóm là `/groups/[id]`, quiz là `/quizzes`. Địa chỉ `/teacher/...` và `/learn/...` chuyển hướng sang trang mới, vì đã có trong email, thông báo và hoạt động LMS.
 
 ## Phương án đã cân nhắc
