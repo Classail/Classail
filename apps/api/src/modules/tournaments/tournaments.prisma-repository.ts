@@ -8,6 +8,7 @@ import {
   readAnswerValue,
 } from '@classail/contracts';
 import type {
+  ClassMemberRole,
   Prisma,
   Tournament,
   TournamentParticipant,
@@ -243,9 +244,13 @@ export class TournamentsPrismaRepository implements TournamentsRepository {
     });
   }
 
-  async isClassMember(classId: string, accountId: string): Promise<boolean> {
+  async isClassMember(
+    classId: string,
+    accountId: string,
+    role?: ClassMemberRole,
+  ): Promise<boolean> {
     const found = await this.prisma.db.classMember.findFirst({
-      where: { classId, accountId, removedAt: null },
+      where: { classId, accountId, removedAt: null, ...(role && { role }) },
       select: { accountId: true },
     });
     return found !== null;

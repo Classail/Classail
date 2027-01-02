@@ -156,7 +156,12 @@ class FakeRepo implements LtiRepository {
     title: 'Ngăn xếp và hàng đợi',
     status: 'OPEN',
     classId: CLASS,
-    classroom: { orgId: SPACE, orgSuspended: false, archived: false },
+    classroom: {
+      orgId: SPACE,
+      orgSuspended: false,
+      archived: false,
+      managerIds: [HA],
+    },
   };
   links: {
     id: string;
@@ -878,6 +883,7 @@ describe('handleLaunch và redeem', () => {
             orgId: SPACE,
             orgSuspended: false,
             archived: false,
+            managerIds: [HA],
             ...why,
           },
         };
@@ -887,6 +893,16 @@ describe('handleLaunch và redeem', () => {
       expect(ctx.repo.members).toEqual([]);
     },
   );
+
+  it('Admin của nhóm mở bài từ LMS: không thành người học (RB-142)', async () => {
+    const ctx = makeService();
+    remember(ctx);
+    ctx.repo.assignment!.classroom!.managerIds.push(MINH);
+    await launch(ctx);
+    expect(ctx.repo.classMembers).toEqual([]);
+    expect(ctx.repo.recipients).toEqual([]);
+    expect(ctx.repo.members).toEqual([]);
+  });
 
   it('bài giao bằng link hay bài đã đóng: không thêm vào lớp hay danh sách được giao', async () => {
     const ctx = makeService();

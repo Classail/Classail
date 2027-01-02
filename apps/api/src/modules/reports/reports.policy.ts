@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
+  type ClassAccessRef,
+  canInClass,
+  classRoleOf,
   requireOrgNotSuspended,
-  requireOwner,
+  requireViewActivity,
 } from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';
 import type {
@@ -25,14 +28,17 @@ export type LeaderboardViewer =
 @Injectable()
 export class ReportsPolicy {
   /**
-   * Một dòng (đã làm): chỉ chủ phiên live hoặc chủ bài giao xem báo cáo đầy đủ và xuất CSV (RB-19, BR-TEA-08).
-   * Sai thì NOT_OWNER. Hoạt động của lớp đang bị khoá thì ORG_SUSPENDED (RB-116), như bảng điểm của lớp.
+   * Xem báo cáo đầy đủ và xuất CSV: Chủ nhóm và Admin với mọi hoạt động của nhóm; ngoài lớp chỉ người tạo (RB-19,
+   * RB-143, BR-TEA-08). Sai thì NOT_OWNER. Hoạt động của lớp đang bị khoá thì ORG_SUSPENDED (RB-116), như bảng điểm của lớp.
    */
-  assertOwner(
+  assertCanView(
     user: AuthUser,
-    activity: { ownerId: string; classroom?: { orgId: string } | null },
+    activity: {
+      ownerId: string;
+      classroom?: (ClassAccessRef & { orgId: string }) | null;
+    },
   ): void {
-    requireOwner(user, activity.ownerId);
+    requireViewActivity(user, activity);
     if (activity.classroom)
       requireOrgNotSuspended(user, activity.classroom.orgId);
   }
@@ -49,7 +55,7 @@ export class ReportsPolicy {
 
   /**
    * Xác định người xem leaderboard (RB-29, AC-14). Thứ tự kiểm tra:
-   * - `user` là chủ phiên (user.id = ownerId) → HOST, thấy toàn bộ;
+   * - `user` là người mở phiên, Chủ nhóm hoặc Admin của nhóm (RB-143) → HOST, thấy toàn bộ;
    * - `tokenHash` (hashToken của X-Participant-Token) trùng tokenHash của một người tham gia → PARTICIPANT;
    * - không có token nhưng `user` trùng accountId của một người tham gia → PARTICIPANT;
    * - người tìm được đã bị mời ra (kickedAt khác null) → PARTICIPANT_KICKED;
@@ -58,6 +64,7 @@ export class ReportsPolicy {
    */
   resolveLeaderboardViewer(
     session: Pick<LiveSession, 'ownerId'> & {
+      classroom?: ClassAccessRef | null;
       participants: Pick<
         LiveParticipant,
         'id' | 'accountId' | 'tokenHash' | 'kickedAt'
@@ -66,7 +73,12 @@ export class ReportsPolicy {
     user: AuthUser | undefined,
     tokenHash: string | undefined,
   ): LeaderboardViewer {
-    if (user && user.id === session.ownerId) {
+    if (
+      user &&
+      (user.id === session.ownerId ||
+        (session.classroom &&
+          canInClass(classRoleOf(user, session.classroom), 'viewResults')))
+    ) {
       return { role: 'HOST' };
     }
     let participant: (typeof session.participants)[number] | undefined;

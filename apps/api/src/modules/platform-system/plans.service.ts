@@ -58,6 +58,7 @@ const FALLBACK_ORG_PLAN: EffectivePlan = {
     maxConcurrentLive: 5,
     aiCallsPerMonth: 2000,
     maxLms: 0,
+    maxAdmins: 1,
   },
 };
 /** Dự phòng khi database chưa có gói "personal-free" (bằng gói của migration 20261223200000). */
@@ -71,6 +72,7 @@ const FALLBACK_FREE_PLAN: EffectivePlan = {
     maxConcurrentLive: 0,
     aiCallsPerMonth: 0,
     maxLms: 0,
+    maxAdmins: 1,
   },
 };
 
@@ -122,6 +124,7 @@ function limitsOf(plan: Plan): Required<PlanLimits> {
     maxConcurrentLive: plan.maxConcurrentLive,
     aiCallsPerMonth: plan.aiCallsPerMonth,
     maxLms: plan.maxLms,
+    maxAdmins: plan.maxAdmins,
   };
 }
 
@@ -220,6 +223,7 @@ export class PlansService {
       maxConcurrentLive: dto.limits.maxConcurrentLive,
       aiCallsPerMonth: dto.limits.aiCallsPerMonth,
       maxLms: dto.limits.maxLms ?? 0,
+      maxAdmins: dto.limits.maxAdmins ?? 1,
       priceNote: dto.priceNote ?? null,
     });
     this.audit(user.id, 'plan.create', row.id, null);
@@ -248,6 +252,7 @@ export class PlansService {
       'maxConcurrentLive',
       'aiCallsPerMonth',
       'maxLms',
+      'maxAdmins',
     ] as const) {
       const value = dto.limits?.[key];
       if (value !== undefined) data[key] = value;
@@ -395,6 +400,28 @@ export class PlansService {
     if (plan.features.includes(feature)) return;
     if (access === 'read' && readOnlyFeatures.includes(feature)) return;
     throw this.featureRequired(feature, org.kind === 'PERSONAL');
+  }
+
+  /**
+   * Gói đang có hiệu lực của chỗ chứa nhóm: tính năng để web hiện đúng cho cả Admin, và hạn mức Admin mỗi nhóm
+   * (RB-142). Luôn là gói của Chủ nhóm, không phải của người gọi. Không kiểm quyền: nơi gọi đã kiểm.
+   */
+  async classPlanOf(orgId: string): Promise<{
+    name: string;
+    features: PlanFeature[];
+    readOnlyFeatures: PlanFeature[];
+    adminLimit: number;
+  }> {
+    const { plan, readOnlyFeatures } = await this.resolve(
+      orgId,
+      this.clock.now(),
+    );
+    return {
+      name: plan.name,
+      features: plan.features,
+      readOnlyFeatures,
+      adminLimit: plan.limits.maxAdmins,
+    };
   }
 
   /**

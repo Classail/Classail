@@ -96,6 +96,16 @@ Authorization: Bearer {{teacherToken}}
 GET {{baseUrl}}/classes/{{classId}}/members
 Authorization: Bearer {{teacherToken}}
 
+### Đặt Admin (RB-142), chỉ Chủ nhóm; gửi "MEMBER" để thôi Admin. Chốt lượt đang làm dở của người này trong lớp
+# Quá số Admin của gói: 422 PLAN_LIMIT_REACHED. Chưa kích hoạt tài khoản: 422 CLASS_MEMBER_NOT_ACTIVATED.
+PUT {{baseUrl}}/classes/{{classId}}/members/{{memberAccountId}}/role
+Authorization: Bearer {{teacherToken}}
+Content-Type: application/json
+
+{
+  "role": "ADMIN"
+}
+
 ### Tải file mẫu CSV nhập sinh viên vào lớp (F11, SCRUM-146)
 GET {{baseUrl}}/classes/members/template
 Authorization: Bearer {{teacherToken}}
@@ -163,6 +173,10 @@ Content-Type: application/json
 
 ### Lớp của tôi (người học)
 GET {{baseUrl}}/me/classes
+Authorization: Bearer {{learnerToken}}
+
+### Rời nhóm (204, RB-142). Rời thật khỏi lớp mẫu; vào lại bằng mã ở request phía trên
+DELETE {{baseUrl}}/me/classes/{{classId}}
 Authorization: Bearer {{learnerToken}}
 
 ### Thêm một sinh viên vào lớp không cần tệp (RB-56, RB-106): 201 { member, accountCreated }. Đang làm: 501

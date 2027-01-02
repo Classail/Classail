@@ -49,6 +49,7 @@ const plan = (patch: Partial<Plan> = {}): Plan => ({
   maxConcurrentLive: 5,
   aiCallsPerMonth: 2000,
   maxLms: 0,
+  maxAdmins: 1,
   kind: 'ORGANIZATION',
   features: [...PLAN_FEATURES],
   priceNote: null,
@@ -193,6 +194,7 @@ describe('PlansService (F69, RB-117)', () => {
       maxConcurrentLive: 6,
       aiCallsPerMonth: 0,
       maxLms: 0,
+      maxAdmins: 1,
       priceNote: null,
     });
     expect(view.id).toBe('p-new');
@@ -461,6 +463,7 @@ describe('PlansService (F69, RB-117)', () => {
         maxConcurrentLive: 2,
         aiCallsPerMonth: 200,
         maxLms: 0,
+        maxAdmins: 1,
       },
       used: usage(),
     });
@@ -503,6 +506,7 @@ describe('PlansService: gói cá nhân', () => {
     maxConcurrentLive: 3,
     aiCallsPerMonth: 500,
     maxLms: 3,
+    maxAdmins: 10,
   });
   const space = (p: Plan | null, planExpiresAt: Date | null = null) => ({
     ...org(p, planExpiresAt),
@@ -682,6 +686,26 @@ describe('PlansService: gói cá nhân', () => {
       state: 'EXPIRING',
       features: [...PLAN_FEATURES],
       readOnlyFeatures: [],
+    });
+  });
+
+  it('classPlanOf: hạn mức Admin mỗi nhóm và tính năng theo gói của chỗ chứa (RB-142, RB-126)', async () => {
+    await expect(service.classPlanOf(SPACE_ID)).resolves.toEqual({
+      name: 'Miễn phí',
+      features: [],
+      readOnlyFeatures: [],
+      adminLimit: 1,
+    });
+    repo.findOrg.mockResolvedValue(space(PRO));
+    await expect(service.classPlanOf(SPACE_ID)).resolves.toMatchObject({
+      features: [...PLAN_FEATURES],
+      adminLimit: 10,
+    });
+    repo.findOrg.mockResolvedValue(space(PRO, expiredDays(8)));
+    await expect(service.classPlanOf(SPACE_ID)).resolves.toMatchObject({
+      features: [],
+      readOnlyFeatures: ['GRADEBOOK'],
+      adminLimit: 1,
     });
   });
 

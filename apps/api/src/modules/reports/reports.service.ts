@@ -20,6 +20,7 @@ import {
   type Scorer,
   type StoredAnswer,
 } from '../../common/scoring';
+import { canManageActivity } from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
 import { hashToken } from '../../common/auth/participant-token.decorator';
 import { AppError } from '../../common/errors/app-error';
@@ -194,8 +195,10 @@ export class ReportsService {
   /**
    * GET /activities — danh sách hoạt động của tôi (T-10, BR-TEA-08).
    * Quy tắc:
-   * - Chỉ hoạt động do người gọi tạo (ownerId = user.id, RB-19); live và bài giao trộn chung, mới nhất trước.
-   * - Lọc `type` (LIVE, ASSIGNMENT), `classId` (hoạt động của một nhóm); `q` tìm theo tên (live dùng tên quiz); phân trang bằng toSkipTake, trả paginate().
+   * - Không có `classId`: chỉ hoạt động do người gọi tạo (RB-19), trừ hoạt động ở nhóm họ không còn là Chủ nhóm hay
+   *   Admin. Có `classId`: Chủ nhóm và Admin thấy mọi hoạt động của nhóm kèm assignedByName, người khác nhận danh sách
+   *   rỗng (RB-143). Live và bài giao trộn chung, mới nhất trước.
+   * - Lọc `type` (LIVE, ASSIGNMENT); `q` tìm theo tên (live dùng tên quiz); phân trang bằng toSkipTake, trả paginate().
    * - Live kèm advanceMode (BR-TEA-08); bài giao advanceMode null.
    * - participantCount: live đếm người chưa bị mời ra; bài giao đếm lượt đã chốt SUBMITTED, AUTO_CLOSED (RB-30).
    * - Đổi dòng bằng toLiveActivityView, toAssignmentActivityView.
@@ -215,8 +218,8 @@ export class ReportsService {
     });
     const data = items.map((item) =>
       item.type === 'LIVE'
-        ? toLiveActivityView(item.live)
-        : toAssignmentActivityView(item.assignment),
+        ? toLiveActivityView(item.live, user)
+        : toAssignmentActivityView(item.assignment, user),
     );
     return paginate(data, total, query);
   }
@@ -302,7 +305,8 @@ export class ReportsService {
   /**
    * GET /live-sessions/{id}/report — báo cáo phiên live: từng người, từng câu (T-09, BR-TEA-08).
    * Quy tắc:
-   * - Không có phiên: LIVE_NOT_FOUND; không phải chủ phiên: NOT_OWNER (policy.assertOwner, RB-19).
+   * - Không có phiên: LIVE_NOT_FOUND; người mở phiên, Chủ nhóm, Admin mới xem được, sai thì NOT_OWNER
+   *   (policy.assertCanView, RB-19, RB-143). canManage false khi Admin xem phiên của người khác.
    * - Chỉ sau khi phiên ENDED (policy.assertLiveEnded, BR-TEA-08): chưa kết thúc thì LIVE_NOT_ENDED.
    * - participants: người chưa bị mời ra, status null, sắp theo hạng (rankRows); toParticipantResultRow.
    * - Độ chính xác từng người = đúng / tổng số câu bản chụp, kể cả khi kết thúc sớm (RB-17, RB-18); câu chưa trả lời
@@ -323,7 +327,7 @@ export class ReportsService {
         'Không tìm thấy phiên trực tiếp này.',
       );
     }
-    this.policy.assertOwner(user, session);
+    this.policy.assertCanView(user, session);
     this.policy.assertLiveEnded(session);
 
     const questions = toQuestionSnapshots(session.questions);
@@ -393,13 +397,15 @@ export class ReportsService {
       ),
       createdAt: session.createdAt.toISOString(),
       endedAt: session.endedAt ? session.endedAt.toISOString() : null,
+      canManage: canManageActivity(user, session),
     };
   }
 
   /**
    * GET /assignments/{id}/report — báo cáo bài giao: lượt chốt, tỷ lệ đúng từng câu (T-09, RB-30, AC-12).
    * Quy tắc:
-   * - Không có bài: ASSIGNMENT_NOT_FOUND; không phải chủ sở hữu: NOT_OWNER (policy.assertOwner, RB-19).
+   * - Không có bài: ASSIGNMENT_NOT_FOUND; người giao, Chủ nhóm, Admin mới xem được, sai thì NOT_OWNER
+   *   (policy.assertCanView, RB-19, RB-143). canManage false khi Admin xem bài của người khác.
    * - Chỉ đọc sau khi bài CLOSED (BR-TEA-08); bài OPEN trả RESULT_NOT_PUBLISHED. Tiến độ xem qua GET /assignments/{id}.
    * - denominator = số lượt chốt (RB-30). Người chưa bắt đầu (không có lượt) và đang làm không có dòng; không tạo
    *   điểm 0 cho người chưa bắt đầu (RB-30, AC-12).
@@ -426,7 +432,7 @@ export class ReportsService {
         'Không tìm thấy bài giao này.',
       );
     }
-    this.policy.assertOwner(user, assignment);
+    this.policy.assertCanView(user, assignment);
     if (!this.policy.isAssignmentResultPublished(assignment)) {
       throw new AppError(
         'RESULT_NOT_PUBLISHED',
@@ -493,6 +499,7 @@ export class ReportsService {
       ),
       createdAt: assignment.openedAt.toISOString(),
       endedAt: assignment.closedAt ? assignment.closedAt.toISOString() : null,
+      canManage: canManageActivity(user, assignment),
     };
     return { assignment, report };
   }

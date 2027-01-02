@@ -197,6 +197,16 @@ export class AccountsPrismaRepository implements AccountsRepository {
         where: { ownerId: accountId },
         data: { name: DELETED_ACCOUNT_NAME },
       });
+      // Admin đã xoá tài khoản thì rời nhóm; bài họ giao ở lại cho Chủ nhóm (RB-143).
+      await tx.classMember.updateMany({
+        where: { accountId, role: 'ADMIN', removedAt: null },
+        data: {
+          role: 'MEMBER',
+          roleSetAt: at,
+          removedAt: at,
+          removal: 'LEFT',
+        },
+      });
       await tx.assignmentRecipient.updateMany({
         where: { accountId },
         data: { name: DELETED_ACCOUNT_NAME },

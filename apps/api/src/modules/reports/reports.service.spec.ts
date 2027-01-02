@@ -235,7 +235,12 @@ function assignment(
     status: 'OPEN',
     openedAt: CREATED,
     closedAt: null,
-    classroom: { name: 'CSC10004 · Nhóm 2', orgId: 'org-1' },
+    classroom: {
+      name: 'CSC10004 · Nhóm 2',
+      orgId: 'org-1',
+      ownerId: HA.id,
+      members: [],
+    },
     recipients: [],
     attempts: [],
     ...overrides,
@@ -412,10 +417,98 @@ describe('ReportsService', () => {
 
     it('chỉ chủ hoạt động xem báo cáo, người khác bị NOT_OWNER (RB-19)', async () => {
       const { policy } = await setup();
-      expect(() => policy.assertOwner(HA, { ownerId: HA.id })).not.toThrow();
-      expect(() => policy.assertOwner(OTHER, { ownerId: HA.id })).toThrow(
+      expect(() => policy.assertCanView(HA, { ownerId: HA.id })).not.toThrow();
+      expect(() => policy.assertCanView(OTHER, { ownerId: HA.id })).toThrow(
         expect.objectContaining({ code: 'NOT_OWNER' }),
       );
+    });
+
+    describe('Admin của nhóm (RB-143, AC-78, AC-79)', () => {
+      const groupOf = (removedAt: Date | null = null) => ({
+        name: 'CSC10004 · Nhóm 2',
+        orgId: 'org-1',
+        ownerId: HA.id,
+        members: [{ accountId: OTHER.id, role: 'ADMIN' as const, removedAt }],
+      });
+
+      it('xem báo cáo bài và live của Chủ nhóm, canManage false', async () => {
+        const { service, repo } = await setup();
+        repo.findAssignmentWithResults.mockResolvedValue(
+          assignment({
+            status: 'CLOSED',
+            closedAt: ENDED,
+            classroom: groupOf(),
+          }),
+        );
+        repo.findLiveWithResults.mockResolvedValue(
+          session({ kind: 'CLASS', classroom: groupOf() }),
+        );
+        for (const [user, canManage] of [
+          [HA, true],
+          [OTHER, false],
+        ] as const) {
+          await expect(
+            service.getAssignmentReport(user, ASSIGNMENT_ID),
+          ).resolves.toMatchObject({ canManage });
+          await expect(
+            service.getLiveReport(user, SESSION_ID),
+          ).resolves.toMatchObject({ canManage });
+        }
+      });
+
+      it('bài do Admin giao: Chủ nhóm quản lý được; Admin đã bị loại không xem được nữa', async () => {
+        const { service, repo } = await setup();
+        repo.findAssignmentWithResults.mockResolvedValue(
+          assignment({
+            ownerId: OTHER.id,
+            status: 'CLOSED',
+            closedAt: ENDED,
+            classroom: groupOf(NOW),
+          }),
+        );
+        await expect(
+          service.getAssignmentReport(HA, ASSIGNMENT_ID),
+        ).resolves.toMatchObject({ canManage: true });
+        await expect(
+          service.getAssignmentReport(OTHER, ASSIGNMENT_ID),
+        ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      });
+
+      it('bảng xếp hạng: Admin là HOST, Admin đã bị loại thì không', async () => {
+        const { policy } = await setup();
+        expect(
+          policy.resolveLeaderboardViewer(
+            session({ classroom: groupOf() }),
+            OTHER,
+            undefined,
+          ),
+        ).toEqual({ role: 'HOST' });
+        expect(() =>
+          policy.resolveLeaderboardViewer(
+            session({ classroom: groupOf(NOW) }),
+            OTHER,
+            undefined,
+          ),
+        ).toThrow(expect.objectContaining({ code: 'PARTICIPANT_NOT_FOUND' }));
+      });
+
+      it('danh sách hoạt động ghi tên người giao, null khi là người gọi', async () => {
+        const { service, repo } = await setup();
+        const owner = { name: HA.name };
+        repo.listActivitiesByOwner.mockResolvedValue({
+          items: [
+            { type: 'LIVE', live: liveActivity({ owner }) },
+            { type: 'ASSIGNMENT', assignment: assignmentActivity({ owner }) },
+          ],
+          total: 2,
+        });
+        const names = async (user: AuthUser) =>
+          (await service.listActivities(user, { classId: 'class-1' })).data.map(
+            (item) => item.assignedByName,
+          );
+        await expect(names(OTHER)).resolves.toEqual([HA.name, HA.name]);
+        await expect(names(HA)).resolves.toEqual([null, null]);
+      });
     });
   });
 
@@ -535,7 +628,7 @@ describe('ReportsService', () => {
       expect(result.meta).toEqual({ page: 2, pageSize: 5, total: 0 });
     });
 
-    it('lọc theo một nhóm vẫn giới hạn ở hoạt động của người gọi (RB-19)', async () => {
+    it('lọc theo một nhóm: chuyển người gọi và classId cho repository (RB-19, RB-143)', async () => {
       const { service, repo } = await setup();
       repo.listActivitiesByOwner.mockResolvedValue({ items: [], total: 0 });
 
@@ -1290,7 +1383,12 @@ describe('ReportsService', () => {
       repo.findLiveWithResults.mockResolvedValue(
         session({
           kind: 'CLASS',
-          classroom: { name: 'CSC10004 · Nhóm 2', orgId: 'org-1' },
+          classroom: {
+            name: 'CSC10004 · Nhóm 2',
+            orgId: 'org-1',
+            ownerId: HA.id,
+            members: [],
+          },
         }),
       );
       for (const run of [

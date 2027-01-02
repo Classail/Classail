@@ -3,13 +3,15 @@ import type { Id } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   requireClassAccess,
-  requireOwner,
+  requireClassAction,
+  type ClassAccessRef,
+  type ClassAccessRole,
+  type ClassAction,
 } from '../../common/access/org-access';
-import type { Classroom } from '../../generated/prisma/client';
 
 /**
- * Quyền với lớp: chủ lớp quản lý, thành viên lớp học; không xét vai trò trong tổ chức (RB-46, RB-123). Service gọi policy trước khi đọc hay ghi;
- * policy ném AppError khi không được phép. Dùng hàm chung ở common/access/org-access.ts.
+ * Quyền với lớp theo vai trò trong nhóm (RB-142); không xét vai trò trong tổ chức (RB-46, RB-123). Service gọi policy
+ * trước khi đọc hay ghi; policy ném AppError khi không được phép. Dùng hàm chung ở common/access/org-access.ts.
  */
 @Injectable()
 export class ClassesPolicy {
@@ -22,10 +24,14 @@ export class ClassesPolicy {
   }
 
   /**
-   * Chỉ giáo viên tạo lớp mới xem và quản lý lớp: chi tiết, đổi tên, lưu trữ, đổi mã, danh sách lớp (RB-19, RB-21).
-   * Người khác, kể cả thành viên lớp, nhận NOT_OWNER (AC-11: người ngoài lớp và chủ lớp khác không đọc roster).
+   * Việc `action` trong bảng CLASS_ACTIONS (BRD 7.12). Người ngoài, Thành viên, và Admin với việc chỉ của Chủ nhóm nhận
+   * NOT_OWNER (RB-19, AC-11, AC-77). Trả vai trò của người gọi.
    */
-  assertOwner(user: AuthUser, classroom: Pick<Classroom, 'ownerId'>): void {
-    requireOwner(user, classroom.ownerId);
+  assertCan(
+    user: AuthUser,
+    classroom: ClassAccessRef,
+    action: ClassAction,
+  ): ClassAccessRole {
+    return requireClassAction(user, classroom, action);
   }
 }

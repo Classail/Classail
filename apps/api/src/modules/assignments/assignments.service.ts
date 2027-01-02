@@ -26,6 +26,7 @@ import type {
   SaveAnswerResponse,
 } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { canInClass, classRoleOf } from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';
 import {
   EVENTS,
@@ -123,8 +124,8 @@ export class AssignmentsService {
    * Quy tắc:
    * - Mọi tài khoản thường (policy.assertCanAssign, RB-43, RB-46); chỗ chứa của lớp bị khoá thì ORG_SUSPENDED (RB-116).
    * - Quiz phải có (QUIZ_NOT_FOUND), của người gọi (NOT_OWNER, RB-19) và đã PUBLISHED (QUIZ_NOT_PUBLISHED, RB-03).
-   * - Giao lớp: lớp phải có (CLASS_NOT_FOUND), người gọi là chủ lớp (NOT_OWNER, RB-21), lớp chưa lưu trữ (CLASS_ARCHIVED).
-   *   Danh sách được giao là thành viên còn trong lớp lúc này, chụp kèm tên; thêm hay loại thành viên sau đó không đổi
+   * - Giao lớp: lớp phải có (CLASS_NOT_FOUND), người gọi là Chủ nhóm hoặc Admin (NOT_OWNER, RB-21, RB-142), lớp chưa lưu trữ (CLASS_ARCHIVED).
+   *   Danh sách được giao là Thành viên còn trong lớp lúc này (không gồm Admin), chụp kèm tên; thêm hay loại thành viên sau đó không đổi
    *   bài này (RB-22, RB-23).
    * - Giao bằng link (classId null): danh sách được giao rỗng lúc giao; ai có link bắt đầu làm thì được thêm vào (startAttempt).
    * - Chụp câu hỏi của quiz thành QuestionSnapshot[] theo position (RB-04); title lấy tên quiz; openedAt = clock.now().
@@ -145,7 +146,7 @@ export class AssignmentsService {
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
     if (classroom) {
       this.policy.assertCanAssign(user, classroom.orgId);
-      this.policy.assertClassOwner(user, classroom);
+      this.policy.assertCanAssignTo(user, classroom);
       if (classroom.archivedAt)
         throw new AppError('CLASS_ARCHIVED', 'Lớp đã được lưu trữ.');
       await this.plans.assertCanCreate(classroom.orgId, 'class', 0);
@@ -169,10 +170,12 @@ export class AssignmentsService {
       );
 
     const recipients = classroom
-      ? classroom.members.map((member) => ({
-          accountId: member.accountId,
-          name: member.account.name,
-        }))
+      ? classroom.members
+          .filter((member) => member.role === 'MEMBER')
+          .map((member) => ({
+            accountId: member.accountId,
+            name: member.account.name,
+          }))
       : [];
 
     const assignment = await this.repo.create({
@@ -192,14 +195,14 @@ export class AssignmentsService {
       assignment.id,
       classroom?.orgId ?? null,
     );
-    return toAssignmentDetail(assignment);
+    return toAssignmentDetail(assignment, user);
   }
 
   /**
    * GET /assignments — bài tôi đã giao (T-10).
    * Quy tắc:
    * - Mọi tài khoản thường (RB-43, RB-46).
-   * - Chỉ bài của người gọi; lọc classId, status, q theo tên bài; sort cho phép openedAt, title; mặc định openedAt giảm dần.
+   * - Bài của người gọi; có classId mà người gọi là Chủ nhóm hoặc Admin thì mọi bài của nhóm (RB-143). Lọc classId, status, q theo tên bài; sort cho phép openedAt, title; mặc định openedAt giảm dần.
    * - submittedCount đếm lượt đã chốt (SUBMITTED hoặc AUTO_CLOSED, RB-30). Phân trang bằng toSkipTake, paginate.
    */
   async list(
@@ -207,8 +210,14 @@ export class AssignmentsService {
     query: AssignmentQueryDto,
   ): Promise<Paginated<AssignmentSummary>> {
     this.policy.assertCanAssign(user);
+    const classroom = query.classId
+      ? await this.repo.findClassAccess(query.classId)
+      : null;
     const { items, total } = await this.repo.listByOwner({
       ownerId: user.id,
+      wholeClass:
+        classroom !== null &&
+        canInClass(classRoleOf(user, classroom), 'viewResults'),
       classId: query.classId,
       status: query.status,
       q: query.q,
@@ -217,13 +226,17 @@ export class AssignmentsService {
         openedAt: 'desc',
       }),
     });
-    return paginate(items.map(toAssignmentSummary), total, query);
+    return paginate(
+      items.map((item) => toAssignmentSummary(item, user)),
+      total,
+      query,
+    );
   }
 
   /**
    * GET /assignments/{id} — theo dõi bài giao (T-08, RB-30, RB-107, RB-108).
    * Quy tắc:
-   * - Không có bài thì ASSIGNMENT_NOT_FOUND; chỉ chủ sở hữu (NOT_OWNER, RB-19).
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; Chủ nhóm và Admin xem mọi bài của nhóm, bài bằng link chỉ người giao (NOT_OWNER, RB-143).
    * - Mỗi người trong danh sách được giao có trạng thái NOT_STARTED, IN_PROGRESS, SUBMITTED hoặc AUTO_CLOSED;
    *   người chưa bắt đầu không có lượt, không có điểm 0 (RB-15, RB-30).
    * - Trả `antiCheat` của bài (null nếu không bật) và `closeReason` khi lượt bị tự chốt. Khi bật chống gian lận,
@@ -236,14 +249,14 @@ export class AssignmentsService {
     if (!assignment)
       throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
     this.policy.assertCanAssign(user, assignment.classroom?.orgId);
-    this.policy.assertOwner(user, assignment);
-    return toAssignmentDetail(assignment);
+    this.policy.assertCanView(user, assignment);
+    return toAssignmentDetail(assignment, user);
   }
 
   /**
    * POST /assignments/{id}/close — đóng bài và công bố kết quả (T-08, BR-TEA-07).
    * Quy tắc:
-   * - Không có bài thì ASSIGNMENT_NOT_FOUND; chỉ chủ sở hữu (NOT_OWNER, RB-19).
+   * - Không có bài thì ASSIGNMENT_NOT_FOUND; Chủ nhóm với mọi bài, Admin với bài mình giao, bài bằng link chỉ người giao (NOT_OWNER, RB-143).
    * - Chỉ OPEN → CLOSED (assertTransition với ASSIGNMENT_TRANSITIONS); đã đóng thì ASSIGNMENT_CLOSED (RB-12).
    * - Một giao dịch (repo.closeWithAttempts): đặt CLOSED, closedAt = clock.now() và chốt mọi lượt IN_PROGRESS thành
    *   AUTO_CLOSED theo đáp án đã lưu (RB-15). Repo trả null nghĩa là yêu cầu đóng khác vừa thắng → ASSIGNMENT_CLOSED (RB-20).
@@ -256,7 +269,7 @@ export class AssignmentsService {
     if (!assignment)
       throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
     this.policy.assertCanAssign(user, assignment.classroom?.orgId);
-    this.policy.assertOwner(user, assignment);
+    this.policy.assertCanManage(user, assignment);
     assertTransition(
       ASSIGNMENT_TRANSITIONS,
       assignment.status,
@@ -288,14 +301,14 @@ export class AssignmentsService {
         )
         .map((attempt) => attempt.accountId),
     });
-    return toAssignmentDetail(closed);
+    return toAssignmentDetail(closed, user);
   }
 
   /**
    * PATCH /assignments/{id} — sửa cài đặt bài đã giao (BR-26, RB-105). Trả AssignmentDetail sau khi ghi.
    * Quy tắc:
    * - Không có bài thì ASSIGNMENT_NOT_FOUND; không xét vai trò tổ chức (RB-46),
-   *   sau đó chỉ chủ sở hữu (NOT_OWNER, RB-19) — như get(), close().
+   *   sau đó Chủ nhóm với mọi bài, Admin với bài mình giao, bài bằng link chỉ người giao (NOT_OWNER, RB-143), như close().
    * - Body không có `title` lẫn `status` thì VALIDATION_FAILED "Cần gửi ít nhất một thay đổi.".
    * - `title` (DTO đã trim, 1..ASSIGNMENT_TITLE_MAX_LENGTH): đổi tên hoạt động ở mọi trạng thái; quiz gốc và bản chụp
    *   câu hỏi không đổi (RB-04). Ghi nhật ký 'assignment.update' (RB-69).
@@ -321,7 +334,7 @@ export class AssignmentsService {
       throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
     const orgId = assignment.classroom?.orgId ?? null;
     this.policy.assertCanAssign(user, assignment.classroom?.orgId);
-    this.policy.assertOwner(user, assignment);
+    this.policy.assertCanManage(user, assignment);
     if (dto.title === undefined && dto.status === undefined)
       throw new AppError('VALIDATION_FAILED', 'Cần gửi ít nhất một thay đổi.');
 
@@ -363,7 +376,7 @@ export class AssignmentsService {
     if (title !== undefined)
       this.audit(user.id, 'assignment.update', assignmentId, orgId);
     if (reopened) this.audit(user.id, 'assignment.reopen', assignmentId, orgId);
-    return toAssignmentDetail(updated);
+    return toAssignmentDetail(updated, user);
   }
 
   /**
@@ -397,7 +410,7 @@ export class AssignmentsService {
       throw new AppError('ASSIGNMENT_NOT_FOUND', 'Không tìm thấy bài giao.');
     const orgId = assignment.classroom?.orgId ?? null;
     this.policy.assertCanAssign(user, assignment.classroom?.orgId);
-    this.policy.assertOwner(user, assignment);
+    this.policy.assertCanManage(user, assignment);
 
     const snapshot = readSnapshot(assignment.questions);
     this.assertQuestionIndex(questionIndex, snapshot.length);
@@ -475,6 +488,7 @@ export class AssignmentsService {
    * - Mọi tài khoản thường (policy.assertLearner, RB-43, RB-46), không cần thuộc tổ chức nào.
    * - Bài có người gọi trong danh sách được giao: bài theo lớp chốt lúc giao (RB-22, RB-23); bài giao bằng link chỉ có
    *   sau khi đã bắt đầu làm.
+   * - Bài chưa bắt đầu mà vai trò trong nhóm không cho làm (policy.canLearn, RB-142) thì không có trong danh sách.
    * - Kèm lượt của tôi nếu có (attemptId, attemptStatus, answeredCount); correctCount chỉ có khi bài đã CLOSED (RB-16).
    * - Sắp: đang làm, chưa làm, chờ công bố, đã đóng; cùng nhóm thì mới giao trước (apps/web/src/screens/learner/data.tsx).
    */
@@ -489,6 +503,11 @@ export class AssignmentsService {
       return 2;
     };
     return items
+      .filter(
+        (item) =>
+          item.attempts.length > 0 ||
+          this.policy.canLearn(item, item.membership),
+      )
       .map((item, index) => ({ item, index }))
       .sort(
         (a, b) =>
@@ -522,6 +541,7 @@ export class AssignmentsService {
       this.policy.assertCanStart(user, assignment, recipient);
     }
     const attempt = await this.repo.findAttemptOf(assignmentId, user.id);
+    if (!attempt) await this.assertCanLearn(user, assignment);
     const questionCount = readSnapshot(assignment.questions).length;
     return toMyAssignmentView({
       ...assignment,
@@ -540,6 +560,18 @@ export class AssignmentsService {
           ]
         : [],
     });
+  }
+
+  /** Bài của nhóm mà người gọi chưa có lượt: vai trò trong nhóm có cho làm không (RB-142). */
+  private async assertCanLearn(
+    user: AuthUser,
+    assignment: AssignmentRecord,
+  ): Promise<void> {
+    if (!assignment.classId) return;
+    this.policy.assertCanLearn(
+      assignment,
+      await this.repo.findMembership(assignment.classId, user.id),
+    );
   }
 
   /** Bài của vòng giải đấu chỉ dành cho người chơi có trong danh sách của vòng (RB-112). */
@@ -563,6 +595,7 @@ export class AssignmentsService {
    *   danh sách.
    * - Một lượt mỗi tài khoản (RB-11): đã có lượt (mọi trạng thái, kể cả khi bài đã đóng) thì trả lượt đó, không tạo mới;
    *   gọi lặp hay hai thiết bị cùng lúc vẫn ra một lượt (khoá duy nhất assignmentId + accountId).
+   * - Chưa có lượt mà là Admin của nhóm, hoặc đã thôi Admin sau khi bài được giao, thì NOT_A_RECIPIENT (RB-142).
    * - Chưa có lượt mà bài đã CLOSED thì ASSIGNMENT_CLOSED; repo.startAttempt trả null (bài vừa đóng) cũng vậy (RB-20).
    * - startedAt = clock.now(); response không có đáp án đúng (RB-16).
    */
@@ -590,6 +623,7 @@ export class AssignmentsService {
       }
       return toAttemptView({ ...existing, assignment }, now);
     }
+    await this.assertCanLearn(user, assignment);
     const deadlineAt = assignment.timeLimitMinutes
       ? new Date(now.getTime() + assignment.timeLimitMinutes * 60_000)
       : null;

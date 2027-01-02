@@ -17,6 +17,7 @@ import type {
 const liveActivityInclude = {
   quiz: { select: { title: true } },
   classroom: { select: { name: true } },
+  owner: { select: { name: true } },
   _count: { select: { participants: { where: { kickedAt: null } } } },
 } as const;
 
@@ -24,10 +25,26 @@ const CLOSED_ATTEMPT_STATUSES: AttemptStatus[] = ['SUBMITTED', 'AUTO_CLOSED'];
 
 const assignmentActivityInclude = {
   classroom: { select: { name: true } },
+  owner: { select: { name: true } },
   _count: {
     select: {
       attempts: { where: { status: { in: CLOSED_ATTEMPT_STATUSES } } },
       recipients: true,
+    },
+  },
+} as const;
+
+const ACTIVE_ADMIN = { role: 'ADMIN', removedAt: null } as const;
+
+/** Lớp kèm Chủ nhóm và Admin, đủ để xét quyền xem báo cáo (RB-143). */
+const reportClassroom = {
+  select: {
+    name: true,
+    orgId: true,
+    ownerId: true,
+    members: {
+      where: ACTIVE_ADMIN,
+      select: { accountId: true, role: true, removedAt: true },
     },
   },
 } as const;
@@ -63,14 +80,20 @@ export class ReportsPrismaRepository implements ReportsRepository {
     filter: ActivityListFilter,
   ): Promise<{ items: ActivityRecord[]; total: number }> {
     const q = filter.q?.trim();
-    const liveWhere = {
-      ownerId: filter.ownerId,
-      ...(filter.classId ? { classId: filter.classId } : {}),
-      ...(q ? { title: { contains: q, mode: 'insensitive' as const } } : {}),
+    const managedClass = {
+      OR: [
+        { ownerId: filter.ownerId },
+        { members: { some: { accountId: filter.ownerId, ...ACTIVE_ADMIN } } },
+      ],
     };
-    const assignmentWhere = {
-      ownerId: filter.ownerId,
-      ...(filter.classId ? { classId: filter.classId } : {}),
+    // Dùng chung cho hai bảng: live_sessions và assignments cùng có ownerId, classId, title.
+    const where = {
+      ...(filter.classId
+        ? { classId: filter.classId, classroom: managedClass }
+        : {
+            ownerId: filter.ownerId,
+            OR: [{ classId: null }, { classroom: managedClass }],
+          }),
       ...(q ? { title: { contains: q, mode: 'insensitive' as const } } : {}),
     };
     const fetchTake = filter.skip + filter.take;
@@ -81,25 +104,25 @@ export class ReportsPrismaRepository implements ReportsRepository {
       await Promise.all([
         wantLive
           ? this.prisma.db.liveSession.findMany({
-              where: liveWhere,
+              where,
               include: liveActivityInclude,
               orderBy: { createdAt: 'desc' },
               take: fetchTake,
             })
           : Promise.resolve([]),
         wantLive
-          ? this.prisma.db.liveSession.count({ where: liveWhere })
+          ? this.prisma.db.liveSession.count({ where })
           : Promise.resolve(0),
         wantAssignment
           ? this.prisma.db.assignment.findMany({
-              where: assignmentWhere,
+              where,
               include: assignmentActivityInclude,
               orderBy: { openedAt: 'desc' },
               take: fetchTake,
             })
           : Promise.resolve([]),
         wantAssignment
-          ? this.prisma.db.assignment.count({ where: assignmentWhere })
+          ? this.prisma.db.assignment.count({ where })
           : Promise.resolve(0),
       ]);
 
@@ -170,7 +193,7 @@ export class ReportsPrismaRepository implements ReportsRepository {
       where: { id: sessionId },
       include: {
         quiz: { select: { title: true } },
-        classroom: { select: { name: true, orgId: true } },
+        classroom: reportClassroom,
         participants: {
           orderBy: { joinedAt: 'asc' },
           include: { answers: { orderBy: { questionIndex: 'asc' } } },
@@ -185,7 +208,7 @@ export class ReportsPrismaRepository implements ReportsRepository {
     const assignment = await this.prisma.db.assignment.findUnique({
       where: { id: assignmentId },
       include: {
-        classroom: { select: { name: true, orgId: true } },
+        classroom: reportClassroom,
         recipients: true,
         attempts: {
           include: {

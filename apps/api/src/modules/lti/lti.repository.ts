@@ -93,6 +93,8 @@ export interface LtiAssignmentRow {
     orgId: string;
     orgSuspended: boolean;
     archived: boolean;
+    /** Chủ nhóm và các Admin: mở bài từ LMS như giảng viên, không thành người học (RB-142). */
+    managerIds: string[];
   } | null;
 }
 

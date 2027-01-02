@@ -21,6 +21,7 @@ import { ClassesController } from './classes.controller';
 import {
   ClassCodeParamsDto,
   CreateClassDto,
+  SetClassMemberRoleDto,
   SetLiveFormDto,
   UpdateClassDto,
 } from './classes.dto';
@@ -118,7 +119,9 @@ const classroom = (
   archivedAt: null,
   createdAt: NOW,
   org: { name: 'Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM', kind: 'ENTERPRISE' },
-  _count: { members: 0 },
+  owner: { ...NO_AVATAR, name: HA.name, email: HA.email },
+  members: [],
+  _count: { members: 0, assignments: 0 },
   ...patch,
 });
 
@@ -137,14 +140,27 @@ const classMember = (patch: Partial<ClassMember> = {}): ClassMember => ({
   accountId: NH.id,
   joinedAt: NOW,
   removedAt: null,
+  role: 'MEMBER',
+  roleSetAt: null,
+  removal: null,
   ...patch,
 });
+
+/** Lớp có một Admin là GV_KHAC (RB-142). */
+const withAdmin = (
+  patch: Partial<ClassroomWithStats> = {},
+): ClassroomWithStats =>
+  classroom({
+    members: [{ accountId: GV_KHAC.id, role: 'ADMIN', removedAt: null }],
+    ...patch,
+  });
 
 const myClass = (patch: Partial<MyClassItem> = {}): MyClassItem => ({
   ...classMember(),
   classroom: {
     ...classroom(),
-    owner: { name: HA.name },
+    owner: { ...NO_AVATAR, name: HA.name },
+    members: [],
     org: { name: 'Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM', kind: 'ENTERPRISE' },
   },
   ...patch,
@@ -170,7 +186,7 @@ const orgMember = (
 async function setup() {
   const repo: jest.Mocked<ClassesRepository> = {
     ensurePersonalSpace: jest.fn().mockResolvedValue(SPACE),
-    listByOwner: jest.fn(),
+    listManaged: jest.fn(),
     findById: jest.fn(),
     findByCode: jest.fn(),
     codeExists: jest.fn(),
@@ -182,6 +198,9 @@ async function setup() {
     setCode: jest.fn(),
     listMembers: jest.fn(),
     findMember: jest.fn(),
+    findMemberWithAccount: jest.fn(),
+    findAccountInfo: jest.fn(),
+    setMemberRole: jest.fn(),
     upsertMember: jest.fn(),
     markMemberRemoved: jest.fn(),
     listByMember: jest.fn(),
@@ -202,6 +221,12 @@ async function setup() {
     requireFeature: jest.fn().mockResolvedValue(undefined),
     assertCanCreate: jest.fn().mockResolvedValue(undefined),
     usageOf: jest.fn(),
+    classPlanOf: jest.fn().mockResolvedValue({
+      name: 'Miễn phí',
+      features: ['GRADEBOOK'],
+      readOnlyFeatures: [],
+      adminLimit: 1,
+    }),
   };
   const clock = { now: jest.fn(() => NOW) };
   const events = { emit: jest.fn() };
@@ -415,7 +440,7 @@ describe('ClassesService', () => {
   describe('list', () => {
     it('mọi lớp của người gọi, không theo tổ chức đang chọn (RB-46, RB-135)', async () => {
       const { service, repo } = await setup();
-      repo.listByOwner.mockResolvedValue({ items: [classroom()], total: 1 });
+      repo.listManaged.mockResolvedValue({ items: [classroom()], total: 1 });
       await service.list(HA, {
         archived: false,
         q: 'CSC',
@@ -423,8 +448,8 @@ describe('ClassesService', () => {
         pageSize: 5,
         sort: 'name',
       });
-      expect(repo.listByOwner).toHaveBeenCalledWith({
-        ownerId: HA.id,
+      expect(repo.listManaged).toHaveBeenCalledWith({
+        accountId: HA.id,
         archived: false,
         q: 'CSC',
         skip: 5,
@@ -437,26 +462,26 @@ describe('ClassesService', () => {
       await expect(service.list(ADMIN, {})).rejects.toMatchObject({
         code: 'REGULAR_ACCOUNT_ONLY',
       });
-      expect(repo.listByOwner).not.toHaveBeenCalled();
-      repo.listByOwner.mockResolvedValue({ items: [], total: 0 });
+      expect(repo.listManaged).not.toHaveBeenCalled();
+      repo.listManaged.mockResolvedValue({ items: [], total: 0 });
       await expect(
         service.list({ ...HA, activeOrgId: null, memberships: [] }, {}),
       ).resolves.toMatchObject({ data: [] });
     });
     it('lọc archived true/false, bỏ trống thì mọi lớp', async () => {
       const { service, repo } = await setup();
-      repo.listByOwner.mockResolvedValue({ items: [], total: 0 });
+      repo.listManaged.mockResolvedValue({ items: [], total: 0 });
       await service.list(HA, { archived: true });
       await service.list(HA, { archived: false });
       await service.list(HA, {});
       expect(
-        repo.listByOwner.mock.calls.map(([filter]) => filter.archived),
+        repo.listManaged.mock.calls.map(([filter]) => filter.archived),
       ).toEqual([true, false, undefined]);
     });
     it('memberCount không đếm người đã bị loại', async () => {
       const { service, repo } = await setup();
-      repo.listByOwner.mockResolvedValue({
-        items: [classroom({ _count: { members: 2 } })],
+      repo.listManaged.mockResolvedValue({
+        items: [classroom({ _count: { members: 2, assignments: 0 } })],
         total: 1,
       });
       const result = await service.list(HA, {});
@@ -464,7 +489,7 @@ describe('ClassesService', () => {
     });
     it('orgName chỉ có ở lớp cũ thuộc tổ chức; lớp trong không gian cá nhân là null (RB-122, RB-135)', async () => {
       const { service, repo } = await setup();
-      repo.listByOwner.mockResolvedValue({
+      repo.listManaged.mockResolvedValue({
         items: [
           classroom(),
           classroom({ org: { name: 'Không gian', kind: 'PERSONAL' } }),
@@ -747,6 +772,7 @@ describe('ClassesService', () => {
         classroom().id,
         NH.id,
         NOW,
+        'REMOVED',
       );
       expect(clock.now).toHaveBeenCalled();
       expect(events.emit).toHaveBeenCalledWith('audit.action', {
@@ -782,6 +808,298 @@ describe('ClassesService', () => {
         service.removeMember(HA, classroom().id, NH.id),
       ).rejects.toMatchObject({ code: 'CLASS_ARCHIVED' });
       expect(repo.findMember).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('vai trò Admin (RB-142, RB-143)', () => {
+    const memberRow = (patch: Partial<ClassMember> = {}) => ({
+      ...classMember(patch),
+      account: { ...NO_AVATAR, name: NH.name, email: NH.email },
+    });
+    const activated: ImportAccountInfo = {
+      id: NH.id,
+      kind: 'REGULAR',
+      name: NH.name,
+      email: NH.email,
+      termsAcceptedAt: NOW,
+      memberships: [],
+    };
+
+    it('Admin mở được nhóm, xem thành viên, đổi mã, loại Thành viên', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(withAdmin());
+      repo.listMembers.mockResolvedValue([memberRow()]);
+      repo.codeExists.mockResolvedValue(false);
+      repo.findMember.mockResolvedValue(classMember());
+      await expect(service.get(GV_KHAC, classroom().id)).resolves.toMatchObject(
+        {
+          myRole: 'ADMIN',
+          adminCount: 1,
+          adminLimit: 1,
+          features: ['GRADEBOOK'],
+          readOnlyFeatures: [],
+          owner: { name: HA.name, email: HA.email, avatar: AVATAR },
+        },
+      );
+      await expect(
+        service.listMembers(GV_KHAC, classroom().id),
+      ).resolves.toMatchObject([{ role: 'MEMBER' }]);
+      await expect(
+        service.rotateCode(GV_KHAC, classroom().id),
+      ).resolves.toBeDefined();
+      await service.removeMember(GV_KHAC, classroom().id, NH.id);
+      expect(repo.markMemberRemoved).toHaveBeenCalledTimes(1);
+    });
+
+    it('Admin đổi tên, đặt biểu mẫu live, lưu trữ, mở lại, đặt Admin đều NOT_OWNER (AC-77)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(withAdmin());
+      const id = classroom().id;
+      for (const call of [
+        () => service.rename(GV_KHAC, id, { name: 'Tên mới' }),
+        () => service.setLiveForm(GV_KHAC, id, { fields: [] }),
+        () => service.archive(GV_KHAC, id),
+        () => service.unarchive(GV_KHAC, id),
+        () => service.setMemberRole(GV_KHAC, id, NH.id, { role: 'ADMIN' }),
+      ])
+        await expect(call()).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.rename).not.toHaveBeenCalled();
+      expect(repo.archive).not.toHaveBeenCalled();
+      expect(repo.setMemberRole).not.toHaveBeenCalled();
+    });
+
+    it('Admin không loại Admin khác; Chủ nhóm loại được (AC-77)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(withAdmin());
+      repo.findMember.mockResolvedValue(classMember({ role: 'ADMIN' }));
+      await expect(
+        service.removeMember(GV_KHAC, classroom().id, NH.id),
+      ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      expect(repo.markMemberRemoved).not.toHaveBeenCalled();
+      await service.removeMember(HA, classroom().id, NH.id);
+      expect(repo.markMemberRemoved).toHaveBeenCalledWith(
+        classroom().id,
+        NH.id,
+        NOW,
+        'REMOVED',
+      );
+    });
+
+    it('Admin đã bị loại không mở được nhóm (AC-78)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(
+        withAdmin({
+          members: [{ accountId: GV_KHAC.id, role: 'ADMIN', removedAt: NOW }],
+        }),
+      );
+      await expect(service.get(GV_KHAC, classroom().id)).rejects.toMatchObject({
+        code: 'NOT_OWNER',
+      });
+    });
+
+    it('danh sách: myRole theo từng nhóm, tính năng theo gói của chỗ chứa, mỗi chỗ chứa đọc gói một lần', async () => {
+      const { service, repo, plans } = await setup();
+      repo.listManaged.mockResolvedValue({
+        items: [
+          withAdmin({ _count: { members: 3, assignments: 2 } }),
+          classroom({ ownerId: GV_KHAC.id }),
+        ],
+        total: 2,
+      });
+      const { data } = await service.list(GV_KHAC, {});
+      expect(data.map((c) => c.myRole)).toEqual(['ADMIN', 'OWNER']);
+      expect(data[0]).toMatchObject({
+        openAssignmentCount: 2,
+        features: ['GRADEBOOK'],
+        readOnlyFeatures: [],
+      });
+      expect(plans.classPlanOf).toHaveBeenCalledTimes(1);
+      expect(plans.classPlanOf).toHaveBeenCalledWith(HCMUS);
+    });
+
+    it('Chủ nhóm đặt Admin: ghi vai trò trong hạn mức, nhật ký, báo người được đặt', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findMemberWithAccount.mockResolvedValue(memberRow());
+      repo.findAccountInfo.mockResolvedValue(activated);
+      repo.setMemberRole.mockResolvedValue('OK');
+      await expect(
+        service.setMemberRole(HA, classroom().id, NH.id, { role: 'ADMIN' }),
+      ).resolves.toMatchObject({
+        accountId: NH.id,
+        role: 'ADMIN',
+        avatar: AVATAR,
+      });
+      expect(repo.setMemberRole).toHaveBeenCalledWith({
+        classId: classroom().id,
+        accountId: NH.id,
+        role: 'ADMIN',
+        at: NOW,
+        adminLimit: 1,
+      });
+      expect(events.emit).toHaveBeenCalledWith('audit.action', {
+        actorId: HA.id,
+        action: 'class.admin_set',
+        targetId: classroom().id,
+        orgId: HCMUS,
+      });
+      expect(events.emit).toHaveBeenCalledWith(EVENTS.classAdminSet, {
+        accountId: NH.id,
+        classId: classroom().id,
+        className: classroom().name,
+        ownerName: HA.name,
+      });
+    });
+
+    it('quá số Admin của gói thì PLAN_LIMIT_REACHED, không báo ai (AC-77, RB-125)', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(withAdmin());
+      repo.findMemberWithAccount.mockResolvedValue(memberRow());
+      repo.findAccountInfo.mockResolvedValue(activated);
+      repo.setMemberRole.mockResolvedValue('ADMIN_LIMIT');
+      await expect(
+        service.setMemberRole(HA, classroom().id, NH.id, { role: 'ADMIN' }),
+      ).rejects.toMatchObject({ code: 'PLAN_LIMIT_REACHED' });
+      expect(events.emit).not.toHaveBeenCalled();
+    });
+
+    it('người chưa kích hoạt thì CLASS_MEMBER_NOT_ACTIVATED', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findMemberWithAccount.mockResolvedValue(memberRow());
+      repo.findAccountInfo.mockResolvedValue({
+        ...activated,
+        termsAcceptedAt: null,
+        memberships: [{ status: 'INACTIVE' }],
+      });
+      await expect(
+        service.setMemberRole(HA, classroom().id, NH.id, { role: 'ADMIN' }),
+      ).rejects.toMatchObject({ code: 'CLASS_MEMBER_NOT_ACTIVATED' });
+      expect(repo.setMemberRole).not.toHaveBeenCalled();
+    });
+
+    it('không còn trong nhóm thì MEMBER_NOT_FOUND, kể cả vừa rời lúc đang ghi', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      for (const row of [null, memberRow({ removedAt: NOW })]) {
+        repo.findMemberWithAccount.mockResolvedValue(row);
+        await expect(
+          service.setMemberRole(HA, classroom().id, NH.id, { role: 'ADMIN' }),
+        ).rejects.toMatchObject({ code: 'MEMBER_NOT_FOUND' });
+      }
+      repo.findMemberWithAccount.mockResolvedValue(memberRow());
+      repo.findAccountInfo.mockResolvedValue(activated);
+      repo.setMemberRole.mockResolvedValue('NOT_MEMBER');
+      await expect(
+        service.setMemberRole(HA, classroom().id, NH.id, { role: 'ADMIN' }),
+      ).rejects.toMatchObject({ code: 'MEMBER_NOT_FOUND' });
+    });
+
+    it('thôi Admin: về Thành viên, ghi nhật ký, không gửi thông báo đặt Admin', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findMemberWithAccount.mockResolvedValue(
+        memberRow({ role: 'ADMIN' }),
+      );
+      repo.setMemberRole.mockResolvedValue('OK');
+      await expect(
+        service.setMemberRole(HA, classroom().id, NH.id, { role: 'MEMBER' }),
+      ).resolves.toMatchObject({ role: 'MEMBER' });
+      expect(repo.findAccountInfo).not.toHaveBeenCalled();
+      expect(events.emit).toHaveBeenCalledTimes(1);
+      expect(events.emit).toHaveBeenCalledWith(
+        'audit.action',
+        expect.objectContaining({ action: 'class.admin_unset' }),
+      );
+    });
+
+    it('đặt lại đúng vai trò đang có thì không đổi gì; lớp lưu trữ thì CLASS_ARCHIVED', async () => {
+      const { service, repo, events } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findMemberWithAccount.mockResolvedValue(
+        memberRow({ role: 'ADMIN' }),
+      );
+      await expect(
+        service.setMemberRole(HA, classroom().id, NH.id, { role: 'ADMIN' }),
+      ).resolves.toMatchObject({ role: 'ADMIN' });
+      expect(repo.setMemberRole).not.toHaveBeenCalled();
+      expect(events.emit).not.toHaveBeenCalled();
+      repo.findById.mockResolvedValue(classroom({ archivedAt: NOW }));
+      await expect(
+        service.setMemberRole(HA, classroom().id, NH.id, { role: 'MEMBER' }),
+      ).rejects.toMatchObject({ code: 'CLASS_ARCHIVED' });
+    });
+
+    it('SetClassMemberRoleDto chỉ nhận ADMIN, MEMBER', async () => {
+      for (const [role, errors] of [
+        ['ADMIN', 0],
+        ['MEMBER', 0],
+        ['OWNER', 1],
+        [undefined, 1],
+      ] as const)
+        await expect(
+          validate(plainToInstance(SetClassMemberRoleDto, { role })),
+        ).resolves.toHaveLength(errors);
+    });
+
+    it('Admin nhập danh sách: email Chủ nhóm vẫn bị từ chối (RB-123)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(withAdmin());
+      repo.listMembers.mockResolvedValue([]);
+      const res = await service.previewImportStudents(GV_KHAC, classroom().id, {
+        students: [{ studentId: '20120001', name: HA.name, email: HA.email }],
+      });
+      expect(res.items[0]).toMatchObject({
+        outcome: 'INVALID_EMAIL',
+        message: expect.stringContaining('chủ lớp'),
+      });
+    });
+
+    it('Admin, Thành viên tự rời nhóm: ghi LEFT, gọi lặp không đổi gì, cả khi lớp lưu trữ (RB-159)', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(withAdmin({ archivedAt: NOW }));
+      repo.findMember.mockResolvedValue(classMember({ role: 'ADMIN' }));
+      await service.leave(NH, classroom().id);
+      expect(repo.markMemberRemoved).toHaveBeenCalledWith(
+        classroom().id,
+        NH.id,
+        NOW,
+        'LEFT',
+      );
+      repo.findMember.mockResolvedValue(classMember({ removedAt: NOW }));
+      await service.leave(NH, classroom().id);
+      expect(repo.markMemberRemoved).toHaveBeenCalledTimes(1);
+    });
+
+    it('rời nhóm: Chủ nhóm VALIDATION_FAILED, người ngoài MEMBER_NOT_FOUND, sai id CLASS_NOT_FOUND', async () => {
+      const { service, repo } = await setup();
+      repo.findById.mockResolvedValue(classroom());
+      repo.findMember.mockResolvedValue(null);
+      await expect(service.leave(HA, classroom().id)).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+      });
+      await expect(service.leave(NH, classroom().id)).rejects.toMatchObject({
+        code: 'MEMBER_NOT_FOUND',
+      });
+      repo.findById.mockResolvedValue(null);
+      await expect(service.leave(NH, classroom().id)).rejects.toMatchObject({
+        code: 'CLASS_NOT_FOUND',
+      });
+      expect(repo.markMemberRemoved).not.toHaveBeenCalled();
+    });
+
+    it('lớp của tôi có Chủ nhóm và Admin, không có email', async () => {
+      const { service, repo } = await setup();
+      const item = myClass();
+      item.classroom.members = [
+        { account: { ...NO_AVATAR, name: GV_KHAC.name } },
+      ];
+      repo.listByMember.mockResolvedValue([item]);
+      const [view] = await service.listMine(NH);
+      expect(view.staff).toEqual([
+        { name: HA.name, role: 'OWNER', avatar: AVATAR },
+        { name: GV_KHAC.name, role: 'ADMIN', avatar: AVATAR },
+      ]);
     });
   });
 
@@ -1089,6 +1407,9 @@ describe('ClassesService', () => {
           accountId: 'acc-existing',
           joinedAt: NOW,
           removedAt: null,
+          role: 'MEMBER',
+          roleSetAt: null,
+          removal: null,
           account: {
             ...NO_AVATAR,
             name: 'Đã Có',
@@ -1635,6 +1956,9 @@ describe('ClassesService', () => {
           accountId: 'existing-id',
           joinedAt: NOW,
           removedAt: null,
+          role: 'MEMBER',
+          roleSetAt: null,
+          removal: null,
           account: {
             ...NO_AVATAR,
             name: 'Đã Có',
@@ -2097,6 +2421,97 @@ describe('toClassMemberView', () => {
   });
 });
 
+describe('ClassesPrismaRepository vai trò (RB-142, RB-159)', () => {
+  const data = {
+    classId: classroom().id,
+    accountId: NH.id,
+    role: 'ADMIN' as const,
+    at: NOW,
+    adminLimit: 1,
+  };
+  function roleTx(member: ClassMember | null, admins = 0) {
+    const tx = {
+      $queryRaw: jest.fn(),
+      classMember: {
+        findUnique: jest.fn().mockResolvedValue(member),
+        count: jest.fn().mockResolvedValue(admins),
+        update: jest.fn(),
+      },
+      attempt: { updateMany: jest.fn() },
+    };
+    const repo = new ClassesPrismaRepository({
+      db: { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) },
+    } as unknown as PrismaService);
+    return { repo, tx };
+  }
+
+  it('lên Admin: khoá dòng lớp, ghi vai trò, chốt lượt đang dở của người đó trong lớp (AC-79)', async () => {
+    const { repo, tx } = roleTx(classMember());
+    await expect(repo.setMemberRole(data)).resolves.toBe('OK');
+    expect(tx.$queryRaw.mock.calls[0][0].join('?')).toContain('FOR UPDATE');
+    expect(tx.classMember.update).toHaveBeenCalledWith({
+      where: {
+        classId_accountId: { classId: data.classId, accountId: NH.id },
+      },
+      data: { role: 'ADMIN', roleSetAt: NOW },
+    });
+    expect(tx.attempt.updateMany).toHaveBeenCalledWith({
+      where: {
+        accountId: NH.id,
+        status: 'IN_PROGRESS',
+        assignment: { classId: data.classId },
+      },
+      data: {
+        status: 'AUTO_CLOSED',
+        closeReason: 'ASSIGNMENT_CLOSED',
+        closedAt: NOW,
+        version: { increment: 1 },
+      },
+    });
+  });
+
+  it('đủ Admin thì ADMIN_LIMIT, đã rời thì NOT_MEMBER, không ghi gì', async () => {
+    const full = roleTx(classMember(), 1);
+    await expect(full.repo.setMemberRole(data)).resolves.toBe('ADMIN_LIMIT');
+    const left = roleTx(classMember({ removedAt: NOW }));
+    await expect(left.repo.setMemberRole(data)).resolves.toBe('NOT_MEMBER');
+    for (const { tx } of [full, left]) {
+      expect(tx.classMember.update).not.toHaveBeenCalled();
+      expect(tx.attempt.updateMany).not.toHaveBeenCalled();
+    }
+  });
+
+  it('thôi Admin không xét hạn mức, không đụng lượt làm (RB-126)', async () => {
+    const { repo, tx } = roleTx(classMember({ role: 'ADMIN' }), 9);
+    await expect(repo.setMemberRole({ ...data, role: 'MEMBER' })).resolves.toBe(
+      'OK',
+    );
+    expect(tx.attempt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('Admin rời nhóm: về MEMBER và giữ mốc thôi Admin; Thành viên rời thì không có mốc', async () => {
+    const updateMany = jest.fn();
+    const update = jest.fn();
+    const repo = new ClassesPrismaRepository({
+      db: {
+        $transaction: (ops: unknown[]) => Promise.all(ops),
+        classMember: { updateMany, update },
+      },
+    } as unknown as PrismaService);
+    await repo.markMemberRemoved(data.classId, NH.id, NOW, 'LEFT');
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { classId: data.classId, accountId: NH.id, role: 'ADMIN' },
+      data: { role: 'MEMBER', roleSetAt: NOW },
+    });
+    expect(update).toHaveBeenCalledWith({
+      where: {
+        classId_accountId: { classId: data.classId, accountId: NH.id },
+      },
+      data: { removedAt: NOW, removal: 'LEFT' },
+    });
+  });
+});
+
 describe('ClassesPrismaRepository.archive', () => {
   it('trả lớp kèm subject như findById để subjectCode không thành null ngay sau khi lưu trữ', async () => {
     const update = jest.fn().mockResolvedValue(classroom({ archivedAt: NOW }));
@@ -2361,6 +2776,9 @@ describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () =
         accountId: 'acc-1',
         joinedAt: NOW,
         removedAt: null,
+        role: 'MEMBER',
+        roleSetAt: null,
+        removal: null,
         account: {
           ...NO_AVATAR,
           name: dto.name,
@@ -2401,6 +2819,7 @@ describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () =
         studentId: dto.studentId,
         status: 'INACTIVE',
         joinedAt: NOW.toISOString(),
+        role: 'MEMBER',
       },
     });
     expect(repo.importStudentsToClassBatch).toHaveBeenCalledWith([
@@ -2453,6 +2872,7 @@ describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () =
         studentId: dto.studentId,
         status: 'JOINED',
         joinedAt: NOW.toISOString(),
+        role: 'MEMBER',
       },
     });
     expect(events.emit).toHaveBeenCalledWith(
@@ -2513,6 +2933,9 @@ describe('ClassesService.addMember thêm một sinh viên (RB-56, RB-106)', () =
         accountId: 'acc-removed',
         joinedAt: NOW,
         removedAt: NOW,
+        role: 'MEMBER',
+        roleSetAt: null,
+        removal: 'REMOVED',
         account: {
           ...NO_AVATAR,
           name: dto.name,
@@ -2755,7 +3178,7 @@ describe('ClassesPrismaRepository nhập danh sách (SCRUM-288)', () => {
     // Chỉ người đã bị loại mới đổi ngày vào lớp; người đang ở trong lớp giữ ngày cũ.
     expect(tx.classMember.updateMany).toHaveBeenCalledWith({
       where: expect.objectContaining({ removedAt: { not: null } }),
-      data: { removedAt: null, joinedAt: at },
+      data: { removedAt: null, removal: null, role: 'MEMBER', joinedAt: at },
     });
   });
 });

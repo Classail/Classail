@@ -33,6 +33,7 @@ export interface NewPlan {
   maxConcurrentLive: number;
   aiCallsPerMonth: number;
   maxLms: number;
+  maxAdmins: number;
   priceNote: string | null;
 }
 

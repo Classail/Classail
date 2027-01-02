@@ -4,7 +4,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import {
   requireClassAccess,
-  requireOwner,
+  requireClassAction,
 } from '../../common/access/org-access';
 import { Workbook } from 'exceljs';
 import { AvatarImageStore } from '../accounts/avatar.image-store';
@@ -67,7 +67,7 @@ export class GradebookService {
     if (!classroom)
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
     requireClassAccess(user, classroom.orgId);
-    requireOwner(user, classroom.ownerId);
+    requireClassAction(user, classroom, 'viewResults');
     await this.plans.requireFeature(classroom.orgId, 'GRADEBOOK', 'read');
     const [students, activities] = await Promise.all([
       this.repo.listStudents(classId),

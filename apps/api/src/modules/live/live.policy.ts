@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
+  type ClassActivityRef,
   requireClassAccess,
+  requireClassAction,
+  requireManageActivity,
   requireOwner,
   requireRegularAccount,
 } from '../../common/access/org-access';
@@ -25,6 +28,19 @@ export class LivePolicy {
   /** Mẫu đã làm: chỉ chủ phiên xem và điều khiển phiên, sảnh, người tham gia (RB-19). Sai thì NOT_OWNER. */
   assertHost(user: AuthUser, session: Pick<LiveSession, 'ownerId'>): void {
     requireOwner(user, session.ownerId);
+  }
+
+  /**
+   * Chấm lại phiên đã kết thúc (RB-143): người mở phiên khi còn là Chủ nhóm hay Admin, hoặc Chủ nhóm với mọi phiên
+   * của nhóm. Sai thì NOT_OWNER.
+   */
+  assertCanManage(user: AuthUser, session: ClassActivityRef): void {
+    requireManageActivity(user, session);
+  }
+
+  /** Kết thúc phiên: người mở phiên, hoặc Chủ nhóm khi người mở đã rời nhóm hay thôi vai trò (RB-143). */
+  assertCanEnd(user: AuthUser, session: ClassActivityRef): void {
+    if (session.ownerId !== user.id) requireManageActivity(user, session);
   }
 
   /** Mẫu đã làm: live mở dành cho mọi tài khoản thường; tài khoản quản trị tổ chức không mở live (RB-43). */
@@ -64,12 +80,12 @@ export class LivePolicy {
   }
 
   /**
-   * Live lớp: tài khoản thường (RB-43), chỗ chứa của lớp không bị khoá (RB-116) và là chủ lớp (requireOwner với
-   * classroom.ownerId, RB-21, RB-46). Sai thì REGULAR_ACCOUNT_ONLY, ORG_SUSPENDED hoặc NOT_OWNER.
+   * Live lớp: tài khoản thường (RB-43), chỗ chứa của lớp không bị khoá (RB-116) và là Chủ nhóm hoặc Admin
+   * (RB-21, RB-46, RB-143). Sai thì REGULAR_ACCOUNT_ONLY, ORG_SUSPENDED hoặc NOT_OWNER.
    */
   assertCanCreateForClass(user: AuthUser, classroom: ClassForLive): void {
     requireClassAccess(user, classroom.orgId);
-    requireOwner(user, classroom.ownerId);
+    requireClassAction(user, classroom, 'assign');
   }
 
   /**

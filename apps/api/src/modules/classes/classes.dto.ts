@@ -17,16 +17,22 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { CLASS_KINDS, STUDENT_ID_PATTERN } from '@classail/contracts';
+import {
+  CLASS_KINDS,
+  CLASS_MEMBER_ROLES,
+  STUDENT_ID_PATTERN,
+} from '@classail/contracts';
 import type {
   AddClassMemberRequest,
   ClassKind,
+  ClassMemberRole,
   ClassQuery,
   CreateClassRequest,
   EnrollRequest,
   ImportStudentRow,
   ImportStudentsRequest,
   LiveForm,
+  SetClassMemberRoleRequest,
   UpdateClassRequest,
 } from '@classail/contracts';
 import { PageQueryDto } from '../../common/http/pagination.dto';
@@ -81,6 +87,15 @@ export class AddClassMemberDto implements AddClassMemberRequest {
   @IsString({ message: 'Email phải là chữ.' })
   @IsEmail({}, { message: 'Email không đúng định dạng.' })
   email!: string;
+}
+
+/** PUT /classes/{id}/members/{accountId}/role — đặt hoặc thôi Admin (RB-142). */
+export class SetClassMemberRoleDto implements SetClassMemberRoleRequest {
+  @ApiProperty({ enum: CLASS_MEMBER_ROLES })
+  @IsIn(CLASS_MEMBER_ROLES, {
+    message: 'Vai trò chỉ nhận ADMIN hoặc MEMBER.',
+  })
+  role!: ClassMemberRole;
 }
 
 export class ImportStudentsDto implements ImportStudentsRequest {

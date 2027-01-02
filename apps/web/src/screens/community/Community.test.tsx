@@ -379,7 +379,8 @@ describe('Trang giới thiệu nhóm', () => {
                   id: 'a0',
                   title: 'Cây',
                   status: 'CLOSED',
-                  closedAt: '2026-12-19T02:00:00.000Z',
+                  // Năm cũ cố định: ngày luôn hiện kèm năm, không phụ thuộc ngày chạy test.
+                  closedAt: '2025-12-19T02:00:00.000Z',
                   submittedCount: 186,
                 },
               },
@@ -392,7 +393,7 @@ describe('Trang giới thiệu nhóm', () => {
     render(<CommunityGroup />);
     expect(await screen.findByText('12 câu, 20 phút')).toBeInTheDocument();
     expect(
-      screen.getByText('186 người đã làm, đóng 19/12'),
+      screen.getByText('186 người đã làm, đóng 19/12/2025'),
     ).toBeInTheDocument();
     const join = screen.getAllByRole('button', { name: /^Vào nhóm để làm/ });
     expect(join).toHaveLength(1);

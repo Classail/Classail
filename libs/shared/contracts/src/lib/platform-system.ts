@@ -129,6 +129,8 @@ export interface PlanLimits {
   aiCallsPerMonth: number;
   /** LMS tài khoản tự khai báo (RB-125); response luôn có, bỏ trống khi tạo gói là 0. */
   maxLms?: number;
+  /** Admin của mỗi nhóm (RB-142); response luôn có, bỏ trống khi tạo gói là 1. */
+  maxAdmins?: number;
 }
 
 /**

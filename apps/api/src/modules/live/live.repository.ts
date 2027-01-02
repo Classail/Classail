@@ -6,6 +6,7 @@ import type {
   LiveFormAnswers,
   LiveThemeChoice,
 } from '@classail/contracts';
+import type { ClassAccessRef } from '../../common/access/org-access';
 import type {
   Account,
   Classroom,
@@ -54,11 +55,12 @@ export interface LobbySettingsData {
   themeChoice?: LiveThemeChoice;
 }
 
-/** Phần của lớp cần để kiểm tra quyền mở live lớp (RB-21, RB-46) và lớp lưu trữ. */
+/** Phần của lớp cần để kiểm tra quyền mở và quản lý live lớp (RB-21, RB-46, RB-143) và lớp lưu trữ. */
 export type ClassForLive = Pick<
   Classroom,
   'id' | 'orgId' | 'ownerId' | 'archivedAt' | 'liveForm'
->;
+> &
+  ClassAccessRef;
 
 export interface CreateLiveData {
   /** Tên quiz chụp lúc tạo phiên (RB-04). */

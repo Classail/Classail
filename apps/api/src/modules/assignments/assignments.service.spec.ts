@@ -86,6 +86,8 @@ async function setup() {
   const repo: jest.Mocked<AssignmentsRepository> = {
     findQuizForSnapshot: jest.fn(),
     findClassWithRoster: jest.fn(),
+    findClassAccess: jest.fn().mockResolvedValue(null),
+    findMembership: jest.fn().mockResolvedValue(null),
     create: jest.fn(),
     listByOwner: jest.fn(),
     findById: jest.fn(),
@@ -273,7 +275,12 @@ describe('AssignmentsService', () => {
           status: assignmentStatus,
           openedAt: NOW,
           closedAt: assignmentStatus === 'CLOSED' ? NOW : null,
-          classroom: { name: 'CSC10004', orgId: ORG },
+          classroom: {
+            name: 'CSC10004',
+            orgId: ORG,
+            ownerId: HA.id,
+            members: [],
+          },
           questions: [0, 1, 2, 3, 0].map((correctIndex, index) => ({
             ...SNAPSHOT[0],
             text: `CSC10004 câu ${index + 1}`,
@@ -443,7 +450,20 @@ describe('AssignmentsService', () => {
       ownerId: HA.id,
       name: 'CSC10004 · Nhóm 2',
       archivedAt: null,
-      members: [{ accountId: MINH.id, account: { name: MINH.name } }],
+      members: [
+        {
+          accountId: MINH.id,
+          role: 'MEMBER',
+          removedAt: null,
+          account: { name: MINH.name },
+        },
+        {
+          accountId: 'admin',
+          role: 'ADMIN',
+          removedAt: null,
+          account: { name: 'Lê Hoàng Nam' },
+        },
+      ],
     });
     repo.create.mockResolvedValue({
       id: 'assignment',
@@ -455,7 +475,12 @@ describe('AssignmentsService', () => {
       status: 'OPEN',
       openedAt: NOW,
       closedAt: null,
-      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      classroom: {
+        name: 'CSC10004 · Nhóm 2',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
       recipients: [
         { assignmentId: 'assignment', accountId: MINH.id, name: MINH.name },
       ],
@@ -596,7 +621,12 @@ describe('AssignmentsService', () => {
       status: 'OPEN',
       openedAt: NOW,
       closedAt: null,
-      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      classroom: {
+        name: 'CSC10004 · Nhóm 2',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
       recipients: [],
       attempts: [],
     } as never);
@@ -621,8 +651,13 @@ describe('AssignmentsService', () => {
       status: 'OPEN',
       openedAt: NOW,
       closedAt: null,
-      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
-    } as AssignmentRecord);
+      classroom: {
+        name: 'CSC10004 · Nhóm 2',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
+    } as unknown as AssignmentRecord);
     const owner = { ...HA, memberships: [], suspendedOrgIds: [ORG] };
     await expect(service.close(owner, 'assignment')).rejects.toMatchObject({
       code: 'ORG_SUSPENDED',
@@ -782,7 +817,12 @@ describe('AssignmentsService', () => {
         'bài giao cho lớp khác',
         link({
           classId: 'lop-b',
-          classroom: { name: 'CSC10004 Nhóm 2', orgId: ORG },
+          classroom: {
+            name: 'CSC10004 Nhóm 2',
+            orgId: ORG,
+            ownerId: HA.id,
+            members: [],
+          },
         }),
         'NOT_A_RECIPIENT',
       ],
@@ -815,7 +855,12 @@ describe('AssignmentsService', () => {
         status: 'OPEN',
         openedAt: NOW,
         closedAt: null,
-        classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
+        classroom: {
+          name: 'CSC10003 · Nhóm 1',
+          orgId: ORG,
+          ownerId: HA.id,
+          members: [],
+        },
         attempts: [],
       },
     ] as never);
@@ -941,8 +986,13 @@ describe('AssignmentsService', () => {
       status: 'CLOSED',
       openedAt: NOW,
       closedAt: NOW,
-      classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
-    } as AssignmentRecord;
+      classroom: {
+        name: 'CSC10003 · Nhóm 1',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
+    } as unknown as AssignmentRecord;
     repo.findById.mockResolvedValue(assignment);
     repo.findRecipient.mockResolvedValue({
       assignmentId: assignment.id,
@@ -979,8 +1029,13 @@ describe('AssignmentsService', () => {
       status: 'OPEN',
       openedAt: NOW,
       closedAt: null,
-      classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
-    } as AssignmentRecord);
+      classroom: {
+        name: 'CSC10003 · Nhóm 1',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
+    } as unknown as AssignmentRecord);
     repo.findRecipient.mockResolvedValue(null);
     repo.findAttemptOf.mockResolvedValue(null);
 
@@ -1854,7 +1909,12 @@ describe('AssignmentsPrismaRepository: tải nhẹ danh sách và tiến độ',
         classId: 'class',
         status: 'CLOSED',
         openedAt: NOW,
-        classroom: { name: 'CSC10004', orgId: ORG },
+        classroom: {
+          name: 'CSC10004',
+          orgId: ORG,
+          ownerId: HA.id,
+          members: [],
+        },
         timeLimitMinutes: null,
         antiCheat: null,
         attempts: [
@@ -2244,7 +2304,12 @@ describe('SCRUM-50: tiến độ lớp theo danh sách đã giao', () => {
       status: 'OPEN',
       openedAt: NOW,
       closedAt: null,
-      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      classroom: {
+        name: 'CSC10004 · Nhóm 2',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
       recipients,
       attempts: Array.from({ length: 20 }, (_, index) =>
         makeAttempt(index, index < 15 ? 'SUBMITTED' : 'IN_PROGRESS'),
@@ -2506,7 +2571,12 @@ describe('AssignmentsService.update sửa cài đặt bài đã giao (RB-105)', 
       closedAt: NOW,
       timeLimitMinutes: null,
       antiCheat: null,
-      classroom: { name: 'CSC10003 · Nhóm 1', orgId: ORG },
+      classroom: {
+        name: 'CSC10003 · Nhóm 1',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
       recipients: [HUY, LAN, NGOC].map((accountId) => ({
         assignmentId,
         accountId,
@@ -3008,7 +3078,12 @@ describe('AssignmentsService.addAcceptedAnswer thêm đáp án rồi chấm lạ
     closedAt: NOW,
     timeLimitMinutes: null,
     antiCheat: null,
-    classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+    classroom: {
+      name: 'CSC10004 · Nhóm 2',
+      orgId: ORG,
+      ownerId: HA.id,
+      members: [],
+    },
     ...patch,
   });
 
@@ -4114,7 +4189,12 @@ describe('Chống gian lận khi làm bài (RB-107, RB-108)', () => {
       closedAt: null,
       timeLimitMinutes: 30,
       antiCheat: policy as unknown as AssignmentWithProgress['antiCheat'],
-      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      classroom: {
+        name: 'CSC10004 · Nhóm 2',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
       recipients: [
         { assignmentId, accountId: MINH.id, name: 'Trần Minh' },
         { assignmentId, accountId: trangId, name: 'Lê Thu Trang' },
@@ -4222,7 +4302,12 @@ describe('Chống gian lận khi làm bài (RB-107, RB-108)', () => {
       closedAt: null,
       timeLimitMinutes: 15,
       antiCheat: null,
-      classroom: { name: 'CSC10004 · Nhóm 2', orgId: ORG },
+      classroom: {
+        name: 'CSC10004 · Nhóm 2',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: [],
+      },
       recipients: [{ assignmentId, accountId: MINH.id, name: 'Trần Minh' }],
       attempts: [
         {
@@ -4383,4 +4468,213 @@ describe('Chống gian lận khi làm bài (RB-107, RB-108)', () => {
     });
     expect(groupBy).toHaveBeenCalledTimes(2);
   });
+});
+
+describe('Vai trò trong nhóm với bài giao (BRD 7.12, RB-142, RB-143)', () => {
+  const ADMIN: AuthUser = { ...MINH, id: 'admin', name: 'Lê Hoàng Nam' };
+  const OTHER_ADMIN: AuthUser = { ...MINH, id: 'admin-2', name: 'Võ An' };
+  const BEFORE = new Date(NOW.getTime() - 60_000);
+  const AFTER = new Date(NOW.getTime() + 60_000);
+
+  const member = (accountId: string, role: 'ADMIN' | 'MEMBER') => ({
+    accountId,
+    role,
+    removedAt: null,
+  });
+  const record = (ownerId: string, admins = [ADMIN.id, OTHER_ADMIN.id]) =>
+    ({
+      id: 'assignment',
+      ownerId,
+      owner: { name: 'Người giao' },
+      quizId: 'quiz',
+      classId: 'class',
+      title: 'Bài CSC10004',
+      questions: SNAPSHOT,
+      status: 'OPEN',
+      openedAt: NOW,
+      closedAt: null,
+      timeLimitMinutes: null,
+      antiCheat: null,
+      classroom: {
+        name: 'CSC10004',
+        orgId: ORG,
+        ownerId: HA.id,
+        members: admins.map((id) => member(id, 'ADMIN')),
+      },
+      recipients: [],
+      attempts: [],
+    }) as unknown as AssignmentWithProgress;
+
+  it.each([
+    ['Chủ nhóm', HA, ADMIN.id, true, true],
+    ['Admin, bài mình giao', ADMIN, ADMIN.id, true, true],
+    ['Admin, bài Chủ nhóm giao', ADMIN, HA.id, true, false],
+    ['Admin, bài Admin khác giao', ADMIN, OTHER_ADMIN.id, true, false],
+    ['Thành viên', MINH, HA.id, false, false],
+  ] as const)(
+    '%s: xem và quản lý đúng bảng quyền (AC-77)',
+    async (_name, user, ownerId, canView, canManage) => {
+      const { service, repo } = await setup();
+      const assignment = record(ownerId);
+      repo.findWithProgress.mockResolvedValue(assignment);
+      repo.findById.mockResolvedValue(assignment);
+      repo.closeWithAttempts.mockResolvedValue(assignment);
+      repo.updateSettings.mockResolvedValue(assignment);
+
+      const view = service.get(user, 'assignment');
+      if (canView)
+        await expect(view).resolves.toMatchObject({
+          canManage,
+          assignedByName: user.id === ownerId ? null : 'Người giao',
+        });
+      else await expect(view).rejects.toMatchObject({ code: 'NOT_OWNER' });
+
+      const close = service.close(user, 'assignment');
+      const rename = service.update(user, 'assignment', { title: 'Tên mới' });
+      if (canManage) {
+        await expect(close).resolves.toMatchObject({ id: 'assignment' });
+        await expect(rename).resolves.toMatchObject({ id: 'assignment' });
+      } else {
+        await expect(close).rejects.toMatchObject({ code: 'NOT_OWNER' });
+        await expect(rename).rejects.toMatchObject({ code: 'NOT_OWNER' });
+        await expect(
+          service.addAcceptedAnswer(user, 'assignment', 0, { answer: 'x' }),
+        ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+        expect(repo.closeWithAttempts).not.toHaveBeenCalled();
+        expect(repo.updateSettings).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it('Admin bị loại không xem, không đóng được bài mình từng giao; Chủ nhóm đóng được (AC-78)', async () => {
+    const { service, repo } = await setup();
+    const assignment = record(ADMIN.id, []);
+    repo.findWithProgress.mockResolvedValue(assignment);
+    repo.findById.mockResolvedValue(assignment);
+    repo.closeWithAttempts.mockResolvedValue(assignment);
+    await expect(service.get(ADMIN, 'assignment')).rejects.toMatchObject({
+      code: 'NOT_OWNER',
+    });
+    await expect(service.close(ADMIN, 'assignment')).rejects.toMatchObject({
+      code: 'NOT_OWNER',
+    });
+    await expect(service.close(HA, 'assignment')).resolves.toMatchObject({
+      canManage: true,
+    });
+  });
+
+  it('Admin giao được bài từ quiz của mình; Admin khác không nằm trong danh sách được giao', async () => {
+    const { service, repo } = await setup();
+    repo.findClassWithRoster.mockResolvedValue({
+      id: 'class',
+      orgId: ORG,
+      ownerId: HA.id,
+      name: 'CSC10004',
+      archivedAt: null,
+      members: [
+        { ...member(ADMIN.id, 'ADMIN'), account: { name: ADMIN.name } },
+        { ...member(OTHER_ADMIN.id, 'ADMIN'), account: { name: 'Võ An' } },
+        { ...member(MINH.id, 'MEMBER'), account: { name: MINH.name } },
+      ],
+    });
+    repo.findQuizForSnapshot.mockResolvedValue({
+      id: 'quiz',
+      ownerId: ADMIN.id,
+      title: 'Quiz',
+      status: 'PUBLISHED',
+      questions: [],
+    });
+    repo.create.mockResolvedValue(record(ADMIN.id));
+    await service.create(ADMIN, { quizId: 'quiz', classId: 'class' });
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ownerId: ADMIN.id,
+        recipients: [{ accountId: MINH.id, name: MINH.name }],
+      }),
+    );
+    await expect(
+      service.create(MINH, { quizId: 'quiz', classId: 'class' }),
+    ).rejects.toMatchObject({ code: 'NOT_OWNER' });
+  });
+
+  it.each([
+    ['Chủ nhóm', HA, true],
+    ['Admin', ADMIN, true],
+    ['Thành viên', MINH, false],
+  ] as const)(
+    'danh sách theo nhóm: %s, xem cả nhóm là %s',
+    async (_name, user, wholeClass) => {
+      const { service, repo } = await setup();
+      repo.findClassAccess.mockResolvedValue({
+        ownerId: HA.id,
+        members: [member(ADMIN.id, 'ADMIN')],
+      });
+      repo.listByOwner.mockResolvedValue({ items: [], total: 0 });
+      await service.list(user, { page: 1, pageSize: 20, classId: 'class' });
+      expect(repo.listByOwner).toHaveBeenCalledWith(
+        expect.objectContaining({ ownerId: user.id, wholeClass }),
+      );
+    },
+  );
+
+  it.each([
+    ['đang là Admin', { role: 'ADMIN' as const, roleSetAt: BEFORE }, false],
+    [
+      'thôi Admin sau khi bài được giao',
+      { role: 'MEMBER' as const, roleSetAt: AFTER },
+      false,
+    ],
+    [
+      'thôi Admin trước khi bài được giao',
+      { role: 'MEMBER' as const, roleSetAt: BEFORE },
+      true,
+    ],
+    ['chưa từng là Admin', { role: 'MEMBER' as const, roleSetAt: null }, true],
+  ])(
+    'người có trong danh sách được giao, %s: làm bài được là %s (AC-79)',
+    async (_name, membership, allowed) => {
+      const { service, repo } = await setup();
+      const assignment = record(HA.id);
+      repo.findById.mockResolvedValue(assignment);
+      repo.findRecipient.mockResolvedValue({
+        assignmentId: 'assignment',
+        accountId: MINH.id,
+        name: MINH.name,
+      });
+      repo.findAttemptOf.mockResolvedValue(null);
+      repo.findMembership.mockResolvedValue(membership);
+      repo.startAttempt.mockResolvedValue({
+        id: 'attempt',
+        assignmentId: 'assignment',
+        accountId: MINH.id,
+        status: 'IN_PROGRESS',
+        currentIndex: 0,
+        version: 0,
+        startedAt: NOW,
+        submittedAt: null,
+        closedAt: null,
+        deadlineAt: null,
+        closeReason: null,
+        violationCount: 0,
+        answers: [],
+      });
+      repo.listForRecipient.mockResolvedValue([
+        { ...assignment, questionCount: 1, attempts: [], membership },
+      ]);
+
+      const start = service.startAttempt(MINH, 'assignment');
+      const info = service.getMine(MINH, 'assignment');
+      if (allowed) {
+        await expect(start).resolves.toMatchObject({ id: 'attempt' });
+        await expect(info).resolves.toMatchObject({ id: 'assignment' });
+      } else {
+        await expect(start).rejects.toMatchObject({ code: 'NOT_A_RECIPIENT' });
+        await expect(info).rejects.toMatchObject({ code: 'NOT_A_RECIPIENT' });
+        expect(repo.startAttempt).not.toHaveBeenCalled();
+      }
+      await expect(service.listMine(MINH)).resolves.toHaveLength(
+        allowed ? 1 : 0,
+      );
+    },
+  );
 });

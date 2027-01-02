@@ -130,7 +130,7 @@ export class EssayExamsPrismaRepository implements EssayExamsRepository {
     });
     if (!classroom) return [];
     const members = await this.prisma.db.classMember.findMany({
-      where: { classId, removedAt: null },
+      where: { classId, removedAt: null, role: 'MEMBER' },
       include: {
         account: {
           select: {

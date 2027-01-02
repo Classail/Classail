@@ -30,6 +30,8 @@ export const AUDIT_ACTIONS = [
   'class.learner_remove',
   'class.roster_import',
   'class.learner_add',
+  'class.admin_set',
+  'class.admin_unset',
   // Bài giao, kiểm tra giấy
   'assignment.create',
   'assignment.close',

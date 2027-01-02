@@ -587,7 +587,10 @@ export class LtiService {
       contextTitle: entry.contextTitle,
       lineitemUrl: entry.lineitem,
     });
-    const teacher = entry.isInstructor || account.id === assignment.ownerId;
+    const teacher =
+      entry.isInstructor ||
+      account.id === assignment.ownerId ||
+      !!assignment.classroom?.managerIds.includes(account.id);
     if (!teacher) {
       if (assignment.classId && assignment.status === 'OPEN') {
         await this.joinClass(assignment, account.id);
