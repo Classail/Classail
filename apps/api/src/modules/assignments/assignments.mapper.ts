@@ -15,6 +15,8 @@ import {
   type RecipientProgress,
   type SaveAnswerResponse,
 } from '@classail/contracts';
+import { canManageActivity } from '../../common/access/org-access';
+import type { AuthUser } from '../../common/auth/auth-user';
 import { defaultScorer, type StoredAnswer } from '../../common/scoring';
 import { toQuestionForPlayer } from '../../common/questions';
 import type {
@@ -23,6 +25,7 @@ import type {
 } from '../../generated/prisma/client';
 import type {
   AssignmentListItem,
+  AssignmentRecord,
   AssignmentRecipientProgress,
   AssignmentWithProgress,
   AttemptProgress,
@@ -92,9 +95,22 @@ export function scoreAnswers(
   };
 }
 
+/** Người giao (null khi là người gọi) và người gọi có sửa, đóng, chấm lại được bài không (RB-143). */
+function accessView(
+  assignment: AssignmentRecord,
+  user: Pick<AuthUser, 'id'>,
+): Pick<AssignmentSummary, 'assignedByName' | 'canManage'> {
+  return {
+    assignedByName:
+      assignment.ownerId === user.id ? null : (assignment.owner?.name ?? null),
+    canManage: canManageActivity(user, assignment),
+  };
+}
+
 /** Dòng T-10. submittedCount là số lượt đã chốt (`_count.attempts`); className null khi giao bằng link. */
 export function toAssignmentSummary(
   item: AssignmentListItem,
+  user: Pick<AuthUser, 'id'>,
 ): AssignmentSummary {
   return {
     id: item.id,
@@ -108,6 +124,7 @@ export function toAssignmentSummary(
     closedAt: item.closedAt?.toISOString() ?? null,
     timeLimitMinutes: item.timeLimitMinutes,
     antiCheat: item.antiCheat as unknown as AntiCheatSettings | null,
+    ...accessView(item, user),
   };
 }
 
@@ -166,11 +183,12 @@ export function toRecipientProgress(
 }
 
 /**
- * Màn theo dõi T-08 cho chủ sở hữu. questionCount theo bản chụp; submittedCount đếm lượt SUBMITTED hoặc AUTO_CLOSED;
+ * Màn theo dõi T-08 cho Chủ nhóm, Admin hoặc người giao. questionCount theo bản chụp; submittedCount đếm lượt SUBMITTED hoặc AUTO_CLOSED;
  * completionRate = lượt chốt / số người được giao x 100, làm tròn 2 chữ số, 0 khi danh sách rỗng (RB-30, AC-12).
  */
 export function toAssignmentDetail(
   assignment: AssignmentWithProgress,
+  user: Pick<AuthUser, 'id'>,
 ): AssignmentDetail {
   const finalized = assignment.attempts.filter(
     (attempt) =>
@@ -192,6 +210,7 @@ export function toAssignmentDetail(
     closedAt: assignment.closedAt?.toISOString() ?? null,
     timeLimitMinutes: assignment.timeLimitMinutes,
     antiCheat,
+    ...accessView(assignment, user),
     quizId: assignment.quizId,
     questionCount: readSnapshot(assignment.questions).length,
     completionRate: recipientCount

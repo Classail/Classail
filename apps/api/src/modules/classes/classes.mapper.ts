@@ -3,9 +3,11 @@ import type {
   ClassCodeLookup,
   ClassDetail,
   ClassMemberView,
+  ClassRole,
   ClassSummary,
   EnrollResponse,
   MyClassView,
+  PlanFeature,
 } from '@classail/contracts';
 import type { Classroom, Organization } from '../../generated/prisma/client';
 import type {
@@ -31,7 +33,24 @@ export function orgNameOf(
   return org.kind === 'PERSONAL' ? null : org.name;
 }
 
-export function toClassSummary(item: ClassListItem): ClassSummary {
+/** Tính năng và hạn mức theo gói của Chủ nhóm (PlansService.classPlanOf). */
+export interface ClassPlanInfo {
+  features: PlanFeature[];
+  readOnlyFeatures: PlanFeature[];
+  adminLimit: number;
+}
+
+/** Phần của bản ghi lớp đủ để dựng ClassSummary; mô-đun subjects không nạp số bài đang mở. */
+type ClassSummarySource = Omit<ClassListItem, '_count' | 'members'> & {
+  _count: { members: number; assignments?: number };
+};
+
+/** Vai trò và gói để trống khi nơi gọi chỉ có lớp của chính Chủ nhóm (subjects). */
+export function toClassSummary(
+  item: ClassSummarySource,
+  myRole: Exclude<ClassRole, 'MEMBER'> = 'OWNER',
+  plan?: ClassPlanInfo,
+): ClassSummary {
   return {
     id: item.id,
     name: item.name,
@@ -45,19 +64,38 @@ export function toClassSummary(item: ClassListItem): ClassSummary {
     memberCount: item._count.members,
     createdAt: item.createdAt.toISOString(),
     orgName: orgNameOf(item.org),
+    myRole,
+    ...(item._count.assignments === undefined
+      ? {}
+      : { openAssignmentCount: item._count.assignments }),
+    ...(plan
+      ? { features: plan.features, readOnlyFeatures: plan.readOnlyFeatures }
+      : {}),
   };
 }
 
-export function toClassDetail(classroom: ClassroomWithStats): ClassDetail {
+export function toClassDetail(
+  classroom: ClassroomWithStats,
+  myRole: Exclude<ClassRole, 'MEMBER'>,
+  plan: ClassPlanInfo,
+  ownerAvatar: AvatarView | null,
+): ClassDetail {
   return {
-    ...toClassSummary(classroom),
+    ...toClassSummary(classroom, myRole, plan),
     orgId: classroom.orgId,
     orgName: orgNameOf(classroom.org),
     liveForm: classroom.liveForm as ClassDetail['liveForm'],
+    adminCount: classroom.members.length,
+    adminLimit: plan.adminLimit,
+    owner: {
+      name: classroom.owner.name,
+      email: classroom.owner.email,
+      avatar: ownerAvatar,
+    },
   };
 }
 
-/** Chỉ chủ lớp xem được (có email người học). */
+/** Chỉ Chủ nhóm và Admin xem được (có email người học). */
 export function toClassMemberView(
   member: ClassMemberWithAccount,
   avatar: AvatarView | null,
@@ -72,11 +110,16 @@ export function toClassMemberView(
     // PENDING, DECLINED không hiện là "đã kích hoạt" (chỉ INACTIVE mới gửi lại được).
     status: orgMember?.status ?? 'JOINED',
     joinedAt: member.joinedAt.toISOString(),
+    role: member.role,
     avatar,
   };
 }
 
-export function toMyClassView(item: MyClassItem): MyClassView {
+/** `avatars`: ảnh của Chủ nhóm rồi tới từng Admin, cùng thứ tự với `classroom.members`. */
+export function toMyClassView(
+  item: MyClassItem,
+  avatars: readonly (AvatarView | null)[],
+): MyClassView {
   return {
     id: item.classroom.id,
     name: item.classroom.name,
@@ -86,6 +129,18 @@ export function toMyClassView(item: MyClassItem): MyClassView {
     archived: item.classroom.archivedAt !== null,
     memberCount: item.classroom._count.members,
     joinedAt: item.joinedAt.toISOString(),
+    staff: [
+      {
+        name: item.classroom.owner.name,
+        role: 'OWNER',
+        avatar: avatars[0] ?? null,
+      },
+      ...item.classroom.members.map((m, i) => ({
+        name: m.account.name,
+        role: 'ADMIN' as const,
+        avatar: avatars[i + 1] ?? null,
+      })),
+    ],
   };
 }
 

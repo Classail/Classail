@@ -8,6 +8,7 @@ import {
   type EssayCriterionScore,
   type PaperScore,
 } from '@classail/contracts';
+import type { ClassAccessRef } from '../../common/access/org-access';
 import type { Classroom } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { avatarSelect } from '../accounts/avatar.image-store';
@@ -33,8 +34,16 @@ const sumCriterionScores = (json: unknown): number =>
 export class GradebookPrismaRepository implements GradebookRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findClass(classId: string): Promise<Classroom | null> {
-    return this.prisma.db.classroom.findUnique({ where: { id: classId } });
+  findClass(classId: string): Promise<(Classroom & ClassAccessRef) | null> {
+    return this.prisma.db.classroom.findUnique({
+      where: { id: classId },
+      include: {
+        members: {
+          where: { role: 'ADMIN', removedAt: null },
+          select: { accountId: true, role: true, removedAt: true },
+        },
+      },
+    });
   }
 
   async listStudents(classId: string): Promise<GradebookStudent[]> {
@@ -57,7 +66,7 @@ export class GradebookPrismaRepository implements GradebookRepository {
       orderBy: { accountId: 'asc' },
     });
     return members
-      .map(({ accountId, account, removedAt }) => {
+      .map(({ accountId, account, removedAt, role }) => {
         // org_members chỉ là danh bạ (MSSV, kích hoạt): người vào lớp bằng mã có thể không có dòng nào (RB-46).
         const entry = account.memberships[0];
         return {
@@ -71,7 +80,8 @@ export class GradebookPrismaRepository implements GradebookRepository {
           },
           studentId: entry?.studentId ?? null,
           activated: !entry || !!entry.removedAt || entry.status === 'JOINED',
-          left: removedAt !== null,
+          // Admin không còn học: chỉ hiện khi có kết quả từ lúc là Thành viên (RB-142).
+          left: removedAt !== null || role === 'ADMIN',
         };
       })
       .sort((a, b) => {
@@ -271,7 +281,7 @@ export class GradebookPrismaRepository implements GradebookRepository {
     { classId: string; className: string; subjectCode: string | null }[]
   > {
     const members = await this.prisma.db.classMember.findMany({
-      where: { accountId, removedAt: null },
+      where: { accountId, removedAt: null, role: 'MEMBER' },
       include: {
         classroom: {
           select: { id: true, name: true, subject: { select: { code: true } } },

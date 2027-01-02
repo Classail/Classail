@@ -4,6 +4,7 @@ import { Prisma } from '../../generated/prisma/client';
 import type {
   Account,
   ClassMember,
+  ClassMemberRemoval,
   MemberStatus,
 } from '../../generated/prisma/client';
 import {
@@ -20,6 +21,7 @@ import type {
   ClassroomForJoin,
   ClassroomWithStats,
   ImportAccountInfo,
+  MemberRoleChange,
   MyClassItem,
   NewClassroom,
   OrgMemberStudentInfo,
@@ -60,6 +62,60 @@ export async function ensurePersonalSpace(
   }
 }
 
+const ACTIVE_ADMIN = { role: 'ADMIN', removedAt: null } as const;
+
+/** Phần kèm theo của mọi lớp trả cho Chủ nhóm và Admin. */
+const listInclude = {
+  org: { select: { name: true, kind: true } },
+  subject: { select: { id: true, code: true } },
+  members: {
+    where: ACTIVE_ADMIN,
+    select: { accountId: true, role: true, removedAt: true },
+  },
+  _count: {
+    select: {
+      members: { where: { removedAt: null } },
+      assignments: { where: { status: 'OPEN' } },
+    },
+  },
+} satisfies Prisma.ClassroomInclude;
+
+const detailInclude = {
+  ...listInclude,
+  owner: { select: { name: true, email: true, ...avatarSelect } },
+} satisfies Prisma.ClassroomInclude;
+
+/** Tài khoản của một thành viên kèm MSSV, trạng thái trong danh bạ của chỗ chứa lớp. */
+const memberAccountInclude = (classId: string) =>
+  ({
+    account: {
+      select: {
+        name: true,
+        email: true,
+        ...avatarSelect,
+        memberships: {
+          where: {
+            removedAt: null,
+            org: { classes: { some: { id: classId } } },
+          },
+          select: { studentId: true, status: true },
+        },
+      },
+    },
+  }) satisfies Prisma.ClassMemberInclude;
+
+const accountInfoSelect = {
+  id: true,
+  kind: true,
+  name: true,
+  email: true,
+  termsAcceptedAt: true,
+  memberships: {
+    where: { removedAt: null },
+    select: { status: true },
+  },
+} satisfies Prisma.AccountSelect;
+
 @Injectable()
 export class ClassesPrismaRepository implements ClassesRepository {
   // `protected` thay cho `private` (khác quizzes): khi mọi hàm còn TODO, tsc (noUnusedLocals) báo lỗi thuộc tính private chưa đọc.
@@ -69,26 +125,24 @@ export class ClassesPrismaRepository implements ClassesRepository {
     return ensurePersonalSpace(this.prisma.db, owner);
   }
 
-  async listByOwner(
+  async listManaged(
     filter: ClassListFilter,
   ): Promise<{ items: ClassListItem[]; total: number }> {
-    const where = {
-      ownerId: filter.ownerId,
+    const where: Prisma.ClassroomWhereInput = {
+      OR: [
+        { ownerId: filter.accountId },
+        { members: { some: { accountId: filter.accountId, ...ACTIVE_ADMIN } } },
+      ],
       ...(filter.archived === undefined
         ? {}
         : { archivedAt: filter.archived ? { not: null } : null }),
       ...(filter.q
-        ? { name: { contains: filter.q, mode: 'insensitive' as const } }
+        ? { name: { contains: filter.q, mode: 'insensitive' } }
         : {}),
       ...(filter.subjectId
         ? { subjectId: filter.subjectId === 'none' ? null : filter.subjectId }
         : {}),
     };
-    const include = {
-      org: { select: { name: true, kind: true } },
-      _count: { select: { members: { where: { removedAt: null } } } },
-      subject: { select: { id: true, code: true } },
-    } as const;
     // Chạy song song, không bọc giao dịch: BEGIN và COMMIT tốn thêm hai lượt đi về database.
     const [items, total] = await Promise.all([
       this.prisma.db.classroom.findMany({
@@ -96,7 +150,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
         orderBy: filter.orderBy,
         skip: filter.skip,
         take: filter.take,
-        include,
+        include: listInclude,
       }),
       this.prisma.db.classroom.count({ where }),
     ]);
@@ -106,11 +160,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
   findById(id: string): Promise<ClassroomWithStats | null> {
     return this.prisma.db.classroom.findUnique({
       where: { id },
-      include: {
-        org: { select: { name: true, kind: true } },
-        subject: { select: { id: true, code: true } },
-        _count: { select: { members: { where: { removedAt: null } } } },
-      },
+      include: detailInclude,
     });
   }
 
@@ -129,11 +179,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
   create(data: NewClassroom): Promise<ClassroomWithStats> {
     return this.prisma.db.classroom.create({
       data,
-      include: {
-        org: { select: { name: true, kind: true } },
-        subject: { select: { id: true, code: true } },
-        _count: { select: { members: { where: { removedAt: null } } } },
-      },
+      include: detailInclude,
     });
   }
 
@@ -141,11 +187,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
     return this.prisma.db.classroom.update({
       where: { id },
       data: { name },
-      include: {
-        org: { select: { name: true, kind: true } },
-        subject: { select: { id: true, code: true } },
-        _count: { select: { members: { where: { removedAt: null } } } },
-      },
+      include: detailInclude,
     });
   }
 
@@ -153,11 +195,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
     return this.prisma.db.classroom.update({
       where: { id },
       data: { liveForm: form as unknown as Prisma.InputJsonValue },
-      include: {
-        org: { select: { name: true, kind: true } },
-        subject: { select: { id: true, code: true } },
-        _count: { select: { members: { where: { removedAt: null } } } },
-      },
+      include: detailInclude,
     });
   }
 
@@ -165,11 +203,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
     return this.prisma.db.classroom.update({
       where: { id },
       data: { archivedAt: at },
-      include: {
-        org: { select: { name: true, kind: true } },
-        subject: { select: { id: true, code: true } },
-        _count: { select: { members: { where: { removedAt: null } } } },
-      },
+      include: detailInclude,
     });
   }
 
@@ -177,11 +211,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
     return this.prisma.db.classroom.update({
       where: { id },
       data: { archivedAt: null },
-      include: {
-        org: { select: { name: true, kind: true } },
-        subject: { select: { id: true, code: true } },
-        _count: { select: { members: { where: { removedAt: null } } } },
-      },
+      include: detailInclude,
     });
   }
 
@@ -192,22 +222,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
   listMembers(classId: string): Promise<ClassMemberWithAccount[]> {
     return this.prisma.db.classMember.findMany({
       where: { classId, removedAt: null },
-      include: {
-        account: {
-          select: {
-            name: true,
-            email: true,
-            ...avatarSelect,
-            memberships: {
-              where: {
-                removedAt: null,
-                org: { classes: { some: { id: classId } } },
-              },
-              select: { studentId: true, status: true },
-            },
-          },
-        },
-      },
+      include: memberAccountInclude(classId),
       orderBy: { account: { name: 'asc' } },
     });
   }
@@ -218,36 +233,105 @@ export class ClassesPrismaRepository implements ClassesRepository {
     });
   }
 
+  findMemberWithAccount(
+    classId: string,
+    accountId: string,
+  ): Promise<ClassMemberWithAccount | null> {
+    return this.prisma.db.classMember.findUnique({
+      where: { classId_accountId: { classId, accountId } },
+      include: memberAccountInclude(classId),
+    });
+  }
+
+  findAccountInfo(accountId: string): Promise<ImportAccountInfo | null> {
+    return this.prisma.db.account.findUnique({
+      where: { id: accountId },
+      select: accountInfoSelect,
+    });
+  }
+
+  setMemberRole({
+    classId,
+    accountId,
+    role,
+    at,
+    adminLimit,
+  }: MemberRoleChange): Promise<'OK' | 'NOT_MEMBER' | 'ADMIN_LIMIT'> {
+    return this.prisma.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM classes WHERE id = ${classId}::uuid FOR UPDATE`;
+      const where = { classId_accountId: { classId, accountId } };
+      const member = await tx.classMember.findUnique({ where });
+      if (!member || member.removedAt) return 'NOT_MEMBER';
+      if (role === 'ADMIN') {
+        const admins = await tx.classMember.count({
+          where: { classId, accountId: { not: accountId }, ...ACTIVE_ADMIN },
+        });
+        if (admins >= adminLimit) return 'ADMIN_LIMIT';
+      }
+      await tx.classMember.update({ where, data: { role, roleSetAt: at } });
+      if (role === 'ADMIN')
+        await tx.attempt.updateMany({
+          where: {
+            accountId,
+            status: 'IN_PROGRESS',
+            assignment: { classId },
+          },
+          data: {
+            status: 'AUTO_CLOSED',
+            closeReason: 'ASSIGNMENT_CLOSED',
+            closedAt: at,
+            version: { increment: 1 },
+          },
+        });
+      return 'OK';
+    });
+  }
+
   upsertMember(classId: string, accountId: string, at: Date): Promise<void> {
     return this.prisma.db.classMember
       .upsert({
         where: { classId_accountId: { classId, accountId } },
         create: { classId, accountId, joinedAt: at },
-        update: { removedAt: null, joinedAt: at },
+        update: {
+          removedAt: null,
+          removal: null,
+          role: 'MEMBER',
+          joinedAt: at,
+        },
       })
       .then(() => undefined);
   }
 
-  markMemberRemoved(
+  async markMemberRemoved(
     classId: string,
     accountId: string,
     at: Date,
+    removal: ClassMemberRemoval,
   ): Promise<void> {
-    return this.prisma.db.classMember
-      .update({
+    await this.prisma.db.$transaction([
+      this.prisma.db.classMember.updateMany({
+        where: { classId, accountId, role: 'ADMIN' },
+        data: { role: 'MEMBER', roleSetAt: at },
+      }),
+      this.prisma.db.classMember.update({
         where: { classId_accountId: { classId, accountId } },
-        data: { removedAt: at },
-      })
-      .then(() => undefined);
+        data: { removedAt: at, removal },
+      }),
+    ]);
   }
 
   listByMember(accountId: string): Promise<MyClassItem[]> {
     return this.prisma.db.classMember.findMany({
-      where: { accountId, removedAt: null },
+      where: { accountId, removedAt: null, role: 'MEMBER' },
       include: {
         classroom: {
           include: {
-            owner: { select: { name: true } },
+            owner: { select: { name: true, ...avatarSelect } },
+            members: {
+              where: ACTIVE_ADMIN,
+              select: { account: { select: { name: true, ...avatarSelect } } },
+              orderBy: { account: { name: 'asc' } },
+            },
             org: { select: { name: true, kind: true } },
             _count: { select: { members: { where: { removedAt: null } } } },
           },
@@ -364,17 +448,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
     if (emails.length === 0) return Promise.resolve([]);
     return this.prisma.db.account.findMany({
       where: { email: { in: emails, mode: 'insensitive' } },
-      select: {
-        id: true,
-        kind: true,
-        name: true,
-        email: true,
-        termsAcceptedAt: true,
-        memberships: {
-          where: { removedAt: null },
-          select: { status: true },
-        },
-      },
+      select: accountInfoSelect,
     });
   }
 
@@ -515,7 +589,12 @@ export class ClassesPrismaRepository implements ClassesRepository {
         accountId: params.accountId,
         removedAt: { not: null },
       },
-      data: { removedAt: null, joinedAt: params.at },
+      data: {
+        removedAt: null,
+        removal: null,
+        role: 'MEMBER',
+        joinedAt: params.at,
+      },
     });
 
     return { isNewMember, orgMemberId };

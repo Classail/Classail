@@ -24,6 +24,8 @@ export const EVENTS = {
   essayAiBudgetReached: 'essay.ai-budget-reached',
   /** classes phát khi thêm sinh viên đã có tài khoản vào lớp (nhập danh sách); notifications báo người đó (RB-56, RB-95). */
   classMemberAdded: 'class.member-added',
+  /** classes phát khi Chủ nhóm đặt một thành viên làm Admin; notifications báo người đó (RB-142). */
+  classAdminSet: 'class.admin-set',
   /** assignments, live phát sau khi thêm đáp án chấp nhận và chấm lại; notifications báo người có điểm tăng (RB-104). */
   activityRegraded: 'activity.regraded',
 } as const;
@@ -50,6 +52,13 @@ export interface ClassMemberAddedEvent {
   /** null khi lớp nằm trong không gian cá nhân của chủ lớp (RB-122). */
   orgName: string | null;
   teacherName: string;
+}
+
+export interface ClassAdminSetEvent {
+  accountId: Id;
+  classId: Id;
+  className: string;
+  ownerName: string;
 }
 
 export interface AssignmentClosedEvent {

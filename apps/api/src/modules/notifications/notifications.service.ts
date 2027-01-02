@@ -7,6 +7,7 @@ import {
   EVENTS,
   type ActivityRegradedEvent,
   type AssignmentClosedEvent,
+  type ClassAdminSetEvent,
   type ClassMemberAddedEvent,
   type EssayAiBudgetReachedEvent,
   type InvitationCreatedEvent,
@@ -44,6 +45,7 @@ const NOTICE: Record<
     assignmentClosed: (title: string) => NoticeText;
     activityRegraded: (title: string) => NoticeText;
     classMemberAdded: (e: ClassMemberAddedEvent) => NoticeText;
+    classAdminSet: (e: ClassAdminSetEvent) => NoticeText;
     essayAiBudgetReached: (e: EssayAiBudgetReachedEvent) => NoticeText;
   }
 > = {
@@ -64,6 +66,10 @@ const NOTICE: Record<
     classMemberAdded: (e) => ({
       title: `Bạn được thêm vào lớp ${e.className}`,
       text: `Giảng viên ${e.teacherName} đã thêm bạn vào lớp ${e.className}${e.orgName ? ` thuộc ${e.orgName}` : ''}.`,
+    }),
+    classAdminSet: (e) => ({
+      title: `Bạn là Admin của nhóm ${e.className}`,
+      text: `${e.ownerName} đã đặt bạn làm Admin. Bạn giao bài, mở live và quản lý thành viên được ngay, nhưng không làm bài của nhóm này nữa.`,
     }),
     essayAiBudgetReached: (e) => ({
       title: `AI dừng gợi ý: ${e.examTitle}`,
@@ -91,6 +97,10 @@ const NOTICE: Record<
     classMemberAdded: (e) => ({
       title: `You were added to class ${e.className}`,
       text: `Teacher ${e.teacherName} added you to class ${e.className}${e.orgName ? ` at ${e.orgName}` : ''}.`,
+    }),
+    classAdminSet: (e) => ({
+      title: `You are now an admin of ${e.className}`,
+      text: `${e.ownerName} made you an admin. You can assign work, host live sessions and manage members right away, but you no longer take this group's assignments.`,
     }),
     essayAiBudgetReached: (e) => ({
       title: `AI suggestions stopped: ${e.examTitle}`,
@@ -231,6 +241,14 @@ export class NotificationsService {
     if (event.recipientIds.length === 0) return;
     await this.createForEach(event.recipientIds, (locale) =>
       NOTICE[locale].classMemberAdded(event),
+    );
+  }
+
+  /** Nghe EVENTS.classAdminSet (classes phát khi Chủ nhóm đặt Admin) — báo người được đặt (RB-142). */
+  @OnEvent(EVENTS.classAdminSet)
+  async onClassAdminSet(event: ClassAdminSetEvent): Promise<void> {
+    await this.createForEach([event.accountId], (locale) =>
+      NOTICE[locale].classAdminSet(event),
     );
   }
 

@@ -102,7 +102,7 @@ export class LivePrismaRepository implements LiveRepository {
 
   async listStudents(classId: string) {
     const rows = await this.prisma.db.classMember.findMany({
-      where: { classId, removedAt: null },
+      where: { classId, removedAt: null, role: 'MEMBER' },
       include: {
         classroom: { select: { orgId: true } },
         account: {
@@ -142,6 +142,7 @@ export class LivePrismaRepository implements LiveRepository {
       where: {
         classId,
         removedAt: null,
+        role: 'MEMBER',
         ...('accountId' in filter
           ? { accountId: filter.accountId }
           : {
@@ -277,13 +278,19 @@ export class LivePrismaRepository implements LiveRepository {
         ownerId: true,
         archivedAt: true,
         liveForm: true,
+        members: {
+          where: { role: 'ADMIN', removedAt: null },
+          select: { accountId: true, role: true, removedAt: true },
+        },
       },
     });
   }
 
   isInClassRoster(classId: string, accountId: string): Promise<boolean> {
     return this.prisma.db.classMember
-      .count({ where: { classId, accountId, removedAt: null } })
+      .count({
+        where: { classId, accountId, removedAt: null, role: 'MEMBER' },
+      })
       .then((count) => count > 0);
   }
 

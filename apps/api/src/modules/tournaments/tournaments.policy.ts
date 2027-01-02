@@ -5,6 +5,7 @@ import {
   requireAdminOf,
   requireClassAccess,
   requireOrgNotSuspended,
+  requireClassAction,
   requireOwner,
   requireRegularAccount,
 } from '../../common/access/org-access';
@@ -89,12 +90,16 @@ export class TournamentsPolicy {
   }
 
   /**
-   * Tạo giải cấp lớp: tài khoản thường là chủ lớp, không xét vai trò trong tổ chức (REGULAR_ACCOUNT_ONLY, ORG_SUSPENDED
+   * Tạo giải cấp lớp: tài khoản thường là Chủ nhóm (Admin không được, RB-143), không xét vai trò trong tổ chức (REGULAR_ACCOUNT_ONLY, ORG_SUSPENDED
    * hoặc NOT_OWNER; RB-46). Lớp đã lưu trữ thì CLASS_ARCHIVED.
    */
   assertCanCreateClassTournament(user: AuthUser, cls: TournamentClass): void {
     requireClassAccess(user, cls.orgId);
-    requireOwner(user, cls.ownerId);
+    requireClassAction(
+      user,
+      { ownerId: cls.ownerId, members: [] },
+      'createTournament',
+    );
     if (cls.archivedAt !== null)
       throw new AppError(
         'CLASS_ARCHIVED',

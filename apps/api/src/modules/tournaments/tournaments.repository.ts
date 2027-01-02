@@ -8,6 +8,7 @@ import type {
 import type {
   Account,
   Assignment,
+  ClassMemberRole,
   Classroom,
   LiveSession,
   Question,
@@ -179,8 +180,12 @@ export interface TournamentsRepository {
 
   /** Lớp làm phạm vi giải (kể cả lớp đã lưu trữ, để service báo đúng lỗi). */
   findClass(classId: string): Promise<TournamentClass | null>;
-  /** `accountId` đang là thành viên lớp (class_members có dòng, removed_at null). */
-  isClassMember(classId: string, accountId: string): Promise<boolean>;
+  /** `accountId` đang ở trong lớp (class_members có dòng, removed_at null); có `role` thì phải đúng vai trò đó. */
+  isClassMember(
+    classId: string,
+    accountId: string,
+    role?: ClassMemberRole,
+  ): Promise<boolean>;
   /**
    * Trong `accountIds`, những tài khoản thường (kind REGULAR) có vai trò Giảng viên, trạng thái JOINED, chưa bị loại ở
    * tổ chức `orgId`. Service so với hostIds để báo người dẫn không hợp lệ.

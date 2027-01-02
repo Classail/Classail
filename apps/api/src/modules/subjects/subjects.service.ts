@@ -6,6 +6,7 @@ import type {
   SubjectSummary,
 } from '@classail/contracts';
 import type { AuthUser } from '../../common/auth/auth-user';
+import { requireClassAction } from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';
 import { paginate, toOrderBy, toSkipTake } from '../../common/http/paginated';
 import { ClockService } from '../../infrastructure/clock/clock.service';
@@ -217,7 +218,7 @@ export class SubjectsService {
 
   /**
    * PUT /subjects/{id}/classes/{classId} — xếp lớp có sẵn vào môn (lớp "Chưa phân loại" hoặc đổi môn).
-   * Quy tắc: lớp của người gọi (NOT_OWNER), không cần cùng chỗ chứa với môn (RB-135); lớp đã lưu trữ vẫn xếp được. Response là
+   * Quy tắc: chỉ Chủ nhóm, Admin cũng không được (NOT_OWNER, RB-143), không cần cùng chỗ chứa với môn (RB-135); lớp đã lưu trữ vẫn xếp được. Response là
    * ClassSummary với memberCount thật (số người đang học) do repository đếm cùng lúc ghi.
    */
   async assignClass(
@@ -231,8 +232,11 @@ export class SubjectsService {
     const classroom = await this.repo.findClassById(classId);
     if (!classroom)
       throw new AppError('CLASS_NOT_FOUND', 'Không tìm thấy lớp.');
-    if (classroom.ownerId !== user.id)
-      throw new AppError('NOT_OWNER', 'Bạn không sở hữu lớp này.');
+    requireClassAction(
+      user,
+      { ownerId: classroom.ownerId, members: [] },
+      'assignSubject',
+    );
     const updated = await this.repo.assignClass(
       classId,
       subject.id,

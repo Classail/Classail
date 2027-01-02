@@ -470,6 +470,150 @@ describeDb('Lớp của người ngoài tổ chức (SCRUM-323)', () => {
       'Khoa giao bài cho lớp cũ',
     );
   });
+
+  /** Giao quiz cho lớp của Khoa, trả id bài. */
+  const assign = async (who: 'khoa' | 'yen', ownQuizId: string) => {
+    const res = await as(who).post('/assignments', {
+      quizId: ownQuizId,
+      classId,
+    });
+    expectStatus(res, [201], `${who} giao bài cho lớp của Khoa`);
+    return res.data.id as string;
+  };
+  const setRole = (accountId: string, role: 'ADMIN' | 'MEMBER') =>
+    as('khoa').put(`/classes/${classId}/members/${accountId}/role`, { role });
+
+  it('Admin không làm được việc của Chủ nhóm; gói Miễn phí chỉ có một Admin (AC-77, RB-125, RB-142)', async () => {
+    const ownerWork = await assign('khoa', quizId);
+    const set = await setRole(ACCOUNTS.yen, 'ADMIN');
+    expectStatus(set, [200], 'Khoa đặt Yến làm Admin');
+    expect(set.data.role).toBe('ADMIN');
+    const second = await setRole(ACCOUNTS.minh, 'ADMIN');
+    expectStatus(second, [422], 'Khoa đặt Admin thứ hai ở gói Miễn phí');
+    expect(second.data.code).toBe('PLAN_LIMIT_REACHED');
+
+    await assignToKhoa(await planId('personal-pro'), daysAgo(30), null);
+    expectStatus(
+      await setRole(ACCOUNTS.minh, 'ADMIN'),
+      [200],
+      'Khoa đặt Admin thứ hai ở gói Pro',
+    );
+    const url = `/classes/${classId}`;
+    const denied = [
+      await as('yen').patch(url, { name: 'Tên khác' }),
+      await as('yen').post(`${url}/archive`),
+      await as('yen').put(`${url}/members/${ACCOUNTS.minh}/role`, {
+        role: 'MEMBER',
+      }),
+      await as('yen').delete(`${url}/members/${ACCOUNTS.minh}`),
+      await as('yen').post(`/assignments/${ownerWork}/close`),
+    ];
+    denied.forEach((res, i) => {
+      expectStatus(res, [403], `Yến làm việc của Chủ nhóm (${i})`);
+      expect(res.data.code).toBe('NOT_OWNER');
+    });
+    expectStatus(
+      await as('yen').get(`${url}/members`),
+      [200],
+      'Yến xem danh sách lớp',
+    );
+    expectStatus(
+      await setRole(ACCOUNTS.minh, 'MEMBER'),
+      [200],
+      'Khoa thôi vai trò Admin của Minh',
+    );
+    // Trả Khoa về gói Miễn phí: lti/self-declared-lms.spec.ts cần trạng thái này.
+    await assignToKhoa(await planId('personal-pro'), daysAgo(20), daysAgo(8));
+  });
+
+  it('Admin bị loại: không mở được nhóm, bài đã giao ở lại và Chủ nhóm đóng được (AC-78, RB-143)', async () => {
+    const copy = await as('yen').post(
+      `/quizzes/${QUIZZES.avlPublic}/duplicate`,
+      {},
+    );
+    expectStatus(copy, [201], 'Yến nhân bản quiz');
+    expectStatus(
+      await as('yen').post(`/quizzes/${copy.data.id}/publish`, {
+        visibility: 'PRIVATE',
+      }),
+      [200],
+      'Yến xuất bản quiz',
+    );
+    const work = await assign('yen', copy.data.id);
+    expectStatus(
+      await as('khoa').delete(`/classes/${classId}/members/${ACCOUNTS.yen}`),
+      [204],
+      'Khoa loại Yến',
+    );
+    expectStatus(
+      await as('yen').get(`/classes/${classId}`),
+      [403],
+      'Yến mở nhóm sau khi bị loại',
+    );
+
+    const attempt = await as('minh').post(`/assignments/${work}/attempts`);
+    expectStatus(attempt, [200, 201], 'Minh làm bài Yến đã giao');
+    expectStatus(
+      await as('minh').post(`/attempts/${attempt.data.id}/submit`),
+      [200, 201],
+      'Minh nộp bài',
+    );
+    expectStatus(
+      await as('khoa').post(`/assignments/${work}/close`),
+      [200],
+      'Khoa đóng bài Yến đã giao',
+    );
+    const book = await as('khoa').get(`/classes/${classId}/gradebook`);
+    expectStatus(book, [200], 'Khoa xem bảng điểm');
+    expect(
+      book.data.columns.map((c: { activityId: string }) => c.activityId),
+    ).toContain(work);
+  });
+
+  it('lên Admin: chốt lượt dở, xem báo cáo, không làm bài; thôi Admin chỉ làm bài giao sau (AC-79, RB-142)', async () => {
+    const started = await assign('khoa', quizId);
+    const untouched = await assign('khoa', quizId);
+    const attempt = await as('minh').post(`/assignments/${started}/attempts`);
+    expectStatus(attempt, [200, 201], 'Minh bắt đầu bài');
+    expectStatus(
+      await setRole(ACCOUNTS.minh, 'ADMIN'),
+      [200],
+      'Khoa đặt Minh làm Admin',
+    );
+    expect(
+      await count(`attempts where id = $1 and status = 'AUTO_CLOSED'`, [
+        attempt.data.id,
+      ]),
+    ).toBe(1);
+    expectStatus(
+      await as('khoa').post(`/assignments/${started}/close`),
+      [200],
+      'Khoa đóng bài',
+    );
+    expectStatus(
+      await as('minh').get(`/assignments/${started}/report`),
+      [200],
+      'Minh xem báo cáo bài của Khoa',
+    );
+    const blocked = async (what: string) => {
+      const res = await as('minh').post(`/assignments/${untouched}/attempts`);
+      expectStatus(res, [403], what);
+      expect(res.data.code).toBe('NOT_A_RECIPIENT');
+    };
+    await blocked('Minh làm bài khi là Admin');
+    expectStatus(
+      await setRole(ACCOUNTS.minh, 'MEMBER'),
+      [200],
+      'Khoa thôi vai trò Admin của Minh',
+    );
+    await blocked('Minh làm bài mở từ trước khi thôi Admin');
+    const later = await assign('khoa', quizId);
+    expectStatus(
+      await as('minh').post(`/assignments/${later}/attempts`),
+      [200, 201],
+      'Minh làm bài giao sau khi thôi Admin',
+    );
+  });
 });
 
 describeDb('Lớp cũ của tổ chức (AC-73, RB-135)', () => {

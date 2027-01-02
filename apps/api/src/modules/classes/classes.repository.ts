@@ -1,7 +1,10 @@
 import type { AvatarFields } from '../accounts/avatar.image-store';
+import type { ClassMemberRef } from '../../common/access/org-access';
 import type {
   Account,
   ClassMember,
+  ClassMemberRemoval,
+  ClassMemberRole,
   Classroom,
   ClassroomKind,
   MemberStatus,
@@ -11,15 +14,22 @@ import type {
 } from '../../generated/prisma/client';
 import type { LiveForm } from '@classail/contracts';
 
-/** Một dòng ở trang Lớp học (T-11): kèm chỗ chứa và số người học đang trong lớp (removedAt null). */
+/**
+ * Một dòng ở trang Lớp học (T-11): kèm chỗ chứa, số thành viên đang trong lớp (removedAt null), số bài đang mở và các
+ * dòng Admin để biết vai trò người gọi (classRoleOf).
+ */
 export type ClassListItem = Classroom & {
   org: Pick<Organization, 'name' | 'kind'>;
-  _count: { members: number };
+  _count: { members: number; assignments: number };
   subject?: Pick<Subject, 'id' | 'code'> | null;
+  /** Chỉ các Admin đang trong lớp. */
+  members: ClassMemberRef[];
 };
 
-/** Lớp kèm tên tổ chức và số người học đang trong lớp (T-12). */
-export type ClassroomWithStats = ClassListItem;
+/** Lớp cho trang chi tiết (T-12): thêm Chủ nhóm. */
+export type ClassroomWithStats = ClassListItem & {
+  owner: Pick<Account, 'name' | 'email'> & AvatarFields;
+};
 
 /** Lớp tìm theo mã, kèm trạng thái khoá của chỗ chứa: người nhập mã chưa liên quan tới lớp nên guard chưa biết (RB-116). */
 export type ClassroomForJoin = Classroom & {
@@ -57,10 +67,12 @@ export interface OrgMemberStudentInfo {
   activationTokenHash: string | null;
 }
 
-/** Một lớp của người học (S-11), kèm tên giáo viên và tên tổ chức. */
+/** Một lớp của người học (S-11), kèm Chủ nhóm, các Admin và tên tổ chức. */
 export type MyClassItem = ClassMember & {
   classroom: Classroom & {
-    owner: Pick<Account, 'name'>;
+    owner: Pick<Account, 'name'> & AvatarFields;
+    /** Chỉ các Admin đang trong lớp, sắp theo tên. */
+    members: { account: Pick<Account, 'name'> & AvatarFields }[];
     org: Pick<Organization, 'name' | 'kind'>;
     /** Số thành viên chưa bị loại (removedAt null). */
     _count: { members: number };
@@ -68,7 +80,8 @@ export type MyClassItem = ClassMember & {
 };
 
 export interface ClassListFilter {
-  ownerId: string;
+  /** Người đang là Chủ nhóm hoặc Admin. */
+  accountId: string;
   /** Bỏ trống: mọi lớp; true: chỉ lớp lưu trữ; false: chỉ lớp đang dùng. */
   archived?: boolean;
   q?: string;
@@ -76,6 +89,15 @@ export interface ClassListFilter {
   skip: number;
   take: number;
   orderBy: Partial<Record<'createdAt' | 'name', 'asc' | 'desc'>>;
+}
+
+export interface MemberRoleChange {
+  classId: string;
+  accountId: string;
+  role: ClassMemberRole;
+  at: Date;
+  /** Số Admin tối đa của lớp theo gói Chủ nhóm (RB-125). */
+  adminLimit: number;
 }
 
 export interface NewClassroom {
@@ -100,8 +122,8 @@ export interface ClassesRepository {
    */
   ensurePersonalSpace(owner: { id: string; name: string }): Promise<string>;
 
-  /** Mọi lớp của một chủ lớp, lọc archived theo archivedAt, tìm `q` theo tên lớp. */
-  listByOwner(
+  /** Mọi lớp tài khoản là Chủ nhóm hoặc Admin, lọc archived theo archivedAt, tìm `q` theo tên lớp. */
+  listManaged(
     filter: ClassListFilter,
   ): Promise<{ items: ClassListItem[]; total: number }>;
 
@@ -135,17 +157,41 @@ export interface ClassesRepository {
   /** Dòng thành viên của một tài khoản trong lớp, kể cả đã bị loại (removedAt khác null). */
   findMember(classId: string, accountId: string): Promise<ClassMember | null>;
 
-  /** Thêm người học, hoặc đưa người đã bị loại vào lại (removedAt null, joinedAt = at); không tạo dòng trùng. */
+  /** Như findMember, kèm tài khoản để dựng ClassMemberView. */
+  findMemberWithAccount(
+    classId: string,
+    accountId: string,
+  ): Promise<ClassMemberWithAccount | null>;
+
+  /** Dấu hiệu đã kích hoạt của một tài khoản (như findAccountsByEmails). */
+  findAccountInfo(accountId: string): Promise<ImportAccountInfo | null>;
+
+  /**
+   * Đổi vai trò trong một giao dịch khoá dòng lớp, để hai lần đặt cùng lúc không vượt `adminLimit`. Lên Admin thì chốt
+   * luôn mọi lượt đang làm dở của người đó trong lớp với phần đã lưu (RB-142). Không còn trong lớp: NOT_MEMBER; đủ
+   * Admin: ADMIN_LIMIT; cả hai không ghi gì.
+   */
+  setMemberRole(
+    change: MemberRoleChange,
+  ): Promise<'OK' | 'NOT_MEMBER' | 'ADMIN_LIMIT'>;
+
+  /**
+   * Thêm người học, hoặc đưa người đã rời hay bị loại vào lại làm Thành viên (xoá removedAt, removal; joinedAt = at);
+   * không tạo dòng trùng. Giữ roleSetAt: người từng là Admin không làm được bài giao trước mốc đó.
+   */
   upsertMember(classId: string, accountId: string, at: Date): Promise<void>;
 
-  /** Ghi removedAt, không xoá dòng, để giữ lịch sử (RB-23). */
+  /**
+   * Ghi removedAt và cách rời (RB-159), không xoá dòng, để giữ lịch sử (RB-23). Admin thì về Thành viên, roleSetAt = at.
+   */
   markMemberRemoved(
     classId: string,
     accountId: string,
     at: Date,
+    removal: ClassMemberRemoval,
   ): Promise<void>;
 
-  /** Lớp tài khoản đang là thành viên (removedAt null), kèm giáo viên và tổ chức, mới vào trước. */
+  /** Lớp tài khoản đang là Thành viên (không gồm lớp làm Admin), kèm Chủ nhóm, Admin và tổ chức, mới vào trước. */
   listByMember(accountId: string): Promise<MyClassItem[]>;
 
   /** Tìm thành viên tổ chức theo MSSV. */

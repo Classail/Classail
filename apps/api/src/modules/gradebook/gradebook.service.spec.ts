@@ -39,6 +39,7 @@ const CLASS = {
   name: 'CSC10004 · Nhóm 2',
   ownerId: HA.id,
   orgId: ORG_ID,
+  members: [],
 };
 const students = [
   {
@@ -197,6 +198,18 @@ describe('GradebookService', () => {
     await expect(service.getClassGradebook(HA, CLASS.id)).rejects.toMatchObject(
       { code: 'NOT_OWNER' },
     );
+    // Admin của nhóm xem được, Admin đã bị loại thì không (RB-143, AC-78).
+    for (const removedAt of [null, new Date('2026-12-01T00:00:00.000Z')]) {
+      repo.findClass.mockResolvedValue({
+        ...CLASS,
+        ownerId: 'nguoi-khac',
+        members: [{ accountId: HA.id, role: 'ADMIN', removedAt }],
+      });
+      const request = service.getClassGradebook(HA, CLASS.id);
+      if (removedAt)
+        await expect(request).rejects.toMatchObject({ code: 'NOT_OWNER' });
+      else await expect(request).resolves.toBeDefined();
+    }
     repo.findClass.mockResolvedValue(null);
     await expect(service.getClassGradebook(HA, CLASS.id)).rejects.toMatchObject(
       { code: 'CLASS_NOT_FOUND' },
@@ -494,8 +507,23 @@ describe('GradebookPrismaRepository', () => {
       { classId: CLASS.id, className: CLASS.name, subjectCode: 'CSC10004' },
     ]);
     expect(db.classMember.findMany.mock.calls[1][0]).toMatchObject({
-      where: { accountId: 'a', removedAt: null },
+      where: { accountId: 'a', removedAt: null, role: 'MEMBER' },
     });
+  });
+
+  it('Admin không còn là người học: left true nên chỉ hiện khi có điểm cũ (RB-142)', async () => {
+    const { db, repo } = setupRepo();
+    db.classMember.findMany.mockResolvedValue([
+      {
+        accountId: 'a',
+        role: 'ADMIN',
+        removedAt: null,
+        account: { ...NO_AVATAR, name: 'Trần Minh', memberships: [] },
+      },
+    ]);
+    expect(await repo.listStudents(CLASS.id)).toMatchObject([
+      { accountId: 'a', left: true },
+    ]);
   });
 
   it('gom bốn nguồn công bố, chấm response lẫn choice cũ, bỏ câu không chấm', async () => {

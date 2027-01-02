@@ -291,6 +291,28 @@ describe('NotificationsService', () => {
     });
   });
 
+  describe('onClassAdminSet (RB-142)', () => {
+    it('báo người vừa được đặt làm Admin', async () => {
+      const { service, repo } = await setup();
+      repo.createMany.mockResolvedValue(1);
+      await service.onClassAdminSet({
+        accountId: 'user-1',
+        classId: 'c-1',
+        className: 'CSC10004 · Nhóm 2',
+        ownerName: 'Nguyễn Thu Hà',
+      });
+      expect(repo.createMany).toHaveBeenCalledWith([
+        {
+          accountId: 'user-1',
+          kind: 'SYSTEM',
+          title: 'Bạn là Admin của nhóm CSC10004 · Nhóm 2',
+          text: 'Nguyễn Thu Hà đã đặt bạn làm Admin. Bạn giao bài, mở live và quản lý thành viên được ngay, nhưng không làm bài của nhóm này nữa.',
+          memberId: null,
+        },
+      ]);
+    });
+  });
+
   describe('onEssayAiBudgetReached (RB-81, SCRUM-182)', () => {
     it('báo chủ bài AI dừng vì chạm hạn mức của bài hoặc của tháng', async () => {
       const { service, repo } = await setup();

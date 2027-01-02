@@ -18,6 +18,7 @@ import type {
   AnswerValue,
   ViolationCounts,
 } from '@classail/contracts';
+import type { AuthUser } from '../../common/auth/auth-user';
 import type { LiveParticipant } from '../../generated/prisma/client';
 import type {
   AssignmentActivityRecord,
@@ -30,8 +31,19 @@ import type { ScoreResult, StoredAnswer } from '../../common/scoring';
 // Đổi read model sang response ở @classail/contracts. Không trả thẳng bản ghi Prisma ra ngoài.
 // Không bao giờ đưa email vào response hay CSV (RB-29). Điểm đã chấm sẵn bằng Scorer ở service, mapper không tự tính điểm.
 
+/** Người giao bài hoặc mở phiên; null khi là chính người gọi (RB-143). */
+function assignedByName(
+  item: { ownerId: string; owner?: { name: string } },
+  user: Pick<AuthUser, 'id'>,
+): string | null {
+  return item.ownerId === user.id ? null : (item.owner?.name ?? null);
+}
+
 /** Một dòng T-10 kiểu live: title = tên quiz chụp lúc tạo phiên (RB-04), status = trạng thái phiên, advanceMode của phiên (BR-TEA-08), participantCount = _count.participants. */
-export function toLiveActivityView(item: LiveActivityRecord): ActivityView {
+export function toLiveActivityView(
+  item: LiveActivityRecord,
+  user: Pick<AuthUser, 'id'>,
+): ActivityView {
   return {
     id: item.id,
     type: 'LIVE',
@@ -43,12 +55,14 @@ export function toLiveActivityView(item: LiveActivityRecord): ActivityView {
     recipientCount: null,
     createdAt: item.createdAt.toISOString(),
     endedAt: item.endedAt ? item.endedAt.toISOString() : null,
+    assignedByName: assignedByName(item, user),
   };
 }
 
 /** Một dòng T-10 kiểu bài giao: advanceMode null, participantCount = số lượt đã chốt, createdAt = openedAt, endedAt = closedAt. */
 export function toAssignmentActivityView(
   item: AssignmentActivityRecord,
+  user: Pick<AuthUser, 'id'>,
 ): ActivityView {
   return {
     id: item.id,
@@ -63,6 +77,7 @@ export function toAssignmentActivityView(
       null,
     createdAt: item.openedAt.toISOString(),
     endedAt: item.closedAt ? item.closedAt.toISOString() : null,
+    assignedByName: assignedByName(item, user),
   };
 }
 

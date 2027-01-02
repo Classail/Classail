@@ -4,18 +4,19 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import { AppError } from '../../common/errors/app-error';
 import {
   requireClassAccess,
+  requireClassAction,
+  requireManageActivity,
   requireOwner,
   requireRegularAccount,
+  requireViewActivity,
+  type ClassAccessRef,
+  type ClassActivityRef,
 } from '../../common/access/org-access';
-import type {
-  Assignment,
-  Attempt,
-  Classroom,
-  Quiz,
-} from '../../generated/prisma/client';
+import type { Assignment, Attempt, Quiz } from '../../generated/prisma/client';
 import type {
   AssignmentRecipientProgress,
   AssignmentRecord,
+  ClassMembership,
 } from './assignments.repository';
 
 /**
@@ -26,7 +27,7 @@ import type {
 export class AssignmentsPolicy {
   /**
    * Giao bài, xem bài đã giao: mọi tài khoản thường (RB-46). `orgId` là chỗ chứa của lớp, đang bị khoá thì
-   * ORG_SUSPENDED (RB-116); quyền với lớp và bài xét tiếp bằng assertClassOwner, assertOwner.
+   * ORG_SUSPENDED (RB-116); quyền với lớp và bài xét tiếp bằng assertCanAssignTo, assertCanView, assertCanManage.
    */
   assertCanAssign(user: AuthUser, orgId?: Id): void {
     requireClassAccess(user, orgId);
@@ -37,17 +38,43 @@ export class AssignmentsPolicy {
     requireOwner(user, quiz.ownerId);
   }
 
-  /** Mẫu đã làm: chỉ giao cho lớp mình sở hữu (RB-21). */
-  assertClassOwner(
-    user: AuthUser,
-    classroom: Pick<Classroom, 'ownerId'>,
-  ): void {
-    requireOwner(user, classroom.ownerId);
+  /** Giao bài cho nhóm: Chủ nhóm và Admin (RB-21, RB-142). */
+  assertCanAssignTo(user: AuthUser, classroom: ClassAccessRef): void {
+    requireClassAction(user, classroom, 'assign');
   }
 
-  /** Mẫu đã làm: theo dõi, đóng bài chỉ dành cho người giao (RB-19). */
-  assertOwner(user: AuthUser, assignment: Pick<Assignment, 'ownerId'>): void {
-    requireOwner(user, assignment.ownerId);
+  /** Theo dõi bài: Chủ nhóm và Admin với mọi bài của nhóm; bài giao bằng link chỉ người giao (RB-19, RB-143). */
+  assertCanView(user: AuthUser, assignment: ClassActivityRef): void {
+    requireViewActivity(user, assignment);
+  }
+
+  /** Sửa, đóng, mở lại, chấm lại: Chủ nhóm với mọi bài, Admin với bài mình giao (RB-143). */
+  assertCanManage(user: AuthUser, assignment: ClassActivityRef): void {
+    requireManageActivity(user, assignment);
+  }
+
+  /**
+   * Còn được làm bài của nhóm không (RB-142): Admin không làm bài nào; người từng là Admin chỉ làm bài giao từ lần đổi
+   * vai trò gần nhất. Chỉ xét khi chưa có lượt: lượt cũ và kết quả vẫn xem được.
+   */
+  canLearn(
+    assignment: Pick<Assignment, 'openedAt'>,
+    membership: ClassMembership | null | undefined,
+  ): boolean {
+    if (!membership) return true;
+    if (membership.role === 'ADMIN') return false;
+    return !membership.roleSetAt || assignment.openedAt >= membership.roleSetAt;
+  }
+
+  assertCanLearn(
+    assignment: Pick<Assignment, 'openedAt'>,
+    membership: ClassMembership | null,
+  ): void {
+    if (!this.canLearn(assignment, membership))
+      throw new AppError(
+        'NOT_A_RECIPIENT',
+        'Admin của nhóm không làm bài của nhóm. Sau khi thôi Admin, bạn chỉ làm được bài giao từ lúc đó.',
+      );
   }
 
   /** Danh sách bài được giao cho tôi (S-01): mọi tài khoản thường (RB-46). */

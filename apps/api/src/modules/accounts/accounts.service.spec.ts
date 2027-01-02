@@ -1562,6 +1562,7 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
       account: { update: jest.fn() },
       orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
       classroom: many(),
+      classMember: many(),
       organization: many(),
       assignmentRecipient: many(),
       liveParticipant: many(),
@@ -1591,6 +1592,12 @@ describe('AccountsPrismaRepository.anonymize (RB-102)', () => {
       avatarPreset: null,
       avatarImagePath: null,
       providerAvatarPath: null,
+    });
+    // Admin xoá tài khoản thì không còn giữ vai trò trong nhóm (RB-143).
+    const at = new Date('2026-12-02T08:00:00.000Z');
+    expect(tx.classMember.updateMany).toHaveBeenCalledWith({
+      where: { accountId: ACCOUNT_ID, role: 'ADMIN', removedAt: null },
+      data: { role: 'MEMBER', roleSetAt: at, removedAt: at, removal: 'LEFT' },
     });
     expect(tx.quizPlay.deleteMany).toHaveBeenCalledWith({
       where: { accountId: ACCOUNT_ID },
@@ -1623,6 +1630,7 @@ describe('AccountsPrismaRepository.anonymize kiểm lại lý do chặn (SCRUM-3
       account: { update: jest.fn() },
       orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
       classroom: many(),
+      classMember: many(),
       organization: many(),
       assignmentRecipient: many(),
       liveParticipant: many(),
@@ -1700,6 +1708,7 @@ describe('AccountsPrismaRepository chặn xoá quản trị viên (SCRUM-288)', 
       account: { update: jest.fn() },
       orgMember: { ...many(), findMany: jest.fn().mockResolvedValue([]) },
       classroom: many(),
+      classMember: many(),
       organization: many(),
       assignmentRecipient: many(),
       liveParticipant: many(),

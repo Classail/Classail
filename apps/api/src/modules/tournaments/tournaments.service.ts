@@ -724,7 +724,8 @@ export class TournamentsService {
       }
     } else if (
       !found.classId ||
-      !(await this.repo.isClassMember(found.classId, user.id))
+      // Admin xem được giải của nhóm nhưng không chơi (RB-142).
+      !(await this.repo.isClassMember(found.classId, user.id, 'MEMBER'))
     ) {
       throw this.policy.outOfScope();
     }

@@ -308,13 +308,19 @@ export class OrganizationsPrismaRepository implements OrganizationsRepository {
         data: { removedAt: at },
       });
       if (member.accountId) {
+        const inOrgClasses = {
+          accountId: member.accountId,
+          removedAt: null,
+          classroom: { is: { orgId: member.orgId } },
+        };
+        // Admin bị loại thì mất vai trò; roleSetAt giữ mốc để vào lại không làm được bài giao từ trước (RB-142).
         await tx.classMember.updateMany({
-          where: {
-            accountId: member.accountId,
-            removedAt: null,
-            classroom: { is: { orgId: member.orgId } },
-          },
-          data: { removedAt: at },
+          where: { ...inOrgClasses, role: 'ADMIN' },
+          data: { role: 'MEMBER', roleSetAt: at },
+        });
+        await tx.classMember.updateMany({
+          where: inOrgClasses,
+          data: { removedAt: at, removal: 'REMOVED' },
         });
         await tx.account.updateMany({
           where: {

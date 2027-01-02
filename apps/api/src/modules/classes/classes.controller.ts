@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -38,6 +39,7 @@ import {
   CreateClassDto,
   EnrollDto,
   ImportStudentsDto,
+  SetClassMemberRoleDto,
   SetLiveFormDto,
   UpdateClassDto,
 } from './classes.dto';
@@ -65,7 +67,10 @@ export class ClassesController {
   }
 
   @Get('classes')
-  @ApiOperation({ summary: 'Lớp tôi dạy, lọc archived (T-11, RB-46)' })
+  @ApiOperation({
+    summary:
+      'Nhóm tôi là Chủ nhóm hoặc Admin, lọc archived (T-11, RB-46, RB-142)',
+  })
   list(
     @CurrentUser() user: AuthUser,
     @Query() query: ClassQueryDto,
@@ -84,7 +89,9 @@ export class ClassesController {
   }
 
   @Get('classes/:classId')
-  @ApiOperation({ summary: 'Chi tiết lớp cho chủ lớp (T-12, RB-19)' })
+  @ApiOperation({
+    summary: 'Chi tiết lớp cho Chủ nhóm và Admin (T-12, RB-19, RB-142)',
+  })
   get(
     @CurrentUser() user: AuthUser,
     @Param('classId', ParseUUIDPipe) classId: string,
@@ -145,7 +152,9 @@ export class ClassesController {
   }
 
   @Get('classes/:classId/members')
-  @ApiOperation({ summary: 'Danh sách lớp cho chủ lớp (T-12, AC-11)' })
+  @ApiOperation({
+    summary: 'Danh sách lớp cho Chủ nhóm và Admin (T-12, AC-11, RB-142)',
+  })
   listMembers(
     @CurrentUser() user: AuthUser,
     @Param('classId', ParseUUIDPipe) classId: string,
@@ -231,6 +240,17 @@ export class ClassesController {
     return this.classes.resendAllActivations(user, classId);
   }
 
+  @Put('classes/:classId/members/:accountId/role')
+  @ApiOperation({ summary: 'Đặt hoặc thôi Admin, chỉ Chủ nhóm (RB-142)' })
+  setMemberRole(
+    @CurrentUser() user: AuthUser,
+    @Param('classId', ParseUUIDPipe) classId: string,
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+    @Body() dto: SetClassMemberRoleDto,
+  ): Promise<ClassMemberView> {
+    return this.classes.setMemberRole(user, classId, accountId, dto);
+  }
+
   @Delete('classes/:classId/members/:accountId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
@@ -262,5 +282,15 @@ export class ClassesController {
   @ApiOperation({ summary: 'Lớp của tôi (S-11, RB-46)' })
   listMine(@CurrentUser() user: AuthUser): Promise<MyClassView[]> {
     return this.classes.listMine(user);
+  }
+
+  @Delete('me/classes/:classId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Rời nhóm (RB-142, RB-159)' })
+  leave(
+    @CurrentUser() user: AuthUser,
+    @Param('classId', ParseUUIDPipe) classId: string,
+  ): Promise<void> {
+    return this.classes.leave(user, classId);
   }
 }

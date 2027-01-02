@@ -8,6 +8,10 @@ import type {
   ViolationCounts,
 } from '@classail/contracts';
 import type {
+  ClassAccessRef,
+  ClassMemberRef,
+} from '../../common/access/org-access';
+import type {
   Account,
   Assignment,
   AssignmentRecipient,
@@ -21,9 +25,20 @@ import type {
   OrgMember,
 } from '../../generated/prisma/client';
 
-/** Bài giao kèm lớp (null khi giao bằng link): tên để hiển thị, orgId để kiểm tra vai trò (RB-46). */
+/** Nhóm của bài: tên để hiển thị, orgId để xét chỗ chứa bị khoá, Chủ nhóm và các Admin để xét quyền (RB-143). */
+export type AssignmentClassroom = Pick<
+  Classroom,
+  'name' | 'orgId' | 'ownerId'
+> & { members: ClassMemberRef[] };
+
+/** Vai trò của một tài khoản trong nhóm và lần đổi vai trò gần nhất (RB-142); có cả với người đã rời. */
+export type ClassMembership = Pick<ClassMember, 'role' | 'roleSetAt'>;
+
+/** Bài giao kèm nhóm (null khi giao bằng link). */
 export type AssignmentRecord = Assignment & {
-  classroom: Pick<Classroom, 'name' | 'orgId'> | null;
+  classroom: AssignmentClassroom | null;
+  /** Người giao, chỉ nạp ở danh sách và màn theo dõi. */
+  owner?: Pick<Account, 'name'>;
   tournamentRound?: { tournamentId: string } | null;
 };
 
@@ -107,6 +122,8 @@ export type MyAssignmentItem = Pick<
   questionCount: number;
   questions: Assignment['questions'] | null;
   attempts: MyAttemptItem[];
+  /** Vai trò của tôi trong nhóm của bài; thiếu khi giao bằng link hoặc chưa từng vào nhóm. */
+  membership?: ClassMembership;
 };
 
 /** Quiz nguồn để kiểm tra và chụp nội dung khi giao bài (RB-03, RB-04); câu hỏi sắp theo position. */
@@ -122,7 +139,7 @@ export type ClassWithRoster = Pick<
   Classroom,
   'id' | 'orgId' | 'ownerId' | 'name' | 'archivedAt'
 > & {
-  members: (Pick<ClassMember, 'accountId'> & {
+  members: (ClassMemberRef & {
     account: Pick<Account, 'name'>;
   })[];
 };
@@ -150,7 +167,10 @@ export interface NewAssignment {
 }
 
 export interface AssignmentListFilter {
+  /** Người gọi. */
   ownerId: string;
+  /** true: mọi bài của nhóm `classId`, không chỉ bài của người gọi (Chủ nhóm, Admin; RB-143). */
+  wholeClass: boolean;
   classId?: string;
   status?: AssignmentStatus;
   q?: string;
@@ -191,10 +211,22 @@ export interface AssignmentsRepository {
   /** Lớp đích kèm thành viên còn trong lớp (removedAt null). */
   findClassWithRoster(classId: string): Promise<ClassWithRoster | null>;
 
+  /** Chủ nhóm và các Admin của nhóm, để xét quyền xem cả nhóm. */
+  findClassAccess(classId: string): Promise<ClassAccessRef | null>;
+
+  /** Dòng thành viên của một tài khoản, kể cả đã rời; null khi chưa từng vào nhóm. */
+  findMembership(
+    classId: string,
+    accountId: string,
+  ): Promise<ClassMembership | null>;
+
   /** Trong một giao dịch: tạo bài giao (bản chụp câu hỏi) và danh sách được giao. */
   create(data: NewAssignment): Promise<AssignmentWithProgress>;
 
-  /** Bài của một giáo viên, có lọc, phân trang, đếm tổng trong một giao dịch. */
+  /**
+   * Bài của người gọi, hoặc mọi bài của nhóm khi `wholeClass`; có lọc, phân trang, đếm tổng. Bài của nhóm mà người gọi
+   * không còn là Admin thì không có trong danh sách (RB-143).
+   */
   listByOwner(
     filter: AssignmentListFilter,
   ): Promise<{ items: AssignmentListItem[]; total: number }>;
@@ -235,6 +267,7 @@ export interface AssignmentsRepository {
   /**
    * Trong một giao dịch có khoá dòng bài giao: tạo lượt IN_PROGRESS (và dòng danh sách được giao nếu addRecipient).
    * Trùng khoá (assignmentId, accountId) thì trả lượt đã có (RB-11). Trả null khi bài không còn OPEN (RB-20).
+   * Người gọi vừa được đặt Admin thì ném NOT_A_RECIPIENT (RB-142).
    */
   startAttempt(data: NewAttempt): Promise<AttemptWithAnswers | null>;
 

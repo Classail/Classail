@@ -158,6 +158,16 @@ export class PlanLimitsDto implements PlanLimits {
   @Min(0)
   @Max(LIMIT_MAX)
   maxLms?: number;
+
+  @ApiPropertyOptional({
+    example: 10,
+    description: 'Admin của mỗi nhóm (RB-142); bỏ trống là 1.',
+  })
+  @IsOptional()
+  @IsInt({ message: 'Hạn mức Admin phải là số nguyên.' })
+  @Min(0)
+  @Max(LIMIT_MAX)
+  maxAdmins?: number;
 }
 
 export class PartialPlanLimitsDto implements Partial<PlanLimits> {
@@ -195,6 +205,13 @@ export class PartialPlanLimitsDto implements Partial<PlanLimits> {
   @Min(0)
   @Max(LIMIT_MAX)
   maxLms?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(LIMIT_MAX)
+  maxAdmins?: number;
 }
 
 export class CreatePlanDto implements CreatePlanRequest {

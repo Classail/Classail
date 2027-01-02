@@ -4,6 +4,7 @@ import {
   type AnswerValue,
   type AnyQuestionSnapshot,
 } from '@classail/contracts';
+import type { ClassAccessRef } from '../../common/access/org-access';
 import { AppError } from '../../common/errors/app-error';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -17,6 +18,7 @@ import type {
   AssignmentWithProgress,
   AttemptWithAnswers,
   AttemptWithAssignment,
+  ClassMembership,
   ClassWithRoster,
   MyAssignmentItem,
   NewAssignment,
@@ -26,7 +28,7 @@ import type {
 } from './assignments.repository';
 
 // Gợi ý include dùng chung khi viết thân hàm:
-//   classroom: { select: { name: true, orgId: true } }
+//   classroom: CLASSROOM
 //   attempts: { include: { _count: { select: { answers: { where: ANSWERED_ANSWER } } } } } (màn theo dõi: chỉ đếm)
 //   answers: true (chỉ khi cần chấm hay trả câu trả lời cho người làm)
 // Giao dịch: this.prisma.db.$transaction(async (tx) => { … }). Ghi có điều kiện: updateMany(where …) rồi xem count.
@@ -38,6 +40,23 @@ import type {
 const ANSWERED_ANSWER = {
   OR: [{ choice: { not: null } }, { response: { not: Prisma.AnyNull } }],
 } satisfies Prisma.AttemptAnswerWhereInput;
+
+const ACTIVE_ADMIN = { role: 'ADMIN', removedAt: null } as const;
+
+/** Chủ nhóm và các Admin: đủ để xét quyền xem và quản lý bài (RB-143). */
+const CLASS_ACCESS = {
+  ownerId: true,
+  members: {
+    where: ACTIVE_ADMIN,
+    select: { accountId: true, role: true, removedAt: true },
+  },
+} satisfies Prisma.ClassroomSelect;
+
+const CLASSROOM = {
+  select: { name: true, orgId: true, ...CLASS_ACCESS },
+} as const;
+
+const OWNER_NAME = { select: { name: true } } as const;
 
 @Injectable()
 export class AssignmentsPrismaRepository implements AssignmentsRepository {
@@ -89,9 +108,31 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         archivedAt: true,
         members: {
           where: { removedAt: null },
-          select: { accountId: true, account: { select: { name: true } } },
+          select: {
+            accountId: true,
+            role: true,
+            removedAt: true,
+            account: { select: { name: true } },
+          },
         },
       },
+    });
+  }
+
+  findClassAccess(classId: string): Promise<ClassAccessRef | null> {
+    return this.prisma.db.classroom.findUnique({
+      where: { id: classId },
+      select: CLASS_ACCESS,
+    });
+  }
+
+  findMembership(
+    classId: string,
+    accountId: string,
+  ): Promise<ClassMembership | null> {
+    return this.prisma.db.classMember.findUnique({
+      where: { classId_accountId: { classId, accountId } },
+      select: { role: true, roleSetAt: true },
     });
   }
 
@@ -114,7 +155,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         },
       },
       include: {
-        classroom: { select: { name: true, orgId: true } },
+        classroom: CLASSROOM,
         recipients: { include: this.recipientInclude },
         attempts: { include: this.attemptProgressInclude },
       },
@@ -124,8 +165,22 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
   async listByOwner(
     filter: AssignmentListFilter,
   ): Promise<{ items: AssignmentListItem[]; total: number }> {
+    const accountId = filter.ownerId;
     const where = {
-      ownerId: filter.ownerId,
+      ...(filter.wholeClass
+        ? {}
+        : {
+            ownerId: accountId,
+            OR: [
+              { classId: null },
+              { classroom: { ownerId: accountId } },
+              {
+                classroom: {
+                  members: { some: { accountId, ...ACTIVE_ADMIN } },
+                },
+              },
+            ],
+          }),
       ...(filter.classId ? { classId: filter.classId } : {}),
       ...(filter.status ? { status: filter.status } : {}),
       ...(filter.q
@@ -140,7 +195,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         skip: filter.skip,
         take: filter.take,
         include: {
-          classroom: { select: { name: true, orgId: true } },
+          classroom: CLASSROOM,
+          owner: OWNER_NAME,
           _count: {
             select: {
               recipients: true,
@@ -160,7 +216,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     return this.prisma.db.assignment.findUnique({
       where: { id },
       include: {
-        classroom: { select: { name: true, orgId: true } },
+        classroom: CLASSROOM,
         tournamentRound: { select: { tournamentId: true } },
       },
     });
@@ -170,7 +226,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     const assignment = await this.prisma.db.assignment.findUnique({
       where: { id },
       include: {
-        classroom: { select: { name: true, orgId: true } },
+        classroom: CLASSROOM,
+        owner: OWNER_NAME,
         recipients: {
           orderBy: { name: 'asc' },
           include: this.recipientInclude,
@@ -203,7 +260,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
       const closed = await tx.assignment.findUnique({
         where: { id: assignmentId },
         include: {
-          classroom: { select: { name: true, orgId: true } },
+          classroom: CLASSROOM,
+          owner: OWNER_NAME,
           recipients: {
             orderBy: { name: 'asc' },
             include: this.recipientInclude,
@@ -233,7 +291,16 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         openedAt: true,
         timeLimitMinutes: true,
         antiCheat: true,
-        classroom: { select: { name: true, orgId: true } },
+        classroom: {
+          select: {
+            name: true,
+            orgId: true,
+            members: {
+              where: { accountId },
+              select: { role: true, roleSetAt: true },
+            },
+          },
+        },
         attempts: {
           where: { accountId },
           select: {
@@ -289,7 +356,11 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         classId: item.classId,
         status: item.status,
         openedAt: item.openedAt,
-        classroom: item.classroom,
+        classroom: item.classroom && {
+          name: item.classroom.name,
+          orgId: item.classroom.orgId,
+        },
+        membership: item.classroom?.members[0],
         timeLimitMinutes: item.timeLimitMinutes,
         antiCheat: item.antiCheat,
         questionCount: questionCountOf.get(item.id) ?? 0,
@@ -330,9 +401,29 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
       await tx.$queryRaw`SELECT id FROM assignments WHERE id = ${data.assignmentId} FOR UPDATE`;
       const assignment = await tx.assignment.findUnique({
         where: { id: data.assignmentId },
-        select: { status: true },
+        select: { status: true, classId: true, openedAt: true },
       });
       if (!assignment || assignment.status !== 'OPEN') return null;
+      if (assignment.classId) {
+        // Khoá dòng thành viên để không chen với đặt Admin: bên kia ghi trước thì bị chặn ở đây, ghi sau thì chốt lượt này.
+        const [member] = await tx.$queryRaw<
+          Array<{ role: string; roleSetAt: Date | null }>
+        >`
+          SELECT role::text AS role, role_set_at AS "roleSetAt"
+          FROM class_members
+          WHERE class_id = ${assignment.classId}::uuid AND account_id = ${data.accountId}::uuid
+          FOR SHARE
+        `;
+        if (
+          member &&
+          (member.role === 'ADMIN' ||
+            (member.roleSetAt && assignment.openedAt < member.roleSetAt))
+        )
+          throw new AppError(
+            'NOT_A_RECIPIENT',
+            'Vai trò của bạn trong nhóm vừa đổi nên không làm được bài này.',
+          );
+      }
       if (data.addRecipient)
         await tx.assignmentRecipient.upsert({
           where: {
@@ -385,7 +476,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
       include: {
         answers: true,
         assignment: {
-          include: { classroom: { select: { name: true, orgId: true } } },
+          include: { classroom: CLASSROOM },
         },
       },
     });
@@ -479,7 +570,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         include: {
           answers: true,
           assignment: {
-            include: { classroom: { select: { name: true, orgId: true } } },
+            include: { classroom: CLASSROOM },
           },
         },
       });
@@ -509,7 +600,8 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
       const assignment = await tx.assignment.findUnique({
         where: { id: assignmentId },
         include: {
-          classroom: { select: { name: true, orgId: true } },
+          classroom: CLASSROOM,
+          owner: OWNER_NAME,
           recipients: {
             orderBy: { name: 'asc' },
             include: this.recipientInclude,
@@ -604,7 +696,7 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         include: {
           answers: true,
           assignment: {
-            include: { classroom: { select: { name: true, orgId: true } } },
+            include: { classroom: CLASSROOM },
           },
         },
       });

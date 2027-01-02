@@ -338,6 +338,11 @@ export class LtiPrismaRepository implements LtiRepository {
             orgId: true,
             archivedAt: true,
             org: { select: { suspendedAt: true } },
+            ownerId: true,
+            members: {
+              where: { role: 'ADMIN', removedAt: null },
+              select: { accountId: true },
+            },
           },
         },
       },
@@ -350,6 +355,10 @@ export class LtiPrismaRepository implements LtiRepository {
         orgId: classroom.orgId,
         orgSuspended: classroom.org.suspendedAt !== null,
         archived: classroom.archivedAt !== null,
+        managerIds: [
+          classroom.ownerId,
+          ...classroom.members.map((member) => member.accountId),
+        ],
       },
     };
   }
@@ -370,7 +379,13 @@ export class LtiPrismaRepository implements LtiRepository {
     await this.db.classMember.upsert({
       where: { classId_accountId: { classId, accountId } },
       create: { classId, accountId, joinedAt: at },
-      update: { joinedAt: at, removedAt: null },
+      // roleSetAt giữ nguyên: Admin cũ vào lại không làm được bài giao từ trước (RB-142).
+      update: {
+        joinedAt: at,
+        removedAt: null,
+        removal: null,
+        role: 'MEMBER',
+      },
     });
   }
 

@@ -44,6 +44,7 @@ import {
   validateLiveForm,
   validateLiveFormAnswers,
 } from '@classail/contracts';
+import type { ClassActivityRef } from '../../common/access/org-access';
 import type { AuthUser } from '../../common/auth/auth-user';
 import {
   hashToken,
@@ -520,7 +521,14 @@ export class LiveService {
    */
   async getHostView(user: AuthUser, sessionId: string): Promise<LiveHostView> {
     const now = this.clock.now();
-    let session = await this.findHostedSession(user, sessionId);
+    return this.hostViewOf(await this.findHostedSession(user, sessionId), now);
+  }
+
+  /** Dựng trạng thái host sau khi đã xét quyền; now phải lấy trước lượt đọc phiên (ADR-0016). */
+  private async hostViewOf(
+    session: LiveSessionWithQuiz,
+    now: Date,
+  ): Promise<LiveHostView> {
     if (session.advanceMode === 'AUTO') session = await this.syncAuto(session);
     // Hai truy vấn đếm độc lập: chạy song song để bớt một lượt đi về database.
     const [participants, counted] = await Promise.all([
@@ -712,16 +720,21 @@ export class LiveService {
   /**
    * POST /live-sessions/{id}/end — kết thúc phiên (T-06).
    * Quy tắc:
-   * - Chủ phiên. WAITING hoặc RUNNING sang ENDED theo LIVE_TRANSITIONS (RB-05); đã ENDED thì trả trạng thái hiện
+   * - Người mở phiên, hoặc Chủ nhóm với live của nhóm (RB-143). WAITING hoặc RUNNING sang ENDED theo LIVE_TRANSITIONS (RB-05); đã ENDED thì trả trạng thái hiện
    *   tại (idempotent, giống mock).
    * - endedEarly: TEACHER còn câu chưa mở (currentIndex + 1 < số câu) hoặc chưa bắt đầu; AUTO còn người chưa xong.
    * - Câu đang mở khoá ngay; đáp án đã có giữ nguyên, câu chưa làm tính là chưa trả lời (RB-18, RB-27).
    * - endedAt = clock.now(); emitChanged 'session.ended'. Bảng xếp hạng và báo cáo thuộc mô-đun reports.
    */
   async end(user: AuthUser, sessionId: string): Promise<LiveHostView> {
-    let session = await this.findHostedSession(user, sessionId);
+    let session = await this.findSession(sessionId);
+    this.policy.assertCanEnd(user, await this.activityRefOf(session));
+    const endedView = async () => {
+      const now = this.clock.now();
+      return this.hostViewOf(await this.findSession(sessionId), now);
+    };
     if (session.advanceMode === 'AUTO') session = await this.syncAuto(session);
-    if (session.status === 'ENDED') return this.getHostView(user, sessionId);
+    if (session.status === 'ENDED') return endedView();
     assertTransition(LIVE_TRANSITIONS, session.status, 'ENDED', 'LIVE_ENDED');
     const early =
       session.advanceMode === 'AUTO'
@@ -739,14 +752,15 @@ export class LiveService {
         state: ENDED_SIGNAL_STATE,
       });
     }
-    return this.getHostView(user, sessionId);
+    return endedView();
   }
 
   /**
    * POST /live-sessions/{id}/questions/{index}/accepted-answers — thêm đáp án chấp nhận cho một câu điền của phiên đã
    * kết thúc rồi chấm lại (BR-25, RB-104). Trả AcceptedAnswerRegradeResult.
    * Quy tắc:
-   * - Chủ phiên (findHostedSession: LIVE_NOT_FOUND, NOT_OWNER). Phiên chưa ENDED thì LIVE_NOT_ENDED "Chỉ chấm lại
+   * - Chủ nhóm với mọi phiên của nhóm, Admin với phiên mình mở (RB-143; LIVE_NOT_FOUND, NOT_OWNER). Phiên chưa
+   *   ENDED thì LIVE_NOT_ENDED "Chỉ chấm lại
    *   được sau khi phiên kết thúc.".
    * - index ngoài bản chụp thì VALIDATION_FAILED; câu không phải FILL_IN thì QUESTION_NOT_FILL_IN.
    * - repo.applyAcceptedAnswer: trong `mutate`, đáp án trùng theo cách so của câu (normalizeFillIn, parseNumericAnswer
@@ -766,7 +780,8 @@ export class LiveService {
     index: number,
     dto: AddLiveAcceptedAnswerDto,
   ): Promise<AcceptedAnswerRegradeResult> {
-    const session = await this.findHostedSession(user, sessionId);
+    const session = await this.findSession(sessionId);
+    this.policy.assertCanManage(user, await this.activityRefOf(session));
     if (session.status !== 'ENDED')
       throw new AppError(
         'LIVE_NOT_ENDED',
@@ -1960,11 +1975,28 @@ export class LiveService {
     user: AuthUser,
     sessionId: string,
   ): Promise<LiveSessionWithQuiz> {
+    const session = await this.findSession(sessionId);
+    this.policy.assertHost(user, session);
+    return session;
+  }
+
+  private async findSession(sessionId: string): Promise<LiveSessionWithQuiz> {
     const session = await this.repo.findSessionById(sessionId);
     if (!session)
       throw new AppError('LIVE_NOT_FOUND', 'Không tìm thấy phiên live.');
-    this.policy.assertHost(user, session);
     return session;
+  }
+
+  /** Phiên kèm Chủ nhóm và Admin đọc thẳng từ database: dòng phiên trong cache có thể cũ hơn vai trò hiện tại. */
+  private async activityRefOf(
+    session: LiveSessionWithQuiz,
+  ): Promise<ClassActivityRef> {
+    return {
+      ownerId: session.ownerId,
+      classroom: session.classId
+        ? await this.repo.findClass(session.classId)
+        : null,
+    };
   }
 
   /**

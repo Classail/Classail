@@ -2192,14 +2192,25 @@ describe('OrganizationsPrismaRepository (SCRUM-288)', () => {
         where: { id: 'm-admin' },
         data: { removedAt: NOW },
       });
-      expect(tx.classMember.updateMany).toHaveBeenCalledWith({
-        where: {
-          accountId: 'acc-admin',
-          removedAt: null,
-          classroom: { is: { orgId: ORG } },
-        },
-        data: { removedAt: NOW },
-      });
+      const inOrgClasses = {
+        accountId: 'acc-admin',
+        removedAt: null,
+        classroom: { is: { orgId: ORG } },
+      };
+      expect(tx.classMember.updateMany.mock.calls).toEqual([
+        [
+          {
+            where: { ...inOrgClasses, role: 'ADMIN' },
+            data: { role: 'MEMBER', roleSetAt: NOW },
+          },
+        ],
+        [
+          {
+            where: inOrgClasses,
+            data: { removedAt: NOW, removal: 'REMOVED' },
+          },
+        ],
+      ]);
     });
 
     it('hàm kiểm tra ném lỗi thì không xoá (huỷ giao dịch)', async () => {

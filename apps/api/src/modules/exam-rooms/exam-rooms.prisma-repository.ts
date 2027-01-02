@@ -70,7 +70,7 @@ export class ExamRoomsPrismaRepository implements ExamRoomsRepository {
     });
     if (!classroom) return [];
     const members = await this.prisma.db.classMember.findMany({
-      where: { classId, removedAt: null },
+      where: { classId, removedAt: null, role: 'MEMBER' },
       select: {
         accountId: true,
         account: {

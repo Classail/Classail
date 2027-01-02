@@ -1,4 +1,5 @@
 import type { GradebookActivityType } from '@classail/contracts';
+import type { ClassAccessRef } from '../../common/access/org-access';
 import type { AvatarFields } from '../accounts/avatar.image-store';
 import type { Classroom } from '../../generated/prisma/client';
 
@@ -12,7 +13,7 @@ export interface GradebookStudent {
   avatar: AvatarFields;
   studentId: string | null;
   activated: boolean;
-  /** Đã bị loại khỏi lớp (`class_members.removed_at` khác null, RB-60). */
+  /** Không còn học: đã rời lớp (`class_members.removed_at` khác null, RB-60) hoặc đang là Admin (RB-142). */
   left: boolean;
 }
 
@@ -41,8 +42,9 @@ export interface GradebookActivity {
 
 /** Truy cập dữ liệu bảng điểm. Service chỉ biết interface này (ADR-0002 mục 4). */
 export interface GradebookRepository {
-  findClass(classId: string): Promise<Classroom | null>;
-  /** Mọi thành viên của lớp kể cả đã rời (left = true); service bỏ người rời lớp không có điểm. */
+  /** Lớp kèm các Admin đang hoạt động, đủ để xét quyền xem bảng điểm (RB-143). */
+  findClass(classId: string): Promise<(Classroom & ClassAccessRef) | null>;
+  /** Mọi thành viên của lớp kể cả đã rời hay đang là Admin (left = true); service bỏ những người này khi không có điểm. */
   listStudents(classId: string): Promise<GradebookStudent[]>;
   /**
    * Hoạt động đã công bố của lớp:

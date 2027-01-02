@@ -71,7 +71,7 @@ async function cleanUp(db: Client) {
   );
   await db.query(
     `delete from assignments where owner_id = any($1::uuid[]) and id <> all($2::uuid[])`,
-    [[ACCOUNTS.ha, ACCOUNTS.huy], Object.values(ASSIGNMENTS)],
+    [[ACCOUNTS.ha, ACCOUNTS.huy, ACCOUNTS.yen], Object.values(ASSIGNMENTS)],
   );
   // Quiz nhân bản hay tạo mới trong test (giữ quiz của seed và fixtures).
   await db.query(

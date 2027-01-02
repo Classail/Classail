@@ -461,6 +461,8 @@ model Plan {
   aiCallsPerMonth   Int      @map("ai_calls_per_month")
   /// Số LMS tài khoản tự khai báo (RB-125, RB-136); gói tổ chức là 0 vì LMS của tổ chức do đội vận hành khai báo.
   maxLms            Int      @default(0) @map("max_lms")
+  /// Số Admin tối đa mỗi nhóm (RB-125): Miễn phí 1, Cá nhân Pro 10.
+  maxAdmins         Int      @default(1) @map("max_admins")
   /// Giá, điều khoản ghi tay (ví dụ "2.000.000 đ/năm"); không dùng để tính tiền.
   priceNote         String?  @map("price_note")
   /// false: ngừng bán, không gán cho tổ chức mới; tổ chức đang dùng giữ nguyên.
@@ -712,12 +714,31 @@ model Classroom {
   @@map("classes")
 }
 
-/// DR-10. Loại khỏi lớp thì ghi removedAt, không xoá, để giữ lịch sử (RB-23).
+/// Vai trò lưu ở thành viên nhóm (RB-142, DR-38). Chủ nhóm là classes.owner_id, không có dòng thành viên.
+enum ClassMemberRole {
+  ADMIN
+  MEMBER
+}
+
+/// Cách một người thôi là thành viên (RB-159): LEFT tự rời, REMOVED bị Chủ nhóm hoặc Admin loại.
+enum ClassMemberRemoval {
+  LEFT
+  REMOVED
+}
+
+/// DR-10, DR-38. Loại khỏi lớp hay tự rời thì ghi removedAt, không xoá, để giữ lịch sử (RB-23).
 model ClassMember {
-  classId   String    @map("class_id") @db.Uuid
-  accountId String    @map("account_id") @db.Uuid
-  joinedAt  DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
-  removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
+  classId   String              @map("class_id") @db.Uuid
+  accountId String              @map("account_id") @db.Uuid
+  joinedAt  DateTime            @default(now()) @map("joined_at") @db.Timestamptz(3)
+  removedAt DateTime?           @map("removed_at") @db.Timestamptz(3)
+  /// Vai trò trong nhóm (RB-142); người rời hay bị loại về MEMBER.
+  role      ClassMemberRole     @default(MEMBER)
+  /// Lần đổi vai trò gần nhất, gồm cả thôi Admin vì rời hay bị loại; null khi chưa từng đổi. Vào lại nhóm vẫn giữ: người
+  /// từng là Admin chỉ làm được bài giao từ mốc này (RB-142).
+  roleSetAt DateTime?           @map("role_set_at") @db.Timestamptz(3)
+  /// Có khi removedAt khác null (RB-159); vào lại nhóm thì xoá. Dòng rời trước khi có cột này tính là REMOVED.
+  removal   ClassMemberRemoval?
 
   classroom Classroom @relation(fields: [classId], references: [id], onDelete: Cascade)
   account   Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)

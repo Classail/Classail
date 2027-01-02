@@ -1401,7 +1401,8 @@ describe('Bảng tin (NH-09, NH-12, NH-21 đến NH-24, RB-147)', () => {
         assignment: work({
           id: 'b2',
           status: 'CLOSED',
-          closedAt: '2026-12-18T02:00:00.000Z',
+          // Năm cũ cố định: ngày luôn hiện kèm năm, không phụ thuộc ngày chạy test.
+          closedAt: '2025-12-18T02:00:00.000Z',
           submittedCount: 16,
         }),
         recipientCount: 18,
@@ -1414,7 +1415,9 @@ describe('Bảng tin (NH-09, NH-12, NH-21 đến NH-24, RB-147)', () => {
       '/teacher/assignments/b1',
     );
     expect(screen.getByText('Đã công bố kết quả.')).toBeInTheDocument();
-    expect(screen.getByText('16/18 đã nộp, đóng 18/12')).toBeInTheDocument();
+    expect(
+      screen.getByText('16/18 đã nộp, đóng 18/12/2025'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Xem báo cáo' })).toHaveAttribute(
       'href',
       '/activities/b2/report',

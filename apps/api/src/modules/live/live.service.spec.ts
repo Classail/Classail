@@ -1348,6 +1348,7 @@ describe('LiveService', () => {
         orgId: HA.id,
         ownerId: HA.id,
         archivedAt: null,
+        members: [],
       };
       Object.assign(repo, {
         findQuizForSnapshot: jest
@@ -1384,6 +1385,7 @@ describe('LiveService', () => {
         orgId: HA.id,
         ownerId: HA.id,
         archivedAt: null,
+        members: [],
         liveForm: null,
       };
       const createSession = jest.fn().mockResolvedValue(session());
@@ -4414,6 +4416,79 @@ describe('LiveService audit context tổ chức', () => {
       targetId: live.id,
       orgId,
     });
+  });
+});
+
+describe('LiveService live của nhóm do Admin mở (RB-143, AC-78)', () => {
+  const CLASS_ID = '66666666-6666-4666-8666-666666666666';
+  const ADMIN: AuthUser = { ...HA, id: '77777777-7777-4777-8777-777777777777' };
+  const OTHER_ADMIN: AuthUser = {
+    ...HA,
+    id: '88888888-8888-4888-8888-888888888888',
+  };
+
+  async function setupAdminLive(removedAt: Date | null = null) {
+    const ctx = await setup();
+    const live = session({
+      ownerId: ADMIN.id,
+      kind: 'CLASS',
+      classId: CLASS_ID,
+      classroom: { orgId: HA.id },
+    });
+    const endSession = jest.fn().mockResolvedValue(true);
+    Object.assign(ctx.repo, {
+      findSessionById: jest.fn().mockResolvedValue(live),
+      findClass: jest.fn().mockResolvedValue({
+        id: CLASS_ID,
+        orgId: HA.id,
+        ownerId: HA.id,
+        archivedAt: null,
+        liveForm: null,
+        members: [
+          { accountId: ADMIN.id, role: 'ADMIN', removedAt },
+          { accountId: OTHER_ADMIN.id, role: 'ADMIN', removedAt: null },
+        ],
+      }),
+      endSession,
+      countActiveParticipants: jest.fn().mockResolvedValue(0),
+      countAnswers: jest.fn().mockResolvedValue(0),
+    });
+    return { ...ctx, live, endSession };
+  }
+
+  it('Chủ nhóm kết thúc được, kể cả khi người mở đã bị loại; không điều khiển được', async () => {
+    const { service, live, endSession } = await setupAdminLive(NOW);
+    await expect(service.end(HA, live.id)).resolves.toMatchObject({
+      id: live.id,
+    });
+    expect(endSession).toHaveBeenCalledTimes(1);
+    await expect(service.getHostView(HA, live.id)).rejects.toMatchObject({
+      code: 'NOT_OWNER',
+    });
+  });
+
+  it('người mở vẫn kết thúc được sau khi bị loại; Admin khác thì không', async () => {
+    const { service, live, endSession } = await setupAdminLive(NOW);
+    await expect(service.end(OTHER_ADMIN, live.id)).rejects.toMatchObject({
+      code: 'NOT_OWNER',
+    });
+    expect(endSession).not.toHaveBeenCalled();
+    await service.end(ADMIN, live.id);
+    expect(endSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('chấm lại: Chủ nhóm và Admin mở phiên được, Admin khác và Admin đã bị loại thì không', async () => {
+    const attempt = async (user: AuthUser, removedAt: Date | null) => {
+      const { service, live } = await setupAdminLive(removedAt);
+      return service
+        .addAcceptedAnswer(user, live.id, 0, { answer: 'log n' })
+        .catch((error: { code: string }) => error.code);
+    };
+    // Qua được bước xét quyền thì dừng ở LIVE_NOT_ENDED vì phiên mẫu chưa kết thúc.
+    await expect(attempt(HA, null)).resolves.toBe('LIVE_NOT_ENDED');
+    await expect(attempt(ADMIN, null)).resolves.toBe('LIVE_NOT_ENDED');
+    await expect(attempt(OTHER_ADMIN, null)).resolves.toBe('NOT_OWNER');
+    await expect(attempt(ADMIN, NOW)).resolves.toBe('NOT_OWNER');
   });
 });
 

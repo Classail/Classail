@@ -1,16 +1,26 @@
 import type { AuthUser } from '../auth/auth-user';
 import { AppError } from '../errors/app-error';
 import {
+  CLASS_ACTIONS,
+  canInClass,
+  canManageActivity,
   canTeachClasses,
+  classRoleOf,
   hasRole,
   isAdminAccount,
   isOrgSuspended,
   modesFor,
   requireAdminOf,
   requireClassAccess,
+  requireClassAction,
+  requireManageActivity,
   requireOrgNotSuspended,
   requireOwner,
   requireRegularAccount,
+  requireViewActivity,
+  type ClassAccessRef,
+  type ClassAccessRole,
+  type ClassAction,
 } from './org-access';
 
 const user = (
@@ -326,5 +336,106 @@ describe('org-access (RB-31, RB-43, RB-44, RB-46) [SCRUM-61]', () => {
       // Nhưng không có quyền: hasRole chỉ xét tổ chức hoạt động.
       expect(hasRole(both, 'TEACHER')).toBe(false);
     });
+  });
+});
+
+describe('vai trò trong nhóm (BRD 7.12, RB-142, RB-143, AC-77) [SCRUM-424]', () => {
+  const CHU = user([], 'chu-nhom');
+  const AD = user([], 'admin-nhom');
+  const TV = user([], 'thanh-vien');
+  const NGOAI = user([], 'nguoi-ngoai');
+  const DA_ROI = user([], 'admin-da-roi');
+  const nhom: ClassAccessRef = {
+    ownerId: CHU.id,
+    members: [
+      { accountId: AD.id, role: 'ADMIN', removedAt: null },
+      { accountId: TV.id, role: 'MEMBER', removedAt: null },
+      {
+        accountId: DA_ROI.id,
+        role: 'ADMIN',
+        removedAt: new Date('2027-01-01T00:00:00.000Z'),
+      },
+    ],
+  };
+
+  it.each([
+    [CHU, 'OWNER'],
+    [AD, 'ADMIN'],
+    [TV, 'MEMBER'],
+    [NGOAI, 'OUTSIDER'],
+    [DA_ROI, 'OUTSIDER'],
+  ] as [AuthUser, ClassAccessRole][])(
+    'classRoleOf trả đúng vai trò (%#)',
+    (nguoi, vaiTro) => {
+      expect(classRoleOf(nguoi, nhom)).toBe(vaiTro);
+    },
+  );
+
+  // Chép tay từ bảng BRD 7.12: [Chủ nhóm, Admin, Thành viên, người ngoài].
+  const BANG: Record<ClassAction, [boolean, boolean, boolean, boolean]> = {
+    manageClass: [true, false, false, false],
+    manageAdmins: [true, false, false, false],
+    viewClass: [true, true, false, false],
+    manageMembers: [true, true, false, false],
+    assign: [true, true, false, false],
+    viewResults: [true, true, false, false],
+    manageOwnActivity: [true, true, false, false],
+    manageAnyActivity: [true, false, false, false],
+    createTournament: [true, false, false, false],
+    assignSubject: [true, false, false, false],
+    learn: [false, false, true, false],
+    leave: [false, true, true, false],
+  };
+
+  it('bảng kiểm đủ mọi việc trong CLASS_ACTIONS', () => {
+    expect(Object.keys(BANG).sort()).toEqual(Object.keys(CLASS_ACTIONS).sort());
+  });
+
+  it.each(
+    (Object.keys(BANG) as ClassAction[]).flatMap((viec) =>
+      [CHU, AD, TV, NGOAI].map(
+        (nguoi, i) =>
+          [viec, classRoleOf(nguoi, nhom), nguoi, BANG[viec][i]] as const,
+      ),
+    ),
+  )('%s với vai trò %s', (viec, vaiTro, nguoi, duoc) => {
+    expect(canInClass(vaiTro, viec)).toBe(duoc);
+    const goi = () => requireClassAction(nguoi, nhom, viec);
+    if (duoc) expect(goi()).toBe(vaiTro);
+    else expect(goi).toThrow(expect.objectContaining({ code: 'NOT_OWNER' }));
+  });
+
+  it.each([
+    ['bài của Chủ nhóm', CHU.id, [true, false, false, false, false]],
+    ['bài của Admin', AD.id, [true, true, false, false, false]],
+    ['bài của Admin đã rời', DA_ROI.id, [true, false, false, false, false]],
+  ] as [string, string, boolean[]][])(
+    'sửa, đóng %s theo vai trò (RB-143, AC-78)',
+    (_ten, ownerId, duoc) => {
+      const bai = { ownerId, classroom: nhom };
+      expect(
+        [CHU, AD, TV, NGOAI, DA_ROI].map((u) => canManageActivity(u, bai)),
+      ).toEqual(duoc);
+    },
+  );
+
+  it('xem bài của nhóm: Chủ nhóm và mọi Admin, kể cả bài người khác giao', () => {
+    const bai = { ownerId: CHU.id, classroom: nhom };
+    for (const u of [CHU, AD])
+      expect(() => requireViewActivity(u, bai)).not.toThrow();
+    for (const u of [TV, NGOAI, DA_ROI])
+      expect(() => requireViewActivity(u, bai)).toThrow(
+        expect.objectContaining({ code: 'NOT_OWNER' }),
+      );
+  });
+
+  it('bài giao bằng link chỉ xét người tạo', () => {
+    const bai = { ownerId: AD.id, classroom: null };
+    expect(() => requireViewActivity(AD, bai)).not.toThrow();
+    expect(() => requireManageActivity(AD, bai)).not.toThrow();
+    expect(() => requireViewActivity(CHU, bai)).toThrow(AppError);
+    expect(() => requireManageActivity(CHU, bai)).toThrow(
+      expect.objectContaining({ code: 'NOT_OWNER' }),
+    );
   });
 });

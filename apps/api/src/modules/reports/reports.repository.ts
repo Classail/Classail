@@ -1,4 +1,5 @@
 import type { ActivityType, ViolationCounts } from '@classail/contracts';
+import type { ClassAccessRef } from '../../common/access/org-access';
 import type {
   Account,
   Assignment,
@@ -19,12 +20,16 @@ import type {
 export type LiveActivityRecord = LiveSession & {
   quiz: Pick<Quiz, 'title'>;
   classroom: Pick<Classroom, 'name'> | null;
+  /** Người mở phiên (RB-143). */
+  owner?: Pick<Account, 'name'>;
   _count: { participants: number };
 };
 
 /** Một dòng T-10 kiểu bài giao: kèm tên lớp và số lượt đã chốt (SUBMITTED, AUTO_CLOSED, RB-30). */
 export type AssignmentActivityRecord = Assignment & {
   classroom: Pick<Classroom, 'name'> | null;
+  /** Người giao bài (RB-143). */
+  owner?: Pick<Account, 'name'>;
   _count: { attempts: number };
 };
 
@@ -34,9 +39,13 @@ export type ActivityRecord =
   | { type: 'ASSIGNMENT'; assignment: AssignmentActivityRecord };
 
 export interface ActivityListFilter {
+  /** Người gọi. */
   ownerId: string;
   type?: ActivityType;
-  /** Chỉ hoạt động của lớp này; ownerId vẫn áp dụng nên lớp của người khác ra danh sách rỗng (RB-19). */
+  /**
+   * Mọi hoạt động của lớp này, khi người gọi là Chủ nhóm hoặc Admin (RB-143); không phải thì danh sách rỗng (RB-19).
+   * Không truyền: chỉ hoạt động của người gọi, trừ hoạt động ở nhóm họ không còn là Chủ nhóm hay Admin.
+   */
   classId?: string;
   /** Tìm theo tên bản chụp: LiveSession.title hoặc Assignment.title (RB-04). */
   q?: string;
@@ -52,7 +61,7 @@ export type LiveParticipantWithAnswers = LiveParticipant & {
 /** Phiên live đủ dữ liệu cho leaderboard và báo cáo: tên quiz, tên lớp, mọi người tham gia (cả người bị mời ra) kèm đáp án. */
 export type LiveSessionWithResults = LiveSession & {
   quiz: Pick<Quiz, 'title'>;
-  classroom: Pick<Classroom, 'name' | 'orgId'> | null;
+  classroom: (Pick<Classroom, 'name' | 'orgId'> & ClassAccessRef) | null;
   participants: LiveParticipantWithAnswers[];
 };
 
@@ -65,7 +74,7 @@ export type AttemptWithAnswers = Attempt & {
 
 /** Bài giao đủ dữ liệu cho báo cáo: tên lớp, danh sách được giao, mọi lượt làm kèm đáp án và tên tài khoản. */
 export type AssignmentWithResults = Assignment & {
-  classroom: Pick<Classroom, 'name' | 'orgId'> | null;
+  classroom: (Pick<Classroom, 'name' | 'orgId'> & ClassAccessRef) | null;
   recipients: AssignmentRecipient[];
   attempts: (AttemptWithAnswers & { account: Pick<Account, 'name'> })[];
 };
