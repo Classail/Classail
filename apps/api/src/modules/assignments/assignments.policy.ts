@@ -58,8 +58,7 @@ export class AssignmentsPolicy {
   /**
    * Bắt đầu làm bài (S-03): tài khoản thường (RB-43, RB-46).
    * - Bài theo lớp (classId khác null): chỗ chứa của lớp không bị khoá (ORG_SUSPENDED, RB-116) và có trong danh sách
-   *   chốt lúc giao (`recipient` khác null), không thì NOT_A_RECIPIENT (RB-22, RB-23): vào lớp sau khi giao không làm
-   *   được bài cũ.
+   *   được giao (`recipient` khác null), gồm cả người vào lớp khi bài đang mở (RB-146); thiếu thì NOT_A_RECIPIENT.
    * - Bài giao bằng link (classId null): ai có link cũng làm được.
    */
   assertCanStart(

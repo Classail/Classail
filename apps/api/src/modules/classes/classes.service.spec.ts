@@ -2138,6 +2138,8 @@ describe('ClassesPrismaRepository.importStudentsToClassBatch', () => {
         create: jest.fn().mockResolvedValue({ id: 'org-m-new' }),
         update: jest.fn().mockResolvedValue({}),
       },
+      $queryRaw: jest.fn(),
+      $executeRaw: jest.fn(),
       classMember: { createMany: jest.fn(), updateMany: jest.fn() },
     };
     const repo = new ClassesPrismaRepository({
@@ -2680,6 +2682,8 @@ describe('ClassesPrismaRepository nhập danh sách (SCRUM-288)', () => {
         create: jest.fn(),
         update: jest.fn(),
       },
+      $queryRaw: jest.fn(),
+      $executeRaw: jest.fn(),
       classMember: { createMany: jest.fn(), updateMany: jest.fn() },
     };
     const repo = new ClassesPrismaRepository({
@@ -2721,6 +2725,8 @@ describe('ClassesPrismaRepository nhập danh sách (SCRUM-288)', () => {
         create: jest.fn(),
         update: jest.fn(),
       },
+      $queryRaw: jest.fn(),
+      $executeRaw: jest.fn(),
       classMember: { createMany: jest.fn(), updateMany: jest.fn() },
     };
     const repo = new ClassesPrismaRepository({

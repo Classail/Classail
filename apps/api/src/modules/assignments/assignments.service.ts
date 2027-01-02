@@ -124,8 +124,7 @@ export class AssignmentsService {
    * - Mọi tài khoản thường (policy.assertCanAssign, RB-43, RB-46); chỗ chứa của lớp bị khoá thì ORG_SUSPENDED (RB-116).
    * - Quiz phải có (QUIZ_NOT_FOUND), của người gọi (NOT_OWNER, RB-19) và đã PUBLISHED (QUIZ_NOT_PUBLISHED, RB-03).
    * - Giao lớp: lớp phải có (CLASS_NOT_FOUND), người gọi là chủ lớp (NOT_OWNER, RB-21), lớp chưa lưu trữ (CLASS_ARCHIVED).
-   *   Danh sách được giao là thành viên còn trong lớp lúc này, chụp kèm tên; thêm hay loại thành viên sau đó không đổi
-   *   bài này (RB-22, RB-23).
+   *   Chụp tên thành viên khi thêm vào danh sách. Người vào sau được thêm khi bài còn mở (RB-146).
    * - Giao bằng link (classId null): danh sách được giao rỗng lúc giao; ai có link bắt đầu làm thì được thêm vào (startAttempt).
    * - Chụp câu hỏi của quiz thành QuestionSnapshot[] theo position (RB-04); title lấy tên quiz; openedAt = clock.now().
    * - Giao lại cùng quiz tạo hoạt động độc lập (RB-11). Tạo bài và danh sách trong một giao dịch (repo.create).
@@ -308,7 +307,7 @@ export class AssignmentsService {
    *   đầu được bắt đầu (startAttempt). Kết quả đã công bố ẩn lại cho tới khi đóng lần nữa (RB-16): getResult trả
    *   RESULT_NOT_PUBLISHED, listMine trả correctCount null, báo cáo và bảng điểm lớp bỏ cột này (đã theo status
    *   CLOSED nên không cần sửa thêm). Ghi nhật ký 'assignment.reopen'. Đóng lần sau phát lại EVENTS.assignmentClosed.
-   * - Không đổi được câu hỏi (RB-04), lớp hay danh sách được giao (RB-22, RB-23). Số lượt làm tối đa không sửa được:
+   * - Mở lại bổ sung thành viên còn thiếu (RB-146). Câu hỏi và lớp giữ nguyên (RB-04). Số lượt làm tối đa không sửa được:
    *   mỗi tài khoản một lượt (RB-11, Q02).
    */
   async update(
@@ -473,7 +472,7 @@ export class AssignmentsService {
    * GET /me/assignments — bài được giao cho tôi (S-01).
    * Quy tắc:
    * - Mọi tài khoản thường (policy.assertLearner, RB-43, RB-46), không cần thuộc tổ chức nào.
-   * - Bài có người gọi trong danh sách được giao: bài theo lớp chốt lúc giao (RB-22, RB-23); bài giao bằng link chỉ có
+   * - Bài có người gọi trong danh sách được giao: bài theo lớp nhận thêm thành viên khi đang mở (RB-146); bài giao bằng link chỉ có
    *   sau khi đã bắt đầu làm.
    * - Kèm lượt của tôi nếu có (attemptId, attemptStatus, answeredCount); correctCount chỉ có khi bài đã CLOSED (RB-16).
    * - Sắp: đang làm, chưa làm, chờ công bố, đã đóng; cùng nhóm thì mới giao trước (apps/web/src/screens/learner/data.tsx).
@@ -558,8 +557,8 @@ export class AssignmentsService {
    * POST /assignments/{id}/attempts — bắt đầu lượt làm, đã có thì trả lượt cũ (S-03, RB-11).
    * Quy tắc:
    * - Không có bài thì ASSIGNMENT_NOT_FOUND.
-   * - Quyền theo policy.assertCanStart: tài khoản thường (RB-43, RB-46); bài theo lớp cần có trong danh sách chốt lúc
-   *   giao (NOT_A_RECIPIENT, RB-22, RB-23); bài giao bằng link thì ai có link cũng làm được, bắt đầu thì được thêm vào
+   * - Quyền theo policy.assertCanStart: tài khoản thường (RB-43, RB-46); bài theo lớp cần có trong danh sách
+   *   được giao (NOT_A_RECIPIENT, RB-22, RB-23); bài giao bằng link thì ai có link cũng làm được, bắt đầu thì được thêm vào
    *   danh sách.
    * - Một lượt mỗi tài khoản (RB-11): đã có lượt (mọi trạng thái, kể cả khi bài đã đóng) thì trả lượt đó, không tạo mới;
    *   gọi lặp hay hai thiết bị cùng lúc vẫn ra một lượt (khoá duy nhất assignmentId + accountId).

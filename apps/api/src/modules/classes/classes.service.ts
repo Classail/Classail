@@ -1041,7 +1041,7 @@ export class ClassesService {
    *   RB-56); accountCreated false.
    * - Ghi nhật ký 'class.learner_add' (và 'org.invite' khi tạo tài khoản mới như importStudents), không ghi email, tên.
    * - member: dòng ClassMemberView của sinh viên vừa thêm (toClassMemberView), status INACTIVE hoặc JOINED.
-   * - Chỉ thêm vào lớp này; hoạt động đã giao trước đó không đổi danh sách được giao (RB-23).
+   * - Thêm vào lớp và danh sách của các bài đang mở trong cùng giao dịch (RB-146).
    */
   async addMember(
     user: AuthUser,

@@ -141,7 +141,7 @@ export interface NewAssignment {
   title: string;
   /** Bản chụp câu hỏi lúc giao (RB-04), lưu vào cột Json questions. */
   questions: AnyQuestionSnapshot[];
-  /** Danh sách được giao chốt lúc giao; rỗng khi giao bằng link. */
+  /** Danh sách ban đầu; khi giao cho lớp, repository đọc lại sau khi khoá lớp (RB-146). */
   recipients: RecipientData[];
   /** null: không giới hạn. */
   timeLimitMinutes: number | null;

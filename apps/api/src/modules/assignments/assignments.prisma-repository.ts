@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { lockClassRoster } from '../classes/classes.prisma-repository';
 import {
   aggregateViolationCounts,
   type AnswerValue,
@@ -96,28 +97,42 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
   }
 
   create(data: NewAssignment): Promise<AssignmentWithProgress> {
-    return this.prisma.db.assignment.create({
-      data: {
-        ownerId: data.ownerId,
-        quizId: data.quizId,
-        classId: data.classId,
-        title: data.title,
-        questions: data.questions as unknown as Prisma.InputJsonValue,
-        timeLimitMinutes: data.timeLimitMinutes,
-        antiCheat:
-          data.antiCheat === null
-            ? Prisma.DbNull
-            : (data.antiCheat as unknown as Prisma.InputJsonValue),
-        openedAt: data.openedAt,
-        recipients: {
-          createMany: { data: data.recipients },
+    return this.prisma.db.$transaction(async (tx) => {
+      let recipients = data.recipients;
+      if (data.classId) {
+        await lockClassRoster(tx, data.classId);
+        const members = await tx.classMember.findMany({
+          where: { classId: data.classId, removedAt: null },
+          select: { accountId: true, account: { select: { name: true } } },
+        });
+        recipients = members.map(({ accountId, account }) => ({
+          accountId,
+          name: account.name,
+        }));
+      }
+      return tx.assignment.create({
+        data: {
+          ownerId: data.ownerId,
+          quizId: data.quizId,
+          classId: data.classId,
+          title: data.title,
+          questions: data.questions as unknown as Prisma.InputJsonValue,
+          timeLimitMinutes: data.timeLimitMinutes,
+          antiCheat:
+            data.antiCheat === null
+              ? Prisma.DbNull
+              : (data.antiCheat as unknown as Prisma.InputJsonValue),
+          openedAt: data.openedAt,
+          recipients: {
+            createMany: { data: recipients },
+          },
         },
-      },
-      include: {
-        classroom: { select: { name: true, orgId: true } },
-        recipients: { include: this.recipientInclude },
-        attempts: { include: this.attemptProgressInclude },
-      },
+        include: {
+          classroom: { select: { name: true, orgId: true } },
+          recipients: { include: this.recipientInclude },
+          attempts: { include: this.attemptProgressInclude },
+        },
+      });
     });
   }
 
@@ -495,6 +510,12 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
     data: { title?: string; reopen: boolean },
   ): Promise<AssignmentWithProgress | null> {
     return this.prisma.db.$transaction(async (tx) => {
+      if (data.reopen) {
+        await tx.$queryRaw`
+          SELECT c.id FROM classes c JOIN assignments a ON a.class_id = c.id
+          WHERE a.id = ${assignmentId}::uuid FOR UPDATE OF c
+        `;
+      }
       const updated = await tx.assignment.updateMany({
         where: {
           id: assignmentId,
@@ -506,6 +527,16 @@ export class AssignmentsPrismaRepository implements AssignmentsRepository {
         },
       });
       if (updated.count === 0) return null;
+      if (data.reopen) {
+        await tx.$executeRaw`
+          INSERT INTO assignment_recipients (assignment_id, account_id, name)
+          SELECT a.id, m.account_id, u.name FROM assignments a
+          JOIN class_members m ON m.class_id = a.class_id AND m.removed_at IS NULL
+          JOIN accounts u ON u.id = m.account_id
+          WHERE a.id = ${assignmentId}::uuid
+          ON CONFLICT (assignment_id, account_id) DO NOTHING
+        `;
+      }
       const assignment = await tx.assignment.findUnique({
         where: { id: assignmentId },
         include: {

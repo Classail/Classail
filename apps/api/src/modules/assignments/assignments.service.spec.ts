@@ -2924,7 +2924,11 @@ describe('AssignmentsPrismaRepository.updateSettings (RB-105)', () => {
   function setupAdapter(count = 1) {
     const updateMany = jest.fn().mockResolvedValue({ count });
     const findUnique = jest.fn().mockResolvedValue({ id: 'assignment' });
-    const tx = { assignment: { updateMany, findUnique } };
+    const tx = {
+      $queryRaw: jest.fn(),
+      $executeRaw: jest.fn(),
+      assignment: { updateMany, findUnique },
+    };
     const transaction = jest.fn(
       async (operation: (client: typeof tx) => Promise<unknown>) =>
         operation(tx),
