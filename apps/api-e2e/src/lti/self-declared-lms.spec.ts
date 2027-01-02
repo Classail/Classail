@@ -168,6 +168,11 @@ describeDb('Tự nối LMS (SCRUM-392)', () => {
 
   it('người mở phải đăng nhập, xác nhận nối lần đầu, rồi vào lớp và làm bài; lần sau vào thẳng (AC-69, RB-137, RB-138)', async () => {
     const { classId, id } = await newAssignment();
+    const other = await as('huy').post('/assignments', {
+      quizId: QUIZZES.huyPublic,
+      classId,
+    });
+    expect(other.status).toBe(201);
     const code = await launch('sv-dat', id);
     expectStatus(
       await anon().post('/lti/launches/preview', { launch: code }),
@@ -204,6 +209,9 @@ describeDb('Tự nối LMS (SCRUM-392)', () => {
     expectStatus(opened, [200], 'Đạt mở bài');
     expect(opened.data.path).toBe(`/learn/assignments/${id}`);
     expect(await memberOf(classId, ACCOUNTS.dat)).toBe(1);
+    expect(
+      (await as('dat').post(`/assignments/${other.data.id}/attempts`)).status,
+    ).toBe(200);
     expectStatus(
       await as('dat').post(`/assignments/${id}/attempts`),
       [200, 201],

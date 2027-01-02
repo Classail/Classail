@@ -1,5 +1,6 @@
 # Bài tự làm (E5, SCRUM-93).
 # Thứ tự: "loginTeacher", "loginLearner", "createAssignment", rồi phía người học "startAttempt", lưu đáp án, nộp.
+# RB-146: sau khi tạo bài, cho người học mới vào lớp rồi gọi startAttempt bằng tài khoản đó.
 # Giảng viên: Nguyễn Thu Hà. Người học: Trần Minh (thuộc lớp CSC10004 · Nhóm 2).
 
 @teacherEmail = ha.nt@hcmus.edu.vn

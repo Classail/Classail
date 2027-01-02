@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { enrollClassMember } from '../classes/classes.prisma-repository';
 import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type {
@@ -367,11 +368,9 @@ export class LtiPrismaRepository implements LtiRepository {
     accountId: string,
     at: Date,
   ): Promise<void> {
-    await this.db.classMember.upsert({
-      where: { classId_accountId: { classId, accountId } },
-      create: { classId, accountId, joinedAt: at },
-      update: { joinedAt: at, removedAt: null },
-    });
+    await this.db.$transaction((tx) =>
+      enrollClassMember(tx, classId, accountId, at),
+    );
   }
 
   async findLinkedAssignmentId(
@@ -390,10 +389,16 @@ export class LtiPrismaRepository implements LtiRepository {
     accountId: string,
     name: string,
   ): Promise<void> {
-    await this.db.assignmentRecipient.createMany({
-      data: [{ assignmentId, accountId, name }],
-      skipDuplicates: true,
-    });
+    // Bổ sung bài LMS cho người đã ở trong lớp từ trước khi áp dụng RB-146.
+    await this.db.$executeRaw`
+      INSERT INTO assignment_recipients (assignment_id, account_id, name)
+      SELECT a.id, m.account_id, ${name} FROM assignments a
+      JOIN class_members m ON m.class_id = a.class_id
+      WHERE a.id = ${assignmentId}::uuid AND a.status = 'OPEN'
+        AND m.account_id = ${accountId}::uuid AND m.removed_at IS NULL
+      FOR SHARE OF a
+      ON CONFLICT (assignment_id, account_id) DO NOTHING
+    `;
   }
 
   async upsertResourceLink(input: {

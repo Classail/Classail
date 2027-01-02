@@ -60,6 +60,41 @@ export async function ensurePersonalSpace(
   }
 }
 
+/** Cùng khoá lớp với giao và mở lại bài trước khi đọc danh sách (RB-146). */
+export async function lockClassRoster(
+  tx: Prisma.TransactionClient,
+  classId: string,
+) {
+  await tx.$queryRaw`SELECT id FROM classes WHERE id = ${classId}::uuid FOR UPDATE`;
+}
+
+/** Thêm hoặc khôi phục thành viên; giữ ngày vào của người đã ở trong lớp. */
+export async function enrollClassMember(
+  tx: Prisma.TransactionClient,
+  classId: string,
+  accountId: string,
+  at: Date,
+) {
+  await lockClassRoster(tx, classId);
+  await tx.classMember.createMany({
+    data: [{ classId, accountId, joinedAt: at }],
+    skipDuplicates: true,
+  });
+  await tx.classMember.updateMany({
+    where: { classId, accountId, removedAt: { not: null } },
+    data: { removedAt: null, joinedAt: at },
+  });
+  // Khoá bài còn mở: nếu yêu cầu đóng thắng, PostgreSQL xét lại trạng thái trước khi thêm.
+  await tx.$executeRaw`
+    INSERT INTO assignment_recipients (assignment_id, account_id, name)
+    SELECT a.id, u.id, u.name FROM assignments a
+    CROSS JOIN accounts u
+    WHERE a.class_id = ${classId}::uuid AND a.status = 'OPEN' AND u.id = ${accountId}::uuid
+    ORDER BY a.id FOR SHARE OF a
+    ON CONFLICT (assignment_id, account_id) DO NOTHING
+  `;
+}
+
 @Injectable()
 export class ClassesPrismaRepository implements ClassesRepository {
   // `protected` thay cho `private` (khác quizzes): khi mọi hàm còn TODO, tsc (noUnusedLocals) báo lỗi thuộc tính private chưa đọc.
@@ -219,13 +254,9 @@ export class ClassesPrismaRepository implements ClassesRepository {
   }
 
   upsertMember(classId: string, accountId: string, at: Date): Promise<void> {
-    return this.prisma.db.classMember
-      .upsert({
-        where: { classId_accountId: { classId, accountId } },
-        create: { classId, accountId, joinedAt: at },
-        update: { removedAt: null, joinedAt: at },
-      })
-      .then(() => undefined);
+    return this.prisma.db.$transaction((tx) =>
+      enrollClassMember(tx, classId, accountId, at),
+    );
   }
 
   markMemberRemoved(
@@ -498,25 +529,7 @@ export class ClassesPrismaRepository implements ClassesRepository {
       }
     }
 
-    // Người đang ở trong lớp (vào bằng mã, nay bổ sung MSSV) giữ ngày vào lớp; người đã bị loại thì vào lại.
-    await tx.classMember.createMany({
-      data: [
-        {
-          classId: params.classId,
-          accountId: params.accountId,
-          joinedAt: params.at,
-        },
-      ],
-      skipDuplicates: true,
-    });
-    await tx.classMember.updateMany({
-      where: {
-        classId: params.classId,
-        accountId: params.accountId,
-        removedAt: { not: null },
-      },
-      data: { removedAt: null, joinedAt: params.at },
-    });
+    await enrollClassMember(tx, params.classId, params.accountId, params.at);
 
     return { isNewMember, orgMemberId };
   }

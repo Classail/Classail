@@ -2,7 +2,7 @@
 // Mã lỗi theo JSDoc "Quy tắc" ở apps/api/src/modules/assignments/assignments.service.ts và assignments.policy.ts.
 // Các bước trong một describe chạy lần lượt và dùng chung bài giao tạo ở bước đầu; bài do test tạo được
 // fixtures.ts xoá ở lần chạy sau. Không đụng bài giao cố định ASSIGNMENTS.haOpen của các tệp khác.
-import { ACCOUNTS, CLASSES, QUIZZES } from '../support/data';
+import { ACCOUNTS, CLASSES, EMAILS, QUIZZES } from '../support/data';
 import { count, hasDatabase } from '../support/db';
 import { as, expectStatus } from '../support/http';
 
@@ -25,6 +25,79 @@ function need<T>(value: T | null | undefined, what: string): T {
 
 /** Quiz C++ của Hà có 4 câu; đáp án đúng 0, 1, 3, 0 (fixtures.ts, CPP_QUESTIONS). */
 const QUESTION_COUNT = 4;
+
+describeDb('Người vào lớp sau khi giao bài (RB-146)', () => {
+  it('giao bài đồng thời với vào lớp; mở lại bổ sung người còn thiếu', async () => {
+    const classroom = await as('ha').post('/classes', {
+      name: 'CSC10004 · Người vào sau',
+      kind: 'CLASS',
+    });
+    expect(classroom.status).toBe(201);
+    const assign = () =>
+      as('ha').post('/assignments', {
+        quizId: QUIZZES.cppPrivate,
+        classId: classroom.data.id,
+      });
+    const closed = await assign();
+    const open = await assign();
+    expect(closed.status).toBe(201);
+    expect(open.status).toBe(201);
+    const closedPath = `/assignments/${closed.data.id}`;
+    expect((await as('ha').post(`${closedPath}/close`)).status).toBe(200);
+    const [joined, concurrent] = await Promise.all([
+      as('linh').post('/class-enrollments', { code: classroom.data.code }),
+      assign(),
+    ]);
+    expect(joined.status).toBe(200);
+    expect(concurrent.status).toBe(201);
+    for (const assignment of [open, concurrent]) {
+      const path = `/assignments/${assignment.data.id}`;
+      const detail = await as('ha').get(path);
+      expect(detail.data).toMatchObject({
+        recipientCount: 1,
+        submittedCount: 0,
+      });
+      expect((await as('linh').post(`${path}/attempts`)).status).toBe(200);
+    }
+    expect((await as('ha').get(closedPath)).data.recipientCount).toBe(0);
+    const book = await as('ha').get(`/classes/${classroom.data.id}/gradebook`);
+    expect(book.data.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          accountId: ACCOUNTS.linh,
+          cells: [null],
+          average10: null,
+        }),
+      ]),
+    );
+    const reopened = await as('ha').patch(closedPath, { status: 'OPEN' });
+    expect(reopened.data).toMatchObject({
+      recipientCount: 1,
+      submittedCount: 0,
+    });
+    expect((await as('linh').post(`${closedPath}/attempts`)).status).toBe(200);
+    const imported = await as('ha').post(
+      `/classes/${classroom.data.id}/members/import`,
+      {
+        students: [
+          { studentId: '20129003', name: 'Trần Minh', email: EMAILS.minh },
+        ],
+      },
+    );
+    expect([200, 201]).toContain(imported.status);
+    expect((await as('minh').post(`${closedPath}/attempts`)).status).toBe(200);
+    const removed = await as('ha').delete(
+      `/classes/${classroom.data.id}/members/${ACCOUNTS.minh}`,
+    );
+    expect(removed.status).toBe(204);
+    expect((await as('ha').get(closedPath)).data.recipientCount).toBe(2);
+    const rejoined = await as('minh').post('/class-enrollments', {
+      code: classroom.data.code,
+    });
+    expect(rejoined.status).toBe(200);
+    expect((await as('ha').get(closedPath)).data.recipientCount).toBe(2);
+  });
+});
 
 describeDb('Bài tự làm: luồng thành công (SCRUM-53)', () => {
   describe('Giao cho lớp, làm, nộp, đóng, xem kết quả', () => {
